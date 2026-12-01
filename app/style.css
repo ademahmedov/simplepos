@@ -830,3 +830,6 @@ body.br-ledgera .xb{color:var(--ink);font-size:14px}
   .lg-dd{max-width:calc(100vw - 16px)}
 }
 @media (max-width:760px){ .kpi .val{font-size:19px;white-space:nowrap} }
+.only-m{display:none!important}
+@media (max-width:760px){.only-m{display:inline-flex!important}}
+@media (max-width:760px){.overlay.dlg-ov{align-items:center;padding:16px}.modal.dlg{min-height:0;border-radius:14px}}
