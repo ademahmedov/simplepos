@@ -2344,6 +2344,23 @@ async function pageEvez(params) {
 
 /* ---------- Əmək haqqı ---------- */
 // Qeyri-neft-qaz, qeyri-dövlət sektoru (taxes.gov.az, 2026). İl üzrə gəlir vergisi pilləsi.
+// İstehsalat təqvimi: həftəiçi günlərdən istirahət olanlar (bayram + köçürülmüş). Mənbə: ƏƏSMN, 2026-cı il istehsalat təqvimi.
+const ISTIRAHET = {
+  2026: ['01-01', '01-02', '01-20', '03-09', '03-20', '03-23', '03-24', '03-25', '03-26', '03-27', '03-30', '05-11', '05-27', '05-28', '05-29', '06-15', '06-26', '11-09', '11-10', '12-31'],
+};
+const _ist = {}; const istirahetDir = d => { const y = d.slice(0, 4); if (!_ist[y]) _ist[y] = new Set((ISTIRAHET[y] || []).map(x => `${y}-${x}`)); return _ist[y].has(d); };
+// [a, b] aralığında iş günlərinin sayı (B.e–Cümə, bayram və köçürülmüş istirahət günləri çıxılmaqla)
+function isGunleri(a, b) {
+  let n = 0; const d = new Date(a + 'T00:00:00'), son = new Date(b + 'T00:00:00');
+  for (; d <= son; d.setDate(d.getDate() + 1)) { const g = d.getDay(); if (g === 0 || g === 6) continue; if (!istirahetDir(iso(d))) n++; }
+  return n;
+}
+// Əməkdaşın həmin ayda işlədiyi iş günləri: işə qəbul / çıxış tarixinə görə
+function emekGun(x, ay) {
+  const son = ayinSonu(ay), a = x.ise_qebul && x.ise_qebul > ay ? x.ise_qebul : ay, b = x.cixis && x.cixis < son ? x.cixis : son;
+  const cem = isGunleri(ay, son), is = a > b ? 0 : isGunleri(a, b);
+  return { is, cem, tam: is >= cem, maas: cem ? r2(num(x.maas) * Math.min(is, cem) / cem) : num(x.maas) };
+}
 function emekHesabla(g, il, esas) {
   g = num(g); const R = {};
   if (il < 2026) R.gv = g <= 8000 ? 0 : 0.14 * (g - 8000);
@@ -2422,7 +2439,7 @@ async function pageEmekOdenis(params) {
   let eh = await all(() => sb.from('emek_haqqi').select('*').eq('ay', ay).order('id')), avto = false;
   if (!eh.length) {   // bu ay hələ "Hesabla" basılmayıbsa — işçilərin maaşından avtomatik hesabla
     const son = ayinSonu(ay), isci = (await all(() => sb.from('emekdaslar').select('*').order('ad'))).filter(x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= ay));
-    eh = isci.map(x => { const R = emekHesabla(x.maas, il, x.esas_is); return { gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
+    eh = isci.map(x => { const R = emekHesabla(emekGun(x, ay).maas, il, x.esas_is); return { gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
     avto = eh.length > 0;
   }
   const me = MIN_EMEK[il] || 400, satis = num(A['mdss_gelir_' + ay.slice(0, 7)]), rent = edvRent(A);
@@ -2473,8 +2490,8 @@ async function pageEmek(params) {
     if (!aktiv.length) return toast('Bu ay üçün əməkdaş yoxdur');
     if (rows.length && !await tesdiq('Bu ayın hesablaması yenidən aparılsın? Əl ilə dəyişdikləriniz də yenilənəcək.')) return;
     try {
-      const v = aktiv.map(x => { const R = emekHesabla(x.maas, il, x.esas_is);
-        return { emekdas_id: x.id, ay, hesablanan: r2(x.maas), gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
+      const v = aktiv.map(x => { const G = emekGun(x, ay), R = emekHesabla(G.maas, il, x.esas_is);
+        return { emekdas_id: x.id, ay, hesablanan: G.maas, gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
       await q(sb.from('emek_haqqi').delete().eq('ay', ay));
       await q(sb.from('emek_haqqi').insert(v)); toast('Hesablandı'); refresh();
     } catch (er) { fail(er); }
@@ -2485,13 +2502,13 @@ async function pageEmek(params) {
   const sum = f => rows.reduce((a, r) => a + (typeof f === 'function' ? f(r) : num(r[f])), 0);
   $('#page').innerHTML = rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Əməkdaş</th><th class="n">Hesablanan</th><th class="n">Gəlir vergisi</th><th class="n">DSMF (işçi)</th><th class="n">İşsizlik (işçi)</th><th class="n">Tibbi (işçi)</th><th class="n">Ödəniləcək</th>
       <th class="n">DSMF (işəgötürən)</th><th class="n">İşsizlik (işəgötürən)</th><th class="n">Tibbi (işəgötürən)</th><th class="n">Cəm xərc</th><th>Ödənilib</th></tr></thead>
-    <tbody>${rows.map(r => `<tr class="${w ? 'click' : ''}" data-e="${r.id}"><td>${esc(ad(r.emekdas_id))}</td><td class="n">${fmt(r.hesablanan, 2)}</td><td class="n">${fmt(r.gelir_vergisi, 2)}</td><td class="n">${fmt(r.dsmf_isci, 2)}</td><td class="n">${fmt(r.issizlik_isci, 2)}</td><td class="n">${fmt(r.tibbi_isci, 2)}</td>
+    <tbody>${rows.map(r => `<tr class="${w ? 'click' : ''}" data-e="${r.id}"><td>${esc(ad(r.emekdas_id))}${(() => { const e = isci.find(z => z.id === r.emekdas_id); if (!e) return ''; const G = emekGun(e, ay); return G.tam ? '' : `<div class="cell-sub">${G.is} / ${G.cem} iş günü · aylıq ${fmt(e.maas, 2)}</div>`; })()}</td><td class="n">${fmt(r.hesablanan, 2)}</td><td class="n">${fmt(r.gelir_vergisi, 2)}</td><td class="n">${fmt(r.dsmf_isci, 2)}</td><td class="n">${fmt(r.issizlik_isci, 2)}</td><td class="n">${fmt(r.tibbi_isci, 2)}</td>
       <td class="n"><b>${fmt(net(r), 2)}</b></td><td class="n">${fmt(r.dsmf_isveren, 2)}</td><td class="n">${fmt(r.issizlik_isveren, 2)}</td><td class="n">${fmt(r.tibbi_isveren, 2)}</td><td class="n">${fmt(num(r.hesablanan) + ver(r), 2)}</td>
       <td>${r.odenilib ? '<span class="badge b-green">Bəli</span>' : '<span class="badge b-gray">Xeyr</span>'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>${rows.length} nəfər</td><td class="n">${fmt(sum('hesablanan'), 2)}</td><td class="n">${fmt(sum('gelir_vergisi'), 2)}</td><td class="n">${fmt(sum('dsmf_isci'), 2)}</td><td class="n">${fmt(sum('issizlik_isci'), 2)}</td><td class="n">${fmt(sum('tibbi_isci'), 2)}</td>
       <td class="n">${fmt(sum(net), 2)}</td><td class="n">${fmt(sum('dsmf_isveren'), 2)}</td><td class="n">${fmt(sum('issizlik_isveren'), 2)}</td><td class="n">${fmt(sum('tibbi_isveren'), 2)}</td><td class="n">${fmt(sum('hesablanan') + sum(ver), 2)}</td><td></td></tr></tfoot></table></div>
     <p class="muted" style="font-size:12.5px">Dərəcələr: qeyri-neft-qaz, qeyri-dövlət sektoru (${il}). Gəlir vergisi ${il === 2026 ? '2500 ₼-dək 3% (əsas iş yerində 200 ₼ azad), 2500–8000: 75 ₼ + 10%, 8000-dən çox: 625 ₼ + 14%' : 'ilin pilləsinə görə'}; DSMF işçi 3% / 6 ₼ + 10%, işəgötürən 22% / 44 ₼ + 15%; işsizlik 0,5% + 0,5%; tibbi 2% + 2% (2500 ₼-dən yuxarı 0,5%). Sətrə basıb rəqəmləri əl ilə düzəldə bilərsiniz.</p>`
-    : `<div class="card empty" style="padding:36px 20px"><div style="font-size:16px;font-weight:600;margin-bottom:6px">${ayAdi(ay)} hələ hesablanmayıb</div><div class="muted">${aktiv.length} əməkdaş · "Hesabla" düyməsini basın</div></div>`;
+    : `<div class="card empty" style="padding:36px 20px"><div style="font-size:16px;font-weight:600;margin-bottom:6px">${ayAdi(ay)} hələ hesablanmayıb</div><div class="muted">${aktiv.length} əməkdaş · ${ayAdi(ay)}: ${isGunleri(ay, son)} iş günü · "Hesabla" düyməsini basın</div></div>`;
   $$('[data-e]').forEach(tr => tr.onclick = () => w && emekSetirForm(rows.find(r => r.id === +tr.dataset.e), ad));
 }
 function emekdasForm(x) {
