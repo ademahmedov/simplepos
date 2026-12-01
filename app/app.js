@@ -671,7 +671,7 @@ async function pageMalK() {
   if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; }
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
     <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw" style="${x.kod && !kodVar(x.kod) ? 'color:#c0392b;font-weight:600' : ''}" title="${x.kod && !kodVar(x.kod) ? 'Bu kod e-qaimə siyahısında yoxdur' : ''}">${esc(x.kod || '')}${KODLAR && x.kod && KODLAR.g.has(malKodu(x.kod)) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">Sadə Excel faylını ("Şablon"a baxın), EFP faylını və ya qaimə XML / paketini "İdxal" ilə atın, mallar avtomatik əlavə olunacaq. Və ya "Yeni mal" ilə tək-tək yazın.</div></div>`;
+    : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">"İdxal" və ya "Yeni mal" ilə əlavə edin.</div></div>`;
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
 }
 function malForm(x, sonra) {
@@ -829,8 +829,8 @@ async function pageYaz(params, id) {
   if ($('#yyeni')) $('#yyeni').onclick = () => { location.hash = '#/yaz/yeni'; };
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr>${w ? '<th class="cb"><input type="checkbox" id="yhep"></th>' : ''}<th>Tarix</th><th>Alıcı</th><th>VÖEN</th><th class="n">Mal</th><th class="n">ƏDV-yə cəlb</th><th class="n">ƏDV</th><th class="n">Yekun</th><th>Vəziyyət</th></tr></thead>
     <tbody>${L.map(x => `<tr class="click" data-yq="${x.id}">${w ? `<td class="cb"><input type="checkbox" data-ys="${x.id}"></td>` : ''}<td class="nw">${fd(x.tarix)}</td><td>${esc(qisaAd(x.kontragent || ''))}</td><td class="muted">${esc(x.voen)}</td><td class="n">${SN.get(x.id) || 0}</td><td class="n">${fmt(x.esas, 2)}</td><td class="n">${fmt(x.edv, 2)}</td><td class="n"><b>${fmt(x.yekun, 2)}</b></td><td>${stB(x)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="muted" style="font-size:12.5px">Paketi e-taxes.gov.az → E-qaimə → "Paket yüklə" ilə göndərin. Sonra "İdxal: gedən" ilə e-taxes faylını yükləyəndə seriya-nömrə və status burada avtomatik görünəcək.</p>`
-    : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Hələ qaimə yazılmayıb</div><div class="muted">"Yeni qaimə" ilə alıcını və malları seçin — məbləğlər EFP qaydası ilə özü hesablanır, sonra e-taxes üçün paket faylı alırsınız.</div></div>`;
+    <p class="muted" style="font-size:12.5px">Seriya-nömrə və status gedən qaimələrin idxalından sonra görünür.</p>`
+    : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Hələ qaimə yazılmayıb</div><div class="muted">"Yeni qaimə" ilə başlayın.</div></div>`;
   $$('[data-yq]').forEach(tr => tr.onclick = e => { if (e.target.closest('.cb')) return; location.hash = '#/yaz/' + tr.dataset.yq; });
   const sec = () => $$('[data-ys]').filter(c => c.checked).map(c => +c.dataset.ys);
   const yenile = () => { const n = sec().length; if ($('#ypak')) { $('#ypak').disabled = !n; $('#ypak').innerHTML = `${ico('down')}${n ? `Paketlə (${n})` : 'Paketlə'}`; } if ($('#ysilS')) { $('#ysilS').style.display = n ? '' : 'none'; $('#ysilS').textContent = `Sil (${n})`; } };
@@ -1842,7 +1842,7 @@ async function pageQaimeler(ist, params) {
     <tfoot><tr><td>${list.length} qaimə</td><td></td><td></td><td></td><td class="n">${fmt(sum('esas'), 2)}</td><td class="n">${fmt(sum('edv'), 2)}</td><td class="n hide-m">${fmt(sum('edvsiz'), 2)}</td>
       <td class="n">${fmt(sum('cem'), 2)}</td><td class="n">${fmt(sum('odenilib'), 2)}</td><td class="n">${fmt(sum('qaliq'), 2)}</td><td></td></tr></tfoot></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Qaimə yoxdur</div>
-       <div class="muted">e-taxes.gov.az-dan ${gelen ? 'gələn' : 'göndərilmiş'} e-qaimələrin siyahısını Excel kimi yükləyin və "İdxal" düyməsi ilə bura köçürün.</div></div>`;
+       <div class="muted">"İdxal" ilə e-taxes faylını yükləyin.</div></div>`;
   $$('[data-q]').forEach(tr => tr.onclick = () => qaimeKart(rows.find(r => r.id === +tr.dataset.q)));
 }
 
@@ -2014,11 +2014,10 @@ async function qaimeIdxal(ist) {
   // harada qalmışdıq: sonuncu yükləmə vaxtı və bazadakı ən son qaimənin tarixi
   const [A, son] = await Promise.all([ayarlar(), q(sb.from('qaimeler').select('tarix').eq('istiqamet', ist).order('tarix', { ascending: false }).limit(1))]);
   const sonT = son[0] && son[0].tarix, sonY = A['son_yukleme_' + ist];
-  const yer = sonT ? `<div class="banner b-amber-bg" style="margin:0 0 12px;font-size:13.5px;line-height:1.6">Ən son yüklənmiş qaimənin tarixi: <b>${fd(sonT)}</b>${sonY ? ` · sonuncu yükləmə: <b>${fd(sonY.slice(0, 10))} ${esc(sonY.slice(11, 16))}</b>` : ''}<br>
-    e-taxes-dən <b>${fd(sonT)}</b> tarixindən (həmin gün daxil) bu günə qədər olanları endirib yükləyin — həmin gün sonradan gələnlər də düşsün. Artıq yüklənmiş qaimələr təkrar yazılmır, statusu dəyişənlər isə bildiriş kimi göstərilir.</div>` : '';
+  const yer = sonT ? `Son qaimə: <b>${fd(sonT)}</b>${sonY ? ` · son idxal: <b>${fd(sonY.slice(0, 10))} ${esc(sonY.slice(11, 16))}</b>` : ''}` : '';
   idxalPencere({
     basliq: gelen ? 'İdxal: gələn e-qaimələr' : 'İdxal: gedən e-qaimələr',
-    izah: `${yer}e-taxes.gov.az → E-qaimə → ${gelen ? 'Daxil olan' : 'Göndərilmiş'} qaimələr → "Excel" ilə yüklədiyiniz faylı olduğu kimi seçin (yuxarıdakı filtr sətirləri nəzərə alınmır). Eyni VÖEN + seriya + nömrə artıq varsa, təkrar yaradılmır — məbləği və statusu yenilənir. "Passiv" və "Ləğv edildi" statuslu qaimələr yüklənmir.`,
+    izah: yer,
     saheler: [
       { k: 'voen', ad: gelen ? 'Təchizatçının VÖEN-i' : 'Alıcının VÖEN-i', lazim: true, ox: gelen ? ['vöen', 'voen', 'təqdimedəninvöeni', 'təqdimedənvöen', 'satıcınınvöeni', 'göndərəninvöeni'] : ['vöen', 'voen', 'alıcınınvöeni', 'alıcıvöen', 'qəbuledəninvöeni'] },
       { k: 'kontragent', ad: gelen ? 'Təchizatçının adı' : 'Alıcının adı', ox: gelen ? ['adı', 'ad', 'təqdimedəninadı', 'təqdimedən', 'satıcınınadı', 'satıcı'] : ['adı', 'ad', 'alıcınınadı', 'alıcı', 'qəbuledən'] },
@@ -2222,7 +2221,7 @@ function bankIdxal(hesabId, bh) {
   let ust = [];
   idxalPencere({
     basliq: 'İdxal: bank çıxarışı',
-    izah: 'İnternet-bankdan çıxarışı Excel kimi yükləyib olduğu kimi seçin (Kapital Bank formatı tam tanınır). Hesab nömrəsinə görə bank hesabı tapılır və ya yaradılır. Əməliyyatlar kateqoriyalara özü bölünür (bank xərci, vergi, hesablar arası, kassadan mədaxil, təchizatçıya ödəniş). Qaimələrin ödəniş vəziyyəti "Əvəzləşmə faylı"ndan götürülür. Eyni sənəd nömrəli əməliyyat təkrar yüklənmir.',
+    izah: '',
     ust: r => { ust = r; },
     saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'date', 'valyutalaşmatarixi'] },
       { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'referans'] },
@@ -2948,7 +2947,7 @@ async function pageQaime(params) {
       <tbody>${(gor === 'tam' ? [] : rows).map(r => `<tr class="click" data-q="${r.id}"><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-blue' : 'b-amber'}">${r.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</span>${r.qaytarma ? ' <span class="badge b-red">Qaytarma</span>' : ''}${r.yazilib ? ' <span class="badge">Saytda yazılıb</span>' : ''}</td><td class="nw">${fd(r.tarix)}</td><td class="nw">${esc(qaimeNo(r))}</td><td class="muted nw">${esc(r.voen || '')}</td><td class="kname" title="${esc(qisaAd(r.kontragent))}">${esc(qisaAd(r.kontragent))}</td>
         <td class="n">${fmt(r.esas, 2)}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td><td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td><td class="nw">${odenisBadge(r)}</td><td class="hide-m muted nw">${esc(r.status || '')}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(rows, 'esas'), 2)}</td><td class="n">${fmt(sum(rows, 'edv'), 2)}</td><td class="n">${fmt(sum(rows, 'cem'), 2)}</td><td class="n">${fmt(sum(rows, 'odenilib'), 2)}</td><td class="n">${fmt(sum(rows, 'qaliq'), 2)}</td><td></td><td class="hide-m"></td></tr></tfoot></table></div>`
-      : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Bu dövrdə qaimə yoxdur</div><div class="muted">e-taxes.gov.az-dan qaimələrin siyahısını Excel kimi yükləyib "İdxal: gələn" / "İdxal: gedən" ilə köçürün.</div></div>`}`;
+      : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Bu dövrdə qaimə yoxdur</div><div class="muted">"İdxal: gələn" / "İdxal: gedən" ilə e-taxes faylını yükləyin.</div></div>`}`;
   D.bagla();
   const qaimeAc = async r => { if (r && r.yazilib) { const y = await q(sb.from('yazilan_qaimeler').select('id').eq('qaime_id', r.id).maybeSingle()); if (y) { location.hash = '#/yaz/' + y.id; return; } } qaimeKart(r); };
   $$('[data-q]').forEach(tr => tr.onclick = () => qaimeAc(rows.find(r => r.id === +tr.dataset.q)));
@@ -3010,7 +3009,7 @@ function aktForm(r) {
 }
 function aktIdxal() {
   idxalPencere({
-    basliq: 'İdxal: alış aktları', izah: 'e-taxes.gov.az-dan elektron alış aktlarının siyahısını Excel kimi yükləyib seçin.',
+    basliq: 'İdxal: alış aktları', izah: '',
     saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'aktıntarixi', 'date'] }, { k: 'seriya', ad: 'Seriya', ox: ['seriya'] }, { k: 'nomre', ad: 'Nömrə', ox: ['nömrə', 'nomre', 'aktınnömrəsi'] },
       { k: 'satici', ad: 'Satıcı', lazim: true, ox: ['satıcı', 'satıcınınadı', 'fizikişəxs', 'adsoyad', 'ad'] }, { k: 'fin', ad: 'FİN', ox: ['fin', 'satıcınınfini', 'fərdiidentifikasiyanömrəsi'] },
       { k: 'mal', ad: 'Mal / xidmət', ox: ['mal', 'malınadı', 'xidmət', 'məhsul'] }, { k: 'mebleg', ad: 'Məbləğ', lazim: true, tip: 'eded', ox: ['məbləğ', 'mebleg', 'cəmi', 'dəyər'] }],
@@ -5582,11 +5581,11 @@ function idxalTarix(v) {
 // sahələr: [{ k, ad, lazim, tip: 'metn'|'eded'|'tarix', ox: ['başlıq adları'] }]
 function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
   const m = modal(basliq, `<div id="ix1">
-      <p class="muted" style="margin-top:0;font-size:13.5px">${izah}</p>
+      ${izah ? `<div class="muted" style="margin:0 0 12px;font-size:13px">${izah}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         <label class="btn primary" style="cursor:pointer">${ico('up')}Fayl seç<input type="file" id="ixf" accept=".xlsx,.xls,.csv,.txt" style="display:none"></label>
         <button type="button" class="btn" id="ixnum">${ico('down')}Şablon</button></div>
-      <div class="muted" style="font-size:13px;margin-bottom:6px">və ya Excel-dən kopyalayıb (başlıqlarla birlikdə) bura yapışdırın:</div>
+      <div class="muted" style="font-size:13px;margin-bottom:6px">və ya cədvəli yapışdırın:</div>
       <textarea class="in" id="ixtx" rows="5" placeholder="${saheler.map(x => x.ad).join(' · ')}"></textarea></div>
     <div id="ix2" style="display:none"></div>`,
     `<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ixok" disabled>İdxal et</button>`, true);
@@ -5668,7 +5667,7 @@ const telAcar = t => String(t || '').replace(/\D/g, '').slice(-9);
 function musteriIdxal() {
   idxalPencere({
     basliq: 'İdxal: müştərilər',
-    izah: 'Faylda hər sətir bir müştəridir. Eyni telefonlu (telefon yoxdursa eyni adlı) müştəri artıq varsa, təkrar yaradılmır.',
+    izah: '',
     saheler: [{ k: 'ad', ad: 'Ad Soyad', lazim: true, ox: ['ad', 'müştəri', 'musteri', 'adsoyad', 'name', 'alıcı'] }, { k: 'telefon', ad: 'Telefon', ox: ['tel', 'mobil', 'nömrə', 'phone'] },
       { k: 'unvan', ad: 'Ünvan', ox: ['ünvan', 'unvan', 'address'] }, { k: 'qeyd', ad: 'Qeyd', ox: ['qeyd', 'açıqlama', 'note'] }],
     numune: [['Əli Həsənov', '050 123 45 67', 'Şərur, Heydər Əliyev 12', ''], ['Nigar Quliyeva', '055 765 43 21', 'Naxçıvan', 'Zamin: qardaşı']],
@@ -5691,7 +5690,7 @@ function musteriIdxal() {
 function mehsulIdxal() {
   idxalPencere({
     basliq: 'İdxal: məhsullar',
-    izah: 'Eyni adlı məhsul artıq varsa, onun qiyməti, maya dəyəri və kateqoriyası yenilənir; yoxdursa əlavə olunur.',
+    izah: '',
     saheler: [{ k: 'ad', ad: 'Məhsulun adı', lazim: true, ox: ['ad', 'məhsul', 'mehsul', 'mal', 'malınadı', 'name'] }, { k: 'qiymet', ad: 'Satış qiyməti', lazim: true, tip: 'eded', ox: ['qiymət', 'qiymet', 'satışqiyməti', 'price'] },
       ...[2, 3, 4].map(n => ({ k: 'qiymet' + n, ad: qAdlari()[n - 1], tip: 'eded', ox: ['qiymət' + n, 'qiymet' + n, ...(n === 4 ? ['endirim', 'endirimqiyməti'] : [])] })),
       { k: 'maya', ad: 'Maya dəyəri', tip: 'eded', ox: ['maya', 'alış', 'alis', 'alışqiyməti', 'cost'] }, { k: 'kateqoriya', ad: 'Kateqoriya', ox: ['kateqoriya', 'qrup', 'növ', 'category'] },
@@ -5717,7 +5716,7 @@ function mehsulIdxal() {
 function rasxodIdxal() {
   idxalPencere({
     basliq: 'İdxal: xərclər',
-    izah: `Kateqoriya bunlardan biri olmalıdır: ${KATS.join(', ')}. Tanınmayan kateqoriya "Digər" yazılır.`,
+    izah: `Kateqoriyalar: ${KATS.join(', ')}`,
     saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'gün', 'date'] }, { k: 'mebleg', ad: 'Məbləğ', lazim: true, tip: 'eded', ox: ['məbləğ', 'mebleg', 'pul', 'amount', 'summa'] },
       { k: 'aciqlama', ad: 'Açıqlama', ox: ['açıqlama', 'aciqlama', 'təyinat', 'qeyd'] }, { k: 'kim', ad: 'Kim verib', ox: ['kim', 'verən', 'kimverib'] },
       { k: 'kateqoriya', ad: 'Kateqoriya', ox: ['kateqoriya', 'növ', 'qrup'] }],
@@ -5734,7 +5733,7 @@ function rasxodIdxal() {
 function satisIdxal() {
   idxalPencere({
     basliq: 'İdxal: satışlar',
-    izah: 'Köhnə satışları köçürmək üçün. Müştəri telefonla (yoxdursa adla) tapılır, tapılmasa yaradılır. "Ödənilib (kredit)" ilkin ödənişdən sonra ödənmiş məbləğdir — bir ödəniş kimi yazılır.',
+    izah: '',
     saheler: [{ k: 'ad', ad: 'Müştəri', lazim: true, ox: ['müştəri', 'musteri', 'ad', 'adsoyad', 'alıcı'] }, { k: 'telefon', ad: 'Telefon', ox: ['tel', 'mobil', 'nömrə'] },
       { k: 'unvan', ad: 'Ünvan', ox: ['ünvan', 'unvan'] }, { k: 'tarix', ad: 'Satış tarixi', lazim: true, tip: 'tarix', ox: ['tarix', 'satıştarixi', 'date'] },
       { k: 'mal', ad: 'Mal', ox: ['mal', 'məhsul', 'götürdüyümal'] }, { k: 'deyer', ad: 'Dəyəri', lazim: true, tip: 'eded', ox: ['dəyəri', 'dəyər', 'deyer', 'malındəyəri', 'qiymət'] },
