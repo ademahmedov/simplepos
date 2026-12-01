@@ -5400,14 +5400,14 @@ async function pageAdminIst() {
   admTabBagla();
   const rows = await q(sb.rpc('admin_istifadeciler'));
   const rolA = VEZIFE_AD, sec = new Set();
-  const silinir = r => r.user_id !== S.user.id && !r.admin;
+  const silinir = r => r.user_id !== S.user.id;
   const draw = () => {
     const t = azLow($('#axtar').value || '');
     const l = rows.filter(r => !t || azLow([r.email, r.ad, r.telefon, ...(r.firmalar || []).map(f => f.ad)].join(' ')).includes(t));
     $('#page').innerHTML = `<div class="grid kpis"><div class="card kpi"><div class="lbl">İstifadəçilər</div><div class="val">${rows.length}</div></div>
         <div class="card kpi"><div class="lbl">Son 7 gündə girən</div><div class="val">${rows.filter(r => r.son_giris && gunFerqi(String(r.son_giris).slice(0, 10)) >= -7).length}</div></div>
         <div class="card kpi"><div class="lbl">Şirkəti olmayan</div><div class="val">${rows.filter(r => !(r.firmalar || []).length && !r.admin).length}</div></div></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:16px"><button class="btn danger" id="toplusil" ${sec.size ? '' : 'disabled'}>Seçilənləri sil${sec.size ? ` (${sec.size})` : ''}</button><span class="muted" style="font-size:12.5px">Siz və sayt adminləri seçilmir.</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:16px"><button class="btn danger" id="toplusil" ${sec.size ? '' : 'disabled'}>Seçilənləri sil${sec.size ? ` (${sec.size})` : ''}</button><span class="muted" style="font-size:12.5px">Öz hesabınız seçilmir.</span></div>
       <div class="tbl-wrap" style="margin-top:10px"><table class="t"><thead><tr><th style="width:34px"><input type="checkbox" id="hamisec" ${l.filter(silinir).length && l.filter(silinir).every(r => sec.has(r.user_id)) ? 'checked' : ''}></th><th>İstifadəçi</th><th class="hide-m">Telefon</th><th class="hide-m">Məqsəd</th><th class="hide-m">Qeydiyyat</th><th class="hide-m">Son giriş</th><th>Şirkətləri</th><th></th></tr></thead>
       <tbody>${l.map(r => `<tr><td>${silinir(r) ? `<input type="checkbox" data-sec="${r.user_id}" ${sec.has(r.user_id) ? 'checked' : ''}>` : ''}</td><td><div class="cell-main">${esc(r.ad || r.email)}${r.admin ? ' <span class="badge b-amber">Admin</span>' : ''}</div><div class="cell-sub">${esc(r.email)}</div></td>
         <td class="hide-m">${esc(r.telefon || '')}</td><td class="hide-m">${esc(r.meqsed ? saheAd(r.meqsed) : '')}</td><td class="hide-m">${fd(String(r.qeydiyyat).slice(0, 10))}</td>
@@ -5426,8 +5426,10 @@ async function pageAdminIst() {
       $('#silok', m).onclick = async () => { const fs = $('#fsil', m) && $('#fsil', m).checked;
         if (!await tesdiq(`${sl.length} hesab${fs ? ' və onların şirkətləri' : ''} həmişəlik silinsin?`)) return;
         $('#silok', m).disabled = true; let ok = 0, fc = 0; const xeta = [];
-        for (const r of sl) { try { fc += await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })) || 0; ok++; } catch (er) { xeta.push(r.email); } }
-        closeModal(); toast(`${ok} hesab silindi${fc ? ` · ${fc} şirkət` : ''}${xeta.length ? ` · silinmədi: ${xeta.join(', ')}` : ''}`, 6000); pageAdminIst(); };
+        for (const r of sl) { try { fc += await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })) || 0; ok++; } catch (er) { xeta.push(`${r.email}: ${(er && er.message) || er}`); } }
+        closeModal(); toast(`${ok} hesab silindi${fc ? ` · ${fc} şirkət` : ''}`, 5000);
+        if (xeta.length) await sorus('Silinmədi:\n' + xeta.join('\n'), { ok: 'Bağla', legv: 'Bağla', danger: false });
+        pageAdminIst(); };
     };
     $$('[data-isil]').forEach(b => b.onclick = () => {
       const r = rows.find(x => x.user_id === b.dataset.isil), fl = r.firmalar || [];
@@ -5440,7 +5442,7 @@ async function pageAdminIst() {
         if (!await tesdiq(`${r.email} ${fs ? 'və onun şirkətləri ' : ''}həmişəlik silinsin?`)) return;
         $('#silok', m).disabled = true;
         try { const n = await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })); closeModal(); toast(`${r.email} silindi${n ? ` · ${n} şirkət silindi` : ''}`); pageAdminIst(); }
-        catch (er) { $('#silok', m).disabled = false; fail(er); } };
+        catch (er) { $('#silok', m).disabled = false; await sorus(`Silinmədi: ${r.email}\n${(er && er.message) || er}`, { ok: 'Bağla', legv: 'Bağla', danger: false }); } };
     });
   };
   $('#axtar').oninput = draw; draw();
