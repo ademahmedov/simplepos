@@ -2766,8 +2766,28 @@ const fsMi = A => A.huquqi_forma ? A.huquqi_forma === 'Fərdi sahibkar' : String
 async function sirketKarti() {
   const A = await ayarlar();
   const m = modal('Şirkət kartı', `<table class="t"><tbody>${REKVIZIT.map(([k, t]) => `<tr><td class="muted" style="width:170px">${t}</td><td><b>${esc(A[k] || (k === 'firma_adi' ? S.magaza.ad : '') || '—')}</b></td></tr>`).join('')}</tbody></table>`,
-    `<button class="btn" id="kkop">Kopyala</button>${canWrite() ? '<a class="btn primary" href="#/ayarlar" data-close>Düzəlt</a>' : ''}`);
+    `<button class="btn" id="kpdf">${ico('down')}PDF</button><button class="btn" id="kkop">Kopyala</button>${canWrite() ? '<a class="btn primary" href="#/ayarlar" data-close>Düzəlt</a>' : ''}`);
+  $('#kpdf', m).onclick = () => rekvizitPdf(A);
   $('#kkop', m).onclick = () => { const t = REKVIZIT.map(([k, n]) => `${n}: ${A[k] || (k === 'firma_adi' ? S.magaza.ad : '') || ''}`).join('\n'); navigator.clipboard && navigator.clipboard.writeText(t); toast('Rekvizitlər kopyalandı'); };
+}
+// Şirkət kartı — rekvizitlər PDF kimi (çap pəncərəsində "PDF kimi saxla")
+function rekvizitPdf(A) {
+  const v = k => String(A[k] || (k === 'firma_adi' ? S.magaza.ad : '') || '').trim();
+  const sirket = ['firma_adi', 'huquqi_forma', 'firma_voen', 'firma_unvan', 'firma_telefon', 'direktor', 'bas_muhasib', 'edv_payer', 'vergi_rejimi'], bank = ['bank_adi', 'bank_kod', 'iban'];
+  const ad = Object.fromEntries(REKVIZIT), set = L => L.filter(k => v(k)).map(k => `<tr><th>${esc(ad[k])}</th><td>${esc(v(k))}</td></tr>`).join('');
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(v('firma_adi'))} — rekvizitlər</title><style>
+    body{font:14px/1.5 Arial,sans-serif;color:#111;margin:40px}h1{font-size:20px;text-align:center;margin:0 0 4px}.alt{text-align:center;color:#555;margin-bottom:26px}
+    h2{font-size:14px;text-transform:uppercase;letter-spacing:.5px;color:#444;margin:22px 0 8px;border-bottom:2px solid #333;padding-bottom:4px}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:8px 10px;text-align:left;vertical-align:top}th{width:34%;background:#f3f3f3;font-weight:600}
+    .imza{margin-top:60px;display:flex;justify-content:space-between}.tarix{margin-top:30px;color:#555;font-size:12px}@page{size:A4;margin:16mm}</style></head><body>
+    <h1>${esc(v('firma_adi'))}</h1><div class="alt">Şirkətin rekvizitləri</div>
+    <h2>Şirkət məlumatları</h2><table>${set(sirket)}</table>
+    ${bank.some(k => v(k)) ? `<h2>Bank rekvizitləri</h2><table>${set(bank)}</table>` : ''}
+    <div class="imza"><div>Direktor: ____________________ ${esc(v('direktor'))}</div><div>M.Y.</div></div>
+    <div class="tarix">Tarix: ${fd(today())}</div>
+    <script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
+  w.document.close();
 }
 async function ayarYaz(A, k, v) {
   if ((A[k] || '') === v) return;
