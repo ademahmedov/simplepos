@@ -7,6 +7,12 @@
 
 const CFG = window.SAT_CONFIG || {};
 if (!CFG.FIRMA_ADI) CFG.FIRMA_ADI = 'SimplePOS';
+// İki üz, bir proqram: /app/ — SimplePOS (satış), /app/ledgera/ — Ledgera (mühasibat)
+const BREND = window.BREND === 'ledgera' ? 'ledgera' : '';
+if (BREND) { CFG.FIRMA_ADI = 'Ledgera'; document.body.classList.add('br-ledgera', 'muh'); }
+const SUAR = BREND ? 'Mühasibat uçotu' : 'Nisyə və kredit satışının uçotu';
+// fayl yolları (kodlar.json və s.) app.js-in yanındadır
+const ASSET = ((document.currentScript && document.currentScript.src) || '').replace(/app\.js[^/]*$/, '');
 document.title = CFG.FIRMA_ADI;
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 const S = { user: null, rol: null, ad: '', cache: {}, magaza: null, aktiv: false, admin: false, sistem: {} };
@@ -84,7 +90,9 @@ const ICON = {
   plus: '<path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>',
   print: '<path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/>'
 };
-const LOGO = `<svg class="logo-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21v17h30V21"/><path d="M6 13l4-7h28l4 7v2a5 5 0 0 1-9 3 5 5 0 0 1-9 0 5 5 0 0 1-9 0 5 5 0 0 1-9-3z"/><path d="M20 38v-9h8v9"/></svg>`;
+const LOGO_POS = `<svg class="logo-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21v17h30V21"/><path d="M6 13l4-7h28l4 7v2a5 5 0 0 1-9 3 5 5 0 0 1-9 0 5 5 0 0 1-9 0 5 5 0 0 1-9-3z"/><path d="M20 38v-9h8v9"/></svg>`;
+const LOGO_LEDGERA = `<svg class="logo-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 8h22a6 6 0 0 1 6 6v26H16a6 6 0 0 1-6-6z"/><path d="M10 34a6 6 0 0 1 6-6h22"/><path d="M18 15h12M18 21h8"/></svg>`;
+const LOGO = BREND ? LOGO_LEDGERA : LOGO_POS;
 // Dükanın sahəsi: nümunə yazılar ona uyğun dəyişir
 const SAHELER = [['muhasibat', 'Mühasibat uçotu (qaimə, ƏDV, əmək haqqı)'], ['mebel', 'Mebel'], ['elektronika', 'Elektronika və məişət texnikası'], ['telefon', 'Telefon və aksesuar'], ['geyim', 'Geyim və ayaqqabı'],
   ['tikinti', 'Tikinti materialları'], ['xalca', 'Xalça və ev tekstili'], ['zinet', 'Zərgərlik'], ['market', 'Market və ərzaq'], ['diger', 'Digər']];
@@ -208,18 +216,19 @@ function loginView(msg, rejim) {
     <input type="hidden" name="sahe" value="mebel">
     <div id="yenidukan">
       <div class="field"><label class="f">Dükanın adı</label><input class="in" name="mg" placeholder="məs. Ulduz Mebel"></div></div>
-    <div id="muhinfo" class="muted" style="display:none;font-size:13px;background:#faf4ea;border-radius:10px;padding:10px 12px;margin-bottom:12px">Bir hesabla bir neçə firmanın uçotunu aparacaqsınız. Qeydiyyatdan sonra firmalarınızı əlavə edin — hər yeni firma ${esc(sinaq)} gün pulsuz işləyir.</div>
+    <div id="muhinfo" class="muted mq-info" style="display:none;font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:12px">Bir hesabla bir neçə müəssisənin uçotu. Hər yeni müəssisə ${esc(sinaq)} gün pulsuz.</div>
     <div class="field" id="telsah"><label class="f">Telefon</label><input class="in" name="tel" type="tel" placeholder="050 000 00 00"></div>
     <div id="kodlu" style="display:none">
       <div class="field"><label class="f">Dəvət kodu</label><input class="in" name="kod" maxlength="6" style="text-transform:uppercase;letter-spacing:3px;font-weight:600" placeholder="ABC123">
-        <div class="cell-sub" id="kodinfo" style="margin-top:4px">Kodu dükanın mühasibindən alın.</div></div></div>
+        <div class="cell-sub" id="kodinfo" style="margin-top:4px">${BREND ? 'Kodu müəssisənin adminindən alın.' : 'Kodu dükanın mühasibindən alın.'}</div></div></div>
     <div class="field"><label class="f">Ad Soyad</label><input class="in" name="ad" required></div>
     <div class="field"><label class="f">E-poçt</label><input class="in" type="email" name="e" autocomplete="username" required></div>
     <div class="field"><label class="f">Şifrə (ən azı 6 simvol)</label><input class="in" type="password" name="p" minlength="6" autocomplete="new-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Qeydiyyatdan keç</button>
+    ${BREND ? '<div style="text-align:center;margin-top:12px"><a href="#" id="kodlink2" style="font-size:13px">Dəvət kodum var</a></div>' : ''}
     <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0" id="sinaqinfo">Yeni dükan ${esc(sinaq)} gün pulsuz işləyir.${S.sistem.qiymet ? ' Sonra: ' + esc(S.sistem.qiymet) + '.' : ''}</p></div>`;
   app.innerHTML = `<div class="login-wrap"><form class="login-card" id="lf">
-    <div class="login-logo">${LOGO}</div><h1>${esc(CFG.FIRMA_ADI)}</h1><p>Nisyə və kredit satışının uçotu</p>
+    <div class="login-logo">${LOGO}</div><h1>${esc(CFG.FIRMA_ADI)}</h1><p>${esc(SUAR)}</p>
     ${rejim === 'yeni' ? '' : tabs}${form}
     <div class="err">${esc(msg || '')}</div></form></div>`;
   const f = $('#lf');
@@ -233,8 +242,10 @@ function loginView(msg, rejim) {
       nv = yeniNv; if (sahe) f.sahe.value = sahe;
       $('#addim1').style.display = 'none'; $('#addim2').style.display = '';
       const M = MEQSEDLER.find(x => x[0] === (nv === 'muh' ? 'muhasib' : f.sahe.value));
+      $('#mqsec').style.display = BREND && nv === 'muh' ? 'none' : '';
       $('#mqsec').innerHTML = `<span>${nv === 'kod' ? '🔑 <b>Dəvət kodu ilə qoşulma</b>' : `${M[3]} <b>${esc(M[1])}</b> <small>${esc(M[2])}</small>`}</span><a href="#" id="mqdeyis">dəyiş</a>`;
-      $('#mqdeyis').onclick = e => { e.preventDefault(); $('#addim2').style.display = 'none'; $('#addim1').style.display = ''; };
+      $('#mqdeyis').onclick = e => { e.preventDefault(); if (BREND) return addim('muh'); $('#addim2').style.display = 'none'; $('#addim1').style.display = ''; };
+      if ($('#kodlink2')) $('#kodlink2').style.display = BREND && nv === 'muh' ? '' : 'none';
       $('#yenidukan').style.display = nv === 'yeni' ? '' : 'none'; $('#kodlu').style.display = nv === 'kod' ? '' : 'none';
       $('#muhinfo').style.display = nv === 'muh' ? '' : 'none'; $('#telsah').style.display = nv === 'kod' ? 'none' : '';
       $('#sinaqinfo').style.display = nv === 'yeni' ? '' : 'none';
@@ -243,13 +254,14 @@ function loginView(msg, rejim) {
     };
     $$('[data-mq]', f).forEach(b => b.onclick = () => b.dataset.mq === 'muhasib' ? addim('muh') : addim('yeni', b.dataset.mq));
     $('#kodlink').onclick = e => { e.preventDefault(); addim('kod'); };
-    if (location.hash === '#muhasib') addim('muh');
+    if (location.hash === '#muhasib' || BREND) addim('muh');
+    if ($('#kodlink2')) $('#kodlink2').onclick = e => { e.preventDefault(); addim('kod'); };
     let kodAd = null;
     f.kod.oninput = async () => {
       const k = f.kod.value.trim().toUpperCase(); kodAd = null;
-      if (k.length < 6) { $('#kodinfo').textContent = 'Kodu dükanın mühasibindən alın.'; return; }
+      if (k.length < 6) { $('#kodinfo').textContent = BREND ? 'Kodu müəssisənin adminindən alın.' : 'Kodu dükanın mühasibindən alın.'; return; }
       try { kodAd = await q(sb.rpc('devet_yoxla', { kod: k })); } catch (_) {}
-      $('#kodinfo').innerHTML = kodAd ? `Dükan: <b>${esc(kodAd)}</b>` : '<span class="neg">Bu kod tapılmadı</span>';
+      $('#kodinfo').innerHTML = kodAd ? `${BREND ? 'Müəssisə' : 'Dükan'}: <b>${esc(kodAd)}</b>` : '<span class="neg">Bu kod tapılmadı</span>';
     };
     f.onsubmit = async e => {
       e.preventDefault();
@@ -403,7 +415,7 @@ function shell(active, title, sub, tools, body) {
   $('#out').onclick = out; $('#out2').onclick = out;
   $('#geri').onclick = geri;
   if ($('#admgeri')) $('#admgeri').onclick = adminPaneleQayit;
-  document.body.classList.toggle('muh', muhFirma());
+  document.body.classList.toggle('muh', !!BREND || muhFirma());
   mUstBagla();
   if ($('#fsec')) $('#fsec').onchange = e => firmaSec(+e.target.value);
   if ($('#mbfirma')) $('#mbfirma').onclick = () => { location.hash = '#/firmalar'; };
@@ -540,7 +552,7 @@ const D4 = {
 const deqiq = (v, sc = 10) => { const t = String(v == null ? '' : v).trim(); return t === '' ? '' : D4.strS(D4.alS(t, sc), sc); };
 // e-qaimə mal kodları siyahısı (13 649 kod) və GTIN tələb olunan kodlar — kodlar.json (ayrıca fayl, lazım olanda yüklənir)
 let KODLAR = null, _kodP = null;
-function kodlarYukle() { if (!_kodP) _kodP = fetch('kodlar.json?v=1').then(r => r.json()).then(d => (KODLAR = { k: d.k, g: new Set(d.g) })).catch(e => { _kodP = null; throw e; }); return _kodP; }
+function kodlarYukle() { if (!_kodP) _kodP = fetch(ASSET + 'kodlar.json?v=1').then(r => r.json()).then(d => (KODLAR = { k: d.k, g: new Set(d.g) })).catch(e => { _kodP = null; throw e; }); return _kodP; }
 const kodVar = k => !KODLAR || Object.prototype.hasOwnProperty.call(KODLAR.k, malKodu(k));
 const gtinLazimKod = k => KODLAR ? KODLAR.g.has(malKodu(k)) : /^(2203|2204|2205|2206|2208|240[1-4])/.test(malKodu(k));
 const UNIKAL_RE = { test: k => gtinLazimKod(k) };
@@ -553,7 +565,7 @@ function kodAxtar(sec) {
   root.innerHTML = `<div class="overlay dlg-ov" style="align-items:flex-start;padding-top:50px"><div class="modal wide"><div class="mh"><h3>Mal kodunu tap</h3><button class="x" id="kax">×</button></div><div class="mb"><input class="in" id="kaq" placeholder="Malın adı və ya kodun əvvəli: məs. çay, araq, 0902" autocomplete="off"><div id="kan" class="muted" style="font-size:12.5px;margin:6px 0">Yüklənir…</div><div id="kal" style="max-height:55vh;overflow:auto"></div></div></div></div>`;
   const m = root, bagla = () => { root.innerHTML = ''; document.removeEventListener('keydown', esk, true); }, esk = e => { if (e.key === 'Escape') { e.stopPropagation(); bagla(); } };
   document.addEventListener('keydown', esk, true); $('#kax', m).onclick = bagla; $('.overlay', m).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) bagla(); });
-  if (!_adP) _adP = fetch('mal_adlari.json?v=1').then(r => r.json()).catch(e => { _adP = null; throw e; });
+  if (!_adP) _adP = fetch(ASSET + 'mal_adlari.json?v=1').then(r => r.json()).catch(e => { _adP = null; throw e; });
   Promise.all([_adP, kodlarYukle()]).then(([A]) => {
     const L = Object.entries(A).map(([k, ad]) => [k, ad, azLow(ad)]);
     $('#kan', m).textContent = `${fmt(L.length)} kod — yazmağa başlayın`;

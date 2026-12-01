@@ -684,3 +684,11 @@ body.nohes button[onclick*="print"], body.nohes [data-x] { display: none !import
 .yaz-t td:nth-child(2){width:28%}
 
 .yaz-t .in.xeta{border-color:#c0392b;background:#fdf0ee}
+/* Ledgera (mühasibat üzü) */
+body.br-ledgera .login-wrap{background:radial-gradient(1200px 600px at 15% 0%,#1d4f8f 0%,transparent 60%),linear-gradient(160deg,#0f2c56 0%,#0a1f3d 100%)}
+body.br-ledgera .login-card{background:#fff;border-color:#dde4ee}
+body.br-ledgera .login-logo{background:linear-gradient(160deg,#1660d6,#0f2c56);color:#fff}
+body.br-ledgera .login-card h1{color:#0f2c56;font-family:Inter,system-ui,sans-serif;letter-spacing:-.3px}
+body.br-ledgera .login-card p{color:#6f7f95}
+.mq-info{background:#faf4ea}
+body.br-ledgera .mq-info{background:#eef4fd;color:#3e4f66}
