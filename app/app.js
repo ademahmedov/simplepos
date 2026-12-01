@@ -591,27 +591,24 @@ async function qaimePaketi(ids) {
   if (satan.length !== 10) { toast('Əvvəlcə Ayarlar → Rekvizitlər bölməsində şirkətin VÖEN-ini yazın', 6000); return false; }
   const [qm, st] = await Promise.all([q(sb.from('yazilan_qaimeler').select('*').in('id', ids).order('id')), all(() => sb.from('yazilan_setirler').select('*').in('yq_id', ids).order('yq_id').order('sira').order('id'))]);
   const bos = qm.filter(x => !st.some(s => s.yq_id === x.id)); if (bos.length) { toast(`${bos.length} qaimədə mal sətri yoxdur`, 5000); return false; }
+  const qeydsiz = qm.filter(x => !String(x.qeyd || '').trim()); if (qeydsiz.length) { toast(`${qeydsiz.length === 1 ? 'Qaimədə' : qeydsiz.length + ' qaimədə'} "Əsas qeyd" yazılmayıb — paketləmək olmaz. Qaiməni açıb qeydi yazın.`, 7000); return false; }
   const gun = today().replace(/-/g, ''), files = [['vhf-inf/vhf.mf', 'VHF-Manifest-Version: 1.0\r\n\r\n']];
   qm.forEach((x, i) => files.push([`C_QAIME1_${i + 1}_${String(x.voen).replace(/\D/g, '')}_${satan}_${gun}_v_304${String(x.id % 1000).padStart(3, '0')}.xml`, qaimeXml(x, st.filter(s => s.yq_id === x.id), satan)]));
   const d = new Date(), ad = `paket_${gun}${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.zip`;
   faylEndir(await zipYarat(files), ad);
   await q(sb.from('yazilan_qaimeler').update({ status: 'Paketləndi', paket_vaxti: new Date().toISOString() }).in('id', ids).eq('status', 'Qaralama'));
+  const qid = qm.map(x => x.qaime_id).filter(Boolean); if (qid.length) await q(sb.from('qaimeler').update({ status: 'Paketləndi' }).in('id', qid).eq('yazilib', true));
   toast(`${qm.length} qaimə paketləndi: ${ad} — e-taxes-də "Paket yüklə" ilə göndərin`, 7000);
   return true;
 }
 // e-taxes-dən gedən qaimələr yüklənəndə yazılan qaiməni tap və bağla (VÖEN + yekun məbləğ)
 async function yazilanBagla() {
-  const yq = await all(() => sb.from('yazilan_qaimeler').select('id,voen,yekun,tarix').is('qaime_id', null).neq('status', 'Qaralama').order('id'));
+  const yq = await all(() => sb.from('yazilan_qaimeler').select('id,qaime_id').neq('status', 'e-taxes-də').not('qaime_id', 'is', null).order('id'));
   if (!yq.length) return 0;
-  const minT = yq.reduce((a, x) => x.tarix < a ? x.tarix : a, yq[0].tarix);
-  const [qm, bagli] = await Promise.all([all(() => sb.from('qaimeler').select('id,voen,esas,edv,edvsiz,tarix').eq('istiqamet', 'geden').gte('tarix', minT).order('tarix')),
-    all(() => sb.from('yazilan_qaimeler').select('qaime_id').not('qaime_id', 'is', null).order('id'))]);
-  const isti = new Set(bagli.map(x => x.qaime_id)); let n = 0;
-  for (const x of yq) {
-    const t = qm.find(z => !isti.has(z.id) && z.voen === x.voen && z.tarix >= x.tarix && Math.abs(num(z.esas) + num(z.edv) + num(z.edvsiz) - num(x.yekun)) < 0.015);
-    if (t) { isti.add(t.id); n++; await q(sb.from('yazilan_qaimeler').update({ qaime_id: t.id, status: 'e-taxes-də' }).eq('id', x.id)); }
-  }
-  return n;
+  const qm = await q(sb.from('qaimeler').select('id,seriya,nomre,yazilib').in('id', yq.map(x => x.qaime_id)));
+  const ok = yq.filter(x => { const t = qm.find(z => z.id === x.qaime_id); return t && !t.yazilib && (t.seriya || t.nomre); });
+  if (ok.length) await q(sb.from('yazilan_qaimeler').update({ status: 'e-taxes-də' }).in('id', ok.map(x => x.id)));
+  return ok.length;
 }
 
 /* ---------- Mal kataloqu ---------- */
@@ -690,9 +687,9 @@ async function pageYaz(params, id) {
   await yazilanBagla().catch(() => 0);
   const L = await all(() => sb.from('yazilan_qaimeler').select('*').order('tarix', { ascending: false }).order('id', { ascending: false }));
   const bq = L.filter(x => x.qaime_id).map(x => x.qaime_id), QM = new Map();
-  if (bq.length) (await q(sb.from('qaimeler').select('id,seriya,nomre,status').in('id', bq))).forEach(x => QM.set(x.id, x));
+  if (bq.length) (await q(sb.from('qaimeler').select('id,seriya,nomre,status,yazilib').in('id', bq))).forEach(x => QM.set(x.id, x));
   const say = await all(() => sb.from('yazilan_setirler').select('yq_id').order('id')); const SN = new Map(); say.forEach(s => SN.set(s.yq_id, (SN.get(s.yq_id) || 0) + 1));
-  const stB = x => { const t = QM.get(x.qaime_id); return t ? `<span class="badge b-green">e-taxes: ${esc(qaimeNo(t))}</span><div class="cell-sub">${esc(t.status || '')}</div>` : x.status === 'Paketləndi' ? '<span class="badge b-amber">Paketləndi</span>' : '<span class="badge">Qaralama</span>'; };
+  const stB = x => { const t = QM.get(x.qaime_id); return t && !t.yazilib ? `<span class="badge b-green">e-taxes: ${esc(qaimeNo(t))}</span><div class="cell-sub">${esc(t.status || '')}</div>` : x.status === 'Paketləndi' ? '<span class="badge b-amber">Paketləndi</span>' : '<span class="badge">Qaralama</span>'; };
   if ($('#yyeni')) $('#yyeni').onclick = () => { location.hash = '#/yaz/yeni'; };
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr>${w ? '<th class="cb"><input type="checkbox" id="yhep"></th>' : ''}<th>Tarix</th><th>Alıcı</th><th>VÖEN</th><th class="n">Mal</th><th class="n">ƏDV-yə cəlb</th><th class="n">ƏDV</th><th class="n">Yekun</th><th>Vəziyyət</th></tr></thead>
     <tbody>${L.map(x => `<tr class="click" data-yq="${x.id}">${w ? `<td class="cb"><input type="checkbox" data-ys="${x.id}"></td>` : ''}<td class="nw">${fd(x.tarix)}</td><td>${esc(qisaAd(x.kontragent || ''))}</td><td class="muted">${esc(x.voen)}</td><td class="n">${SN.get(x.id) || 0}</td><td class="n">${fmt(x.esas, 2)}</td><td class="n">${fmt(x.edv, 2)}</td><td class="n"><b>${fmt(x.yekun, 2)}</b></td><td>${stB(x)}</td></tr>`).join('')}</tbody></table></div>
@@ -712,7 +709,8 @@ async function qaimeYazForm(id) {
   const [x, st0, kat, ktg] = await Promise.all([id ? q(sb.from('yazilan_qaimeler').select('*').eq('id', id).maybeSingle()) : null, id ? all(() => sb.from('yazilan_setirler').select('*').eq('yq_id', id).order('sira').order('id')) : [],
     all(() => sb.from('mal_kataloq').select('*').eq('aktiv', true).order('ad')), all(() => sb.from('kontragentler').select('voen,ad').order('ad'))]);
   if (id && !x) { toast('Qaimə tapılmadı'); location.hash = '#/yaz'; return; }
-  const kilid = !!(x && x.qaime_id), oxu = !w || kilid;
+  const bq = x && x.qaime_id ? await q(sb.from('qaimeler').select('id,seriya,nomre,yazilib,status').eq('id', x.qaime_id).maybeSingle()) : null;
+  const kilid = !!(bq && !bq.yazilib), oxu = !w || kilid;
   shell('yaz', x ? `Qaimə — ${esc(qisaAd(x.kontragent || x.voen))}` : 'Yeni qaimə', x ? `${fd(x.tarix)} · ${x.status}` : 'Malların təqdim edilməsi barədə elektron qaimə-faktura', `<button class="btn" id="qgeri">← Siyahı</button>`);
   $('#qgeri').onclick = () => { location.hash = '#/yaz'; };
   const K = new Map(kat.map(m => [azLow(m.ad), m]));
@@ -722,7 +720,7 @@ async function qaimeYazForm(id) {
       <div class="field"><label class="f">Alıcının VÖEN-i</label><input class="in" name="voen" value="${esc(x ? x.voen : '')}" required maxlength="10" inputmode="numeric" list="ktgl" ${oxu ? 'disabled' : ''}><datalist id="ktgl">${ktg.filter(k => k.voen).map(k => `<option value="${esc(k.voen)}">${esc(qisaAd(k.ad || ''))}</option>`).join('')}</datalist></div>
       <div class="field" style="grid-column:span 2"><label class="f">Alıcının adı</label><input class="in" name="kontragent" value="${esc(x ? x.kontragent || '' : '')}" ${oxu ? 'disabled' : ''}></div></div>
     <div class="row3"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="tarix" value="${x ? x.tarix : today()}" ${oxu ? 'disabled' : ''}></div>
-      <div class="field" style="grid-column:span 2"><label class="f">Əsas qeyd</label><input class="in" name="qeyd" value="${esc(x ? x.qeyd || '' : '')}" placeholder="məs. 01.11.2026 tarixli №1 saylı müqaviləyə əsasən" ${oxu ? 'disabled' : ''}></div></div>
+      <div class="field" style="grid-column:span 2"><label class="f">Əsas qeyd <span class="muted" style="font-weight:400">(paket üçün vacibdir)</span></label><input class="in" name="qeyd" value="${esc(x ? x.qeyd || '' : '')}" placeholder="məs. 01.11.2026 tarixli №1 saylı müqaviləyə əsasən" ${oxu ? 'disabled' : ''}></div></div>
     <details ${x && (x.qeyd2 || x.obyekt_ad || x.obyekt_kod) ? 'open' : ''}><summary class="muted" style="cursor:pointer;font-size:13px">Əlavə qeyd, obyekt</summary><div class="row3" style="margin-top:8px">
       <div class="field"><label class="f">Əlavə qeyd</label><input class="in" name="qeyd2" value="${esc(x ? x.qeyd2 || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin adı</label><input class="in" name="obyekt_ad" value="${esc(x ? x.obyekt_ad || '' : '')}" ${oxu ? 'disabled' : ''}></div>
@@ -776,8 +774,9 @@ async function qaimeYazForm(id) {
         if (yox.length && w && await tesdiq(`${yox.length} mal kataloqda yoxdur. Kataloqa da əlavə edilsin? (sonrakı qaimələrdə seçmək üçün)`, { ok: 'Bəli, əlavə et', danger: false })) { const [a] = await katalogaYaz(yox); toast(`${a} mal kataloqa əlavə olundu`); }
       } catch (er) { fail(er); }
     };
-    const saxla = async () => {
+    const saxla = async paket => {
       if (!f.reportValidity()) return null;
+      if (paket && !f.qeyd.value.trim()) { toast('"Əsas qeyd" yazılmayıb — qeydsiz qaimə paketlənmir', 5000); f.qeyd.focus(); return null; }
       const voen = f.voen.value.replace(/\D/g, ''); if (voen.length !== 10) { toast('Alıcının VÖEN-i 10 rəqəm olmalıdır'); f.voen.focus(); return null; }
       const L = S_.filter(s => String(s.ad).trim());
       if (!L.length) { toast('Ən azı bir mal sətri yazın'); return null; }
@@ -790,13 +789,17 @@ async function qaimeYazForm(id) {
       for (const hh of hisse(L.map((s, i) => ({ yq_id: r.id, sira: i, mal_id: s.mal_id || null, kod: malKodu(s.kod) || null, ad: String(s.ad).trim(), olcu: s.olcu || 'ədəd', miqdar: D4.ed(D4.al(s.miqdar)), qiymet: D4.ed(D4.al(s.qiymet)), edv: s.edv || '18', aksiz: num(s.aksiz) || 0, barkod: s.barkod || null })), 300))
         await q(sb.from('yazilan_setirler').insert(hh));
       await kontragentSaxla([{ voen, ad: h.kontragent }]).catch(() => 0);
+      // Gedən qaimələrdə görünsün (e-taxes faylı yüklənəndə seriya-nömrə ilə yenilənəcək)
+      const g = { voen, kontragent: h.kontragent, tarix: h.tarix, esas: h.esas, edv: h.edv, edvsiz: h.edvsiz, qeyd: h.qeyd };
+      if (bq && bq.yazilib) await q(sb.from('qaimeler').update(g).eq('id', bq.id));
+      else if (!bq) { const nq = await q(sb.from('qaimeler').insert({ ...g, istiqamet: 'geden', status: 'Saytda yazılıb', yazilib: true }).select('id').single()); await q(sb.from('yazilan_qaimeler').update({ qaime_id: nq.id }).eq('id', r.id)); r.qaime_id = nq.id; }
       return r;
     };
-    $('#ysax').onclick = async () => { $('#ysax').disabled = true; try { const r = await saxla(); if (r) { toast('Qaimə yadda saxlanıldı'); location.hash = '#/yaz/' + r.id; } } catch (er) { fail(er); } $('#ysax').disabled = false; };
-    $('#ypaket').onclick = async () => { $('#ypaket').disabled = true; try { const r = await saxla(); if (r && await qaimePaketi([r.id])) location.hash = '#/yaz'; } catch (er) { fail(er); } $('#ypaket').disabled = false; };
+    $('#ysax').onclick = async () => { $('#ysax').disabled = true; try { const r = await saxla(false); if (r) { toast('Qaimə yadda saxlanıldı'); location.hash = '#/yaz/' + r.id; } } catch (er) { fail(er); } $('#ysax').disabled = false; };
+    $('#ypaket').onclick = async () => { $('#ypaket').disabled = true; try { const r = await saxla(true); if (r && await qaimePaketi([r.id])) location.hash = '#/yaz'; } catch (er) { fail(er); } $('#ypaket').disabled = false; };
   }
   if ($('#ypaket2')) $('#ypaket2').onclick = () => qaimePaketi([x.id]);
-  if ($('#ysil')) $('#ysil').onclick = async () => { if (!await tesdiq('Bu qaimə silinsin?')) return; try { await q(sb.from('yazilan_qaimeler').delete().eq('id', x.id)); toast('Silindi'); location.hash = '#/yaz'; } catch (er) { fail(er); } };
+  if ($('#ysil')) $('#ysil').onclick = async () => { if (!await tesdiq('Bu qaimə silinsin? Gedən qaimələrdən də silinəcək.')) return; try { await q(sb.from('yazilan_qaimeler').delete().eq('id', x.id)); if (bq && bq.yazilib) await q(sb.from('qaimeler').delete().eq('id', bq.id)); toast('Silindi'); location.hash = '#/yaz'; } catch (er) { fail(er); } };
 }
 async function pageFirmalar() {
   const bas = 'Müəssisələr';
@@ -1871,10 +1874,10 @@ async function qaimeIdxal(ist) {
     xam: true,
     numune: [['1300123451', 'Nümunə MMC', 'MT2611', '0012345', '05-11-2026', 1000, 180, 1000, 1180, 'Təsdiqləndi', 'Material'], ['9876543211', 'Test ASC', 'MT2611', '0012399', '12-11-2026', 2500, 450, 2600, 3050, 'Təsdiqləndi', '']],
     yaz: async (rows, ir) => {
-      const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma').eq('istiqamet', ist).order('id'));
+      const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib').eq('istiqamet', ist).order('id'));
       const acar = x => [x.voen || '', azLow(x.seriya || ''), azLow(String(x.nomre || '')).replace(/^0+/, '')].join('|');
-      const ix = new Map(var_.map(x => [acar(x), x])), gor = new Set();
-      const yeni = [], yen = [], st = [], xamYaz = []; let buraxildi = 0, eyni = 0;
+      const ix = new Map(var_.filter(x => !x.yazilib).map(x => [acar(x), x])), gor = new Set(), yazGor = new Set();
+      const yeni = [], yen = [], st = [], xamYaz = [], bag = []; let buraxildi = 0, eyni = 0;
       rows.forEach(r => {
         // məbləğlər: yekun = əsas (ƏDV-yə cəlb edilən) + ƏDV + qalan hissə (cəlb edilməyən, azad, 0%, aksiz, yol vergisi)
         const edv = r2(r.edv || 0); let esas = r2(r.esas || 0);
@@ -1887,16 +1890,22 @@ async function qaimeIdxal(ist) {
           qaytarma: Object.entries(r.__xam || {}).some(([h, d]) => /növ/i.test(h) && /qaytarılması/i.test(String(d || ''))) };
         const k = acar(v); if (gor.has(k)) return; gor.add(k);
         const x = ix.get(k);
-        if (!x) { if (LEGV_RE.test(r.status || '')) buraxildi++; else yeni.push(v); return; }
+        if (!x) {
+          if (LEGV_RE.test(r.status || '')) { buraxildi++; return; }
+          // saytda yazılıb paketlənmiş qaimə: VÖEN + yekun məbləğə görə tap və onu yenilə (təkrar yaratma)
+          const cem = r2(esas + edv + edvsiz), y = !gelen && var_.find(z => z.yazilib && !yazGor.has(z.id) && z.voen === v.voen && Math.abs(num(z.esas) + num(z.edv) + num(z.edvsiz) - cem) < 0.015);
+          if (y) { yazGor.add(y.id); bag.push([y.id, { ...v, yazilib: false }]); return; }
+          yeni.push(v); return;
+        }
         const stDeyisib = (r.status || '') !== (x.status || '');
         const meblegDeyisib = Math.abs(num(x.esas) - esas) > 0.005 || Math.abs(num(x.edv) - edv) > 0.005 || Math.abs(num(x.edvsiz) - edvsiz) > 0.005;
         if (stDeyisib) st.push([x.id, { status: v.status, kohne_status: x.status, status_deyisib: new Date().toISOString(), status_bax: false, xam: v.xam, qaytarma: v.qaytarma, ...(meblegDeyisib ? { esas, edv, edvsiz } : {}) }]);
         else if (meblegDeyisib || !!x.qaytarma !== v.qaytarma) yen.push([x.id, { esas, edv, edvsiz, xam: v.xam, qaytarma: v.qaytarma }]);
         else { eyni++; if (!x.xam && v.xam) xamYaz.push({ id: x.id, xam: v.xam }); }
       });
-      const n = yeni.length + yen.length + st.length; let i = 0;
+      const n = yeni.length + yen.length + st.length + bag.length; let i = 0;
       for (const h of hisse(yeni, 500)) { await q(sb.from('qaimeler').insert(h)); i += h.length; ir(i, n); }
-      for (const [id, v] of [...st, ...yen]) { await q(sb.from('qaimeler').update(v).eq('id', id)); i++; if (i % 10 === 0) ir(i, n); }
+      for (const [id, v] of [...st, ...yen, ...bag]) { await q(sb.from('qaimeler').update(v).eq('id', id)); i++; if (i % 10 === 0) ir(i, n); }
       for (const h of hisse(xamYaz, 300)) await q(sb.rpc('qaime_xam_yaz', { j: h }));
       const yenMebleg = yen.length;
       const k = await kontragentSaxla(rows.filter(r => !LEGV_RE.test(r.status || '')).map(r => ({ voen: String(r.voen).replace(/\D/g, '') || r.voen, ad: r.kontragent })));
@@ -1905,7 +1914,7 @@ async function qaimeIdxal(ist) {
       if (!gelen) await yazilanBagla().catch(() => 0);
       await ayarYaz(A2, 'son_yukleme_' + ist, new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 19).replace('T', ' ')); S.cache.ayar = null;
       try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-      return `${yeni.length} yeni qaimə əlavə olundu · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
+      return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
     },
   });
 }
@@ -2501,7 +2510,7 @@ async function pageKontragent(params) {
       <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="muted">${esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td></tr></tfoot></table></div>
       <p class="muted no-print" style="font-size:12.5px">Yekun borc = əvvələ qalıq + dövrdə ${ist === 'gelen' ? 'gələn' : 'gedən'} qaimələr${varQay ? ' − qaytarılan' : ''} − dövrdə ${ist === 'gelen' ? 'ödənilən' : 'alınan'}. ${ist === 'gelen' ? 'Ödənişlər "Əvəzləşmə" bölməsindən götürülür.' : ''} Mənfi rəqəm artıq ödənişi (avansı) göstərir.</p>`
-      : `<div class="card empty">${ist === 'gelen' ? 'Gələn qaimə yoxdur — "Vergidən qaimə yüklə" ilə yükləyin.' : 'Gedən qaimə yoxdur.'}</div>`}`;
+      : `<div class="card empty">${ist === 'gelen' ? 'Gələn qaimə yoxdur — Qaimələr bölməsində "Gələnləri yüklə" ilə yükləyin.' : 'Gedən qaimə yoxdur.'}</div>`}`;
   $$('#kf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
   $$('[data-kv]').forEach(tr => tr.onclick = () => { const o = L.find(z => z.voen === tr.dataset.kv); kontragentAyAy(ist, o.voen, o.ad, ayBasi(ay)); });
 }
@@ -2575,7 +2584,6 @@ function mUstPanel(active) {
       <span class="mpill ${S.aktiv ? 'ok' : 'xeta'}">${S.magaza.dayandirilib ? 'Dayandırılıb' : S.aktiv ? `Abunə: ${S.qalan} gün` : 'Abunə bitib'}</span>
       ${sonYuk ? `<span class="mpill">Son yükləmə: ${esc(sonYuk)}</span>` : ''}
       <span style="flex:1"></span>
-      ${canWrite() ? `<button class="btn sm" id="mq-yuk">${ico('up')}Vergidən qaimə yüklə</button><button class="btn sm" id="mb-yuk">${ico('up')}Bank çıxarışı</button>` : ''}
     </div>
     <div class="mtabs">${T.l.map(x => `<a href="${esc(x.h)}" class="${x.p === active ? 'on' : ''}">${esc(MUH_BASLIQ[x.p] || x.p)}<i data-tx="${x.p}" title="Bağla">×</i></a>`).join('')}</div>`;
 }
@@ -2657,12 +2665,13 @@ async function pageQaime(params) {
   const [xr, Ax] = xrP ? await xrP : [null, null];
   $('#page').innerHTML = `${sdHtml}${D.html}<div class="hes-link"><span class="muted">Hesabatlar:</span>${[['dinamika', 'Aylıq dinamika'], ['kxulase', 'Kontragent xülasəsi'], ['quzles', 'Qaimələr üzrə üzləşmə'], ['yaslanma', 'Borcların yaşlanması']].map(([k, t]) => `<a class="chip" href="#/hesab?r=${k}">${t}</a>`).join('')}</div>
     ${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>İstiqamət</th><th>Tarix</th><th>Seriya / №</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəm</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th><th class="hide-m">e-taxes</th></tr></thead>
-      <tbody>${(gor === 'tam' ? [] : rows).map(r => `<tr class="click" data-q="${r.id}"><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-blue' : 'b-amber'}">${r.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</span>${r.qaytarma ? ' <span class="badge b-red">Qaytarma</span>' : ''}</td><td class="nw">${fd(r.tarix)}</td><td class="nw">${esc(qaimeNo(r))}</td><td class="muted nw">${esc(r.voen || '')}</td><td class="kname" title="${esc(qisaAd(r.kontragent))}">${esc(qisaAd(r.kontragent))}</td>
+      <tbody>${(gor === 'tam' ? [] : rows).map(r => `<tr class="click" data-q="${r.id}"><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-blue' : 'b-amber'}">${r.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</span>${r.qaytarma ? ' <span class="badge b-red">Qaytarma</span>' : ''}${r.yazilib ? ' <span class="badge">Saytda yazılıb</span>' : ''}</td><td class="nw">${fd(r.tarix)}</td><td class="nw">${esc(qaimeNo(r))}</td><td class="muted nw">${esc(r.voen || '')}</td><td class="kname" title="${esc(qisaAd(r.kontragent))}">${esc(qisaAd(r.kontragent))}</td>
         <td class="n">${fmt(r.esas, 2)}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td><td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td><td class="nw">${odenisBadge(r)}</td><td class="hide-m muted nw">${esc(r.status || '')}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(rows, 'esas'), 2)}</td><td class="n">${fmt(sum(rows, 'edv'), 2)}</td><td class="n">${fmt(sum(rows, 'cem'), 2)}</td><td class="n">${fmt(sum(rows, 'odenilib'), 2)}</td><td class="n">${fmt(sum(rows, 'qaliq'), 2)}</td><td></td><td class="hide-m"></td></tr></tfoot></table></div>`
       : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Bu dövrdə qaimə yoxdur</div><div class="muted">e-taxes.gov.az-dan qaimələrin siyahısını Excel kimi yükləyib "Gələnləri yüklə" / "Gedənləri yüklə" ilə köçürün.</div></div>`}`;
   D.bagla();
-  $$('[data-q]').forEach(tr => tr.onclick = () => qaimeKart(rows.find(r => r.id === +tr.dataset.q)));
+  const qaimeAc = async r => { if (r && r.yazilib) { const y = await q(sb.from('yazilan_qaimeler').select('id').eq('qaime_id', r.id).maybeSingle()); if (y) { location.hash = '#/yaz/' + y.id; return; } } qaimeKart(r); };
+  $$('[data-q]').forEach(tr => tr.onclick = () => qaimeAc(rows.find(r => r.id === +tr.dataset.q)));
   if (gor === 'tam' && rows.length && $('#page .tbl-wrap')) {
     const XM = new Map(xr.map(x => [x.id, x.xam || {}])), kol = [];
     let sira = []; try { sira = [...JSON.parse(Ax.xam_sira_gelen || '[]'), ...JSON.parse(Ax.xam_sira_geden || '[]')]; } catch (_) {}
@@ -2674,7 +2683,7 @@ async function pageQaime(params) {
     $('#page .tbl-wrap').outerHTML = kol.length ? `<div class="tbl-wrap"><table class="t xam-t"><thead><tr>${kol.map(k => `<th class="${isNum(k) ? 'n' : ''}">${esc(k)}</th>`).join('')}<th class="n">Ödənilib</th><th class="n">Qalıq</th></tr></thead>
       <tbody>${rows.map(r => { const x = XM.get(r.id) || {}; return `<tr class="click" data-q="${r.id}">${kol.map(k => `<td class="${typeof x[k] === 'number' ? 'n' : ''}">${x[k] == null ? '' : say(x[k])}</td>`).join('')}<td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="card empty">Bu qaimələr bütün sütunlar saxlanmazdan əvvəl yüklənib. e-taxes faylını yenidən yükləyin — təkrar qaimə yaranmayacaq, sadəcə bütün sütunlar əlavə olunacaq.</div>';
-    $$('[data-q]').forEach(tr => tr.onclick = () => qaimeKart(rows.find(r => r.id === +tr.dataset.q)));
+    $$('[data-q]').forEach(tr => tr.onclick = () => qaimeAc(rows.find(r => r.id === +tr.dataset.q)));
   }
   $$('[data-sdb]').forEach(b => b.onclick = async () => { try { await q(sb.from('qaimeler').update({ status_bax: true }).eq('id', +b.dataset.sdb)); refresh(); } catch (er) { fail(er); } });
   if ($('#sdbax')) $('#sdbax').onclick = async () => { try { await q(sb.from('qaimeler').update({ status_bax: true }).eq('status_bax', false)); refresh(); } catch (er) { fail(er); } };
