@@ -8,9 +8,20 @@
 const CFG = window.SAT_CONFIG || {};
 if (!CFG.FIRMA_ADI) CFG.FIRMA_ADI = 'SimplePOS';
 // İki üz, bir proqram: /app/ — SimplePOS (satış), /app/ledgera/ — Ledgera (mühasibat)
-const BREND = window.BREND === 'ledgera' ? 'ledgera' : '';
-if (BREND) { CFG.FIRMA_ADI = 'Ledgera'; document.body.classList.add('br-ledgera', 'muh'); }
-const SUAR = BREND ? 'Mühasibat uçotu' : 'Nisyə və kredit satışının uçotu';
+// Bir proqram, iki görünüş: mühasibat şirkəti Ledgera, dükan SimplePOS görünüşündə açılır.
+// Giriş səhifəsinin görünüşü ünvana görədir (/app/ledgera/ — Ledgera, /app/ — SimplePOS).
+const GIRIS_BREND = window.BREND === 'ledgera' ? 'ledgera' : '';
+const POS_AD = CFG.FIRMA_ADI;
+let BREND = GIRIS_BREND, SUAR = '';
+function brendQur(b) {
+  BREND = b ? 'ledgera' : '';
+  CFG.FIRMA_ADI = BREND ? 'Ledgera' : POS_AD;
+  SUAR = BREND ? 'Mühasibat uçotu' : 'Nisyə və kredit satışının uçotu';
+  try { LOGO = BREND ? LOGO_LEDGERA : LOGO_POS; } catch (_) { /* ilk çağırışda loqolar hələ elan olunmayıb */ }
+  document.body.classList.toggle('br-ledgera', !!BREND);
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = BREND ? '#0f2c56' : '#3a2a1f';
+}
+brendQur(GIRIS_BREND);
 // fayl yolları (kodlar.json və s.) app.js-in yanındadır
 const ASSET = ((document.currentScript && document.currentScript.src) || '').replace(/app\.js[^/]*$/, '');
 document.title = CFG.FIRMA_ADI;
@@ -102,7 +113,7 @@ const LEDGERA_ART = `<svg class="lg-art" viewBox="0 0 420 300" fill="none" aria-
   <path d="M30 210 L100 170 L170 185 L240 120 L330 55" stroke="#8fc0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M312 50 L338 48 L332 74" stroke="#8fc0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
-const LOGO = BREND ? LOGO_LEDGERA : LOGO_POS;
+let LOGO = BREND ? LOGO_LEDGERA : LOGO_POS;
 // Dükanın sahəsi: nümunə yazılar ona uyğun dəyişir
 const SAHELER = [['muhasibat', 'Mühasibat uçotu (qaimə, ƏDV, əmək haqqı)'], ['mebel', 'Mebel'], ['elektronika', 'Elektronika və məişət texnikası'], ['telefon', 'Telefon və aksesuar'], ['geyim', 'Geyim və ayaqqabı'],
   ['tikinti', 'Tikinti materialları'], ['xalca', 'Xalça və ev tekstili'], ['zinet', 'Zərgərlik'], ['market', 'Market və ərzaq'], ['diger', 'Digər']];
@@ -199,6 +210,7 @@ function kodView(email, msg) {
   $('#kgeri').onclick = e => { e.preventDefault(); loginView(''); };
 }
 function loginView(msg, rejim) {
+  brendQur(GIRIS_BREND); document.title = CFG.FIRMA_ADI;
   rejim = rejim || 'giris';
   const ilk = rejim === 'ilk'; if (ilk) rejim = 'yeni';   // işçinin ilk girişi: parolu özü təyin edir
   const sinaq = S.sistem.sinaq_gun || '14';
@@ -370,6 +382,7 @@ async function start() {
       S.aktiv = !S.magaza.dayandirilib && S.qalan >= 0;
     } else { S.rol = null; S.magaza = null; S.aktiv = false; S.ad = (pr && pr.ad) || S.user.email; }
   } catch (e) { return loginView('Baza ilə əlaqə alınmadı: ' + e.message); }
+  brendSec();
   document.title = firmaAdi() + ' · ' + CFG.FIRMA_ADI;
   // ünvanı hashchange-siz dəyiş, səhifə yalnız bir dəfə çəkilsin (iki dəfə çəkiləndə xəta çıxırdı)
   const get = h => { if (location.hash !== h) history.replaceState(null, '', h); };
@@ -429,7 +442,10 @@ function navBolmeler(active) {
       return `<div class="lg-sec ${bag ? 'bag' : ''}" data-sec="${esc(b)}"><span>${b}</span><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div class="lg-sec-ic">${ks.map(link).join('')}</div>`; }).join(''); }
   return B.map(([b, ks], i) => `${i ? `<div class="sec">${b}</div>` : ''}${ks.map(link).join('')}`).join('');
 }
+// açıq şirkətə görə görünüş: mühasibat → Ledgera, dükan → SimplePOS; şirkət yoxdursa — hesabın növünə görə
+function brendSec() { brendQur(S.magaza ? (muhFirma() ? 'ledgera' : '') : (S.muhasibHesab || GIRIS_BREND ? 'ledgera' : '')); }
 function shell(active, title, sub, tools, body) {
+  brendSec();
   const mbSec = (BREND && S.magaza && !S.adminBaxir) || (S.coxFirma && !(S.magaza && muhFirma()));   // mühasibatda şirkət seçimi yuxarı paneldədir
   document.body.classList.toggle('nohes', !!S.magaza && !icaze('hesabat'));
   const navA = (S.rol === 'kuryer' ? NAV.filter(n => n[0] === 'yigim') : NAV).map(([k, t, i]) => `<a href="#/${k}" class="${active === k ? 'active' : ''}">${ico(i)}${t}</a>`).join('');
