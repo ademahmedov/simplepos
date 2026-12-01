@@ -672,3 +672,13 @@ body.nohes button[onclick*="print"], body.nohes [data-x] { display: none !import
 .ust-filtr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
 .ust-filtr .dovr{display:inline-flex;align-items:center;gap:6px}
 .ust-seg{margin:0 0 12px}
+
+/* Qaimə yaz cədvəli: yığcam sətirlər */
+.yaz-t td,.yaz-t th{padding:4px 6px;vertical-align:middle}
+.yaz-t .in.sm{padding:5px 7px;font-size:13.5px;height:32px;min-height:0;border-radius:7px}
+.yaz-t td:nth-child(2) .in{width:100%;min-width:200px}
+.yaz-t select.in.sm{width:auto;padding-right:22px}
+.yaz-t .in.n{text-align:right}
+.yaz-t td.n{white-space:nowrap}
+.yaz-t select.in.sm{width:96px!important;flex:none}
+.yaz-t td:nth-child(2){width:28%}
