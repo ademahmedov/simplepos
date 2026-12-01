@@ -819,7 +819,7 @@ async function malIdxal() {
 async function pageYaz(params, id) {
   if (id) return qaimeYazForm(id === 'yeni' ? null : +id);
   const w = canWrite();
-  shell('yaz', 'Qaimə yaz', 'Gedən qaimələr — EFP kimi yazılır, e-taxes üçün paket hazırlanır', w ? `<button class="btn" id="ypak" disabled>${ico('down')}Seçilənləri paketlə</button><button class="btn primary" id="yyeni">${ico('plus')}Yeni qaimə</button>` : '');
+  shell('yaz', 'Qaimə yaz', 'Gedən qaimələr — EFP kimi yazılır, e-taxes üçün paket hazırlanır', w ? `${icaze('sil') ? '<button class="btn danger" id="ysilS" style="display:none">Sil</button>' : ''}<button class="btn" id="ypak" disabled>${ico('down')}Seçilənləri paketlə</button><button class="btn primary" id="yyeni">${ico('plus')}Yeni qaimə</button>` : '');
   await yazilanBagla().catch(() => 0);
   const L = await all(() => sb.from('yazilan_qaimeler').select('*').order('tarix', { ascending: false }).order('id', { ascending: false }));
   const bq = L.filter(x => x.qaime_id).map(x => x.qaime_id), QM = new Map();
@@ -833,7 +833,18 @@ async function pageYaz(params, id) {
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Hələ qaimə yazılmayıb</div><div class="muted">"Yeni qaimə" ilə alıcını və malları seçin — məbləğlər EFP qaydası ilə özü hesablanır, sonra e-taxes üçün paket faylı alırsınız.</div></div>`;
   $$('[data-yq]').forEach(tr => tr.onclick = e => { if (e.target.closest('.cb')) return; location.hash = '#/yaz/' + tr.dataset.yq; });
   const sec = () => $$('[data-ys]').filter(c => c.checked).map(c => +c.dataset.ys);
-  const yenile = () => { if ($('#ypak')) { const n = sec().length; $('#ypak').disabled = !n; $('#ypak').innerHTML = `${ico('down')}${n ? `${n} qaiməni paketlə` : 'Seçilənləri paketlə'}`; } };
+  const yenile = () => { const n = sec().length; if ($('#ypak')) { $('#ypak').disabled = !n; $('#ypak').innerHTML = `${ico('down')}${n ? `${n} qaiməni paketlə` : 'Seçilənləri paketlə'}`; } if ($('#ysilS')) { $('#ysilS').style.display = n ? '' : 'none'; $('#ysilS').textContent = `${n} qaiməni sil`; } };
+  if ($('#ysilS')) $('#ysilS').onclick = async () => {
+    const ids = sec(), X = L.filter(x => ids.includes(x.id)), kilidli = X.filter(x => { const t = QM.get(x.qaime_id); return t && !t.yazilib; }), silinen = X.filter(x => !kilidli.includes(x));
+    if (!silinen.length) return toast('Seçilən qaimələr artıq e-taxes-dədir — onları silmək olmaz', 6000);
+    if (!await tesdiq(`${silinen.length} qaimə silinsin? Gedən qaimələrdən də silinəcək.${kilidli.length ? ` (${kilidli.length} qaimə e-taxes-də olduğu üçün silinməyəcək)` : ''}`)) return;
+    try {
+      const qid = silinen.map(x => x.qaime_id).filter(id => id && QM.get(id) && QM.get(id).yazilib);
+      await q(sb.from('yazilan_qaimeler').delete().in('id', silinen.map(x => x.id)));
+      if (qid.length) await q(sb.from('qaimeler').delete().in('id', qid).eq('yazilib', true));
+      toast(`${silinen.length} qaimə silindi`); refresh();
+    } catch (er) { fail(er); }
+  };
   $$('[data-ys]').forEach(c => c.onchange = yenile);
   if ($('#yhep')) $('#yhep').onchange = e => { $$('[data-ys]').forEach(c => { if (c.closest('tr').style.display !== 'none') c.checked = e.target.checked; }); yenile(); };
   if ($('#ypak')) $('#ypak').onclick = async () => { const ids = sec(); if (ids.length && await qaimePaketi(ids)) refresh(); };
