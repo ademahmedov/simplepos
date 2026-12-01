@@ -409,14 +409,15 @@ function navBolmeler(active) {
   return B.map(([b, ks], i) => `${i ? `<div class="sec">${b}</div>` : ''}${ks.map(link).join('')}`).join('');
 }
 function shell(active, title, sub, tools, body) {
+  const mbSec = S.coxFirma && !(S.magaza && muhFirma());   // mühasibatda şirkət seçimi yuxarı paneldədir
   document.body.classList.toggle('nohes', !!S.magaza && !icaze('hesabat'));
   const navA = (S.rol === 'kuryer' ? NAV.filter(n => n[0] === 'yigim') : NAV).map(([k, t, i]) => `<a href="#/${k}" class="${active === k ? 'active' : ''}">${ico(i)}${t}</a>`).join('');
   app.innerHTML = `<div class="shell">
    <aside class="side"><div class="logo">${LOGO}<div><span>${esc(CFG.FIRMA_ADI)}</span><small>${S.magaza ? esc(S.magaza.ad) : S.admin ? 'Admin' : ''}</small></div></div>
-    ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir ? `<div class="firma-sec"><select id="fsec" title="Firmanı dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
+    ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && muhFirma()) ? `<div class="firma-sec"><select id="fsec" title="Firmanı dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
     <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Dükan'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
     <div class="who"><b>${esc(S.ad)}</b>${esc((S.user.email || '').replace(ISCI_DOMEN, ''))}<br><span style="font-size:11.5px;opacity:.8">${S.admin && !S.magaza ? 'Sayt admini' : VEZIFE_AD[S.rol] || ''}</span><br><button id="out">Çıxış</button></div></aside>
-   <div class="mobile-bar"><button id="geri" class="mb-geri" ${active === 'menyu' || (S.rol === 'kuryer' && active === 'yigim') ? 'style="visibility:hidden"' : ''}>‹ Geri</button><b ${S.coxFirma ? 'id="mbfirma" style="cursor:pointer"' : ''}>${LOGO}${esc(firmaAdi())}${S.coxFirma ? ' ▾' : ''}</b><button id="out2">Çıxış</button></div>
+   <div class="mobile-bar"><button id="geri" class="mb-geri" ${active === 'menyu' || (S.rol === 'kuryer' && active === 'yigim') ? 'style="visibility:hidden"' : ''}>‹ Geri</button><b ${mbSec ? 'id="mbfirma" style="cursor:pointer"' : ''}>${LOGO}${esc(firmaAdi())}${mbSec ? ' ▾' : ''}</b><button id="out2">Çıxış</button></div>
    <main class="main">${S.adminBaxir ? `<div class="admin-bar no-print"><span>Admin rejimi: <b>${esc(S.magaza.ad)}</b> şirkətinə baxırsınız — hər şeyi görə və düzəldə bilərsiniz</span><button class="btn sm" id="admgeri">← Admin panelə qayıt</button></div>` : ''}${S.magaza && muhFirma() && S.rol !== 'kuryer' ? mUstPanel(active) : ''}${abuneBanner()}<div class="topbar"><div><h2>${title}</h2><div class="sub">${sub || ''}</div></div><div class="tools">${tools || ''}</div></div>
    <div id="page">${body || '<div class="empty"><div class="spinner" style="margin:auto"></div></div>'}</div></main>
    <nav class="bottom-nav" ${S.magaza && S.rol !== 'kuryer' ? '' : 'style="display:none"'}><a href="#/menyu" class="${active === 'menyu' ? 'active' : ''}">${ico('grid')}Menyu</a></nav>
@@ -444,7 +445,7 @@ function route() {
   const [p, id] = path.split('/');
   const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
     bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
-    gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
+    gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
     kassa: () => pageKassa(), sifarisler: () => pageSifarisler(params), hesabat: () => pageHesabat(params),
     teqvim: () => pageTeqvim(params), menfeet: () => pageMenfeet(), jurnal: () => pageJurnal(params), ayarlar: () => pageAyarlar(params),
@@ -1827,10 +1828,11 @@ async function pageSat(params) {
 const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Bu gün', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['bank', 'Bank hesabları', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
-  ['gomruk', 'Gömrük bəyanı', 'box'], ['edv', 'ƏDV hesabatı', 'chart'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
+  ['gomruk', 'Gömrük', 'box'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
   ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box']];
-const NAVBOLME_M = [['Əsas', ['cedvel', 'kontragent', 'bank', 'emek', 'yaz']], ['Digər bölmələr', ['malk', 'evez', 'mz', 'qaime', 'odenis', 'edv', 'hesab', 'bugun', 'akt', 'gomruk', 'depozit', 'xeber']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'malk', 'akt', 'gomruk']],
+  ['Vergi və ödənişlər', ['odenis', 'budce', 'edv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
+const MUH_SEHIFE = ['msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 const aylarSiyahi = (n = 24) => { const d = new Date(); d.setDate(1); const o = [];
   for (let i = 0; i < n; i++) { o.push(iso(d).slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); } return o; };
@@ -2149,7 +2151,7 @@ async function qaimeIdxal(ist) {
 /* ---------- İdxal / İxrac ---------- */
 async function pageGomruk(params) {
   const nov = params.get('n') === 'ixrac' ? 'ixrac' : 'idxal', ay = params.get('ay') || '', w = canWrite();
-  shell('gomruk', 'İdxal / İxrac', 'Gömrük bəyannamələri', `<div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+  shell('gomruk', 'Gömrük bəyannamələri', '', `<div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <select class="in" id="gay" style="width:auto">${ayOpt(ay, true)}</select>${w ? `<button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
   const yol = n => { location.hash = `#/gomruk?n=${n}${$('#gay').value ? '&ay=' + $('#gay').value : ''}`; };
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); $('#gay').onchange = () => yol(nov);
@@ -2453,10 +2455,8 @@ function sahibkarMdss(gelir, il) {
 }
 async function pageSahibkarMdss(params) {
   const il = +(params.get('il') || today().slice(0, 4)), w = canWrite(), A = await ayarlar(), fs = fsMi(A) && il >= 2026, rent = edvRent(A);
-  shell('emek', 'Əmək haqqı', `Aylıq satış · ${il}`, `<div class="seg" id="et">${EMEK_TABLAR.map(([k, t]) => `<button data-t="${k}" class="${k === 'sah' ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <select class="in" id="sil" style="width:auto">${[il + 1, il, il - 1, il - 2].map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>`);
-  $$('#et button').forEach(b => b.onclick = () => { location.hash = `#/emek?t=${b.dataset.t}`; });
-  $('#sil').onchange = e => { location.hash = `#/emek?t=sah&il=${e.target.value}`; };
+  shell('msatis', 'Aylıq satış', '', `<select class="in" id="sil" style="width:auto">${[il + 1, il, il - 1, il - 2].map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>`);
+  $('#sil').onchange = e => { location.hash = `#/msatis?il=${e.target.value}`; };
   const aylar = Array.from({ length: 12 }, (_, i) => `${il}-${String(i + 1).padStart(2, '0')}-01`).filter(a => a <= today());
   const me = MIN_EMEK[il] || 400;
   const setir = aylar.map(a => {
@@ -2519,9 +2519,7 @@ async function pageEmekOdenis(params) {
   const sonT = rej === 'ay' && params.get('son') && params.get('son') >= ay && params.get('son') < ayinSonu(ay) ? params.get('son') : '';
   const RUM = ['I', 'II', 'III', 'IV'];
   const dovrYazi = rej === 'rub' ? `${RUM[Math.floor((+aylar[0].slice(5, 7) - 1) / 3)]} rüb ${aylar[0].slice(0, 4)}` : rej === 'ara' ? (aylar.length > 1 ? `${ayAdi(aylar[0])} — ${ayAdi(aylar[aylar.length - 1])}` : ayAdi(aylar[0])) : ayAdi(ay) + (sonT ? ` (${fd(sonT)}-dək)` : '');
-  shell('emek', 'Əmək haqqı', `Ödəniləcək məbləğlər · ${dovrYazi}`, `<div class="seg" id="et">${EMEK_TABLAR.map(([k, t]) => `<button data-t="${k}" class="${k === 'od' ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <button class="btn" id="oxls">${ico('down')}Excel</button><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`);
-  $$('#et button').forEach(b => b.onclick = () => { location.hash = `#/emek?t=${b.dataset.t}&ay=${ay}`; });
+  shell('budce', 'Büdcə ödənişləri', dovrYazi, `<button class="btn" id="oxls">${ico('down')}Excel</button><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`);
   { // dövr seçimi: ay / rüb / aralıq (+ ay üçün tarixədək)
     const pg = $('#page'), d = document.createElement('div'); d.className = 'ust-filtr no-print';
     const rublar = []; for (let x = rubBas(ayBasi(today())), k = 0; k < 8; k++, x = ayArt(x, -3)) rublar.push(x);
@@ -2530,7 +2528,7 @@ async function pageEmekOdenis(params) {
       : rej === 'ara' ? `<select class="in" id="oay">${ayOpt(aylar[0])}</select><span>—</span><select class="in" id="oay2">${ayOpt(aylar[aylar.length - 1])}</select>`
       : `<select class="in" id="oay">${ayOpt(ay)}</select><label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px" title="Ay tam deyil: məsələn şirkət ayın ortasında fəaliyyətini dayandırır">Tarixədək <input class="in" type="date" id="oson" value="${sonT}" min="${ay}" max="${ayinSonu(ay)}"></label>`}`;
     pg.parentElement.insertBefore(d, pg);
-    const go = o => { const p = new URLSearchParams({ t: 'od', r: rej, ay, ...o }); if (!o.son) p.delete('son'); if (p.get('r') !== 'ara') p.delete('ay2'); location.hash = '#/emek?' + p; };
+    const go = o => { const p = new URLSearchParams({ r: rej, ay, ...o }); if (!o.son) p.delete('son'); if (p.get('r') !== 'ara') p.delete('ay2'); location.hash = '#/budce?' + p; };
     $$('[data-r]', d).forEach(b => b.onclick = () => go({ r: b.dataset.r, ay: b.dataset.r === 'rub' ? rubBas(ay) : ay, ay2: ay }));
     if ($('#orub', d)) $('#orub', d).onchange = e => go({ ay: e.target.value });
     if ($('#oay', d)) $('#oay', d).onchange = e => go({ ay: e.target.value, ay2: $('#oay2', d) ? ($('#oay2', d).value < e.target.value ? e.target.value : $('#oay2', d).value) : '' });
@@ -2573,16 +2571,16 @@ async function pageEmekOdenis(params) {
     <div class="od-xul"><table><tbody>${qrup.map(([q_, t]) => `<tr><td>${t}</td><td class="n">${fmt(C(q_), 2)} ₼</td></tr>`).join('')}
       <tr class="cem"><td>Cəmi ödəniləcək <span class="muted" style="font-weight:400;font-size:12.5px">(${eh.length} işçi${fs ? ' + sahibkar' : ''})</span></td><td class="n">${fmt(CEM, 2)} ₼</td></tr></tbody></table></div>
     <p class="od-qeyd"><b>Qeyd:</b> ${qeyd}</p>
-    <p class="muted no-print" style="font-size:12.5px">Məbləğləri dəyişmək üçün: işçilər — "Əməkdaşlar" / "Aylıq hesablama"; aylıq satış — "Aylıq satış" bölməsi; icarə, ƏDV faizi, fəaliyyət sahəsi — <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>.</p>`;
+    <p class="muted no-print" style="font-size:12.5px">Mənbə: <a href="#/emek">Əmək haqqı</a>, <a href="#/msatis">Aylıq satış</a> və <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>.</p>`;
   if (aylar.length > 1) $('#page').insertAdjacentHTML('beforeend', `<details class="no-print" style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:13px">Aylar üzrə bölgü</summary><div class="tbl-wrap" style="margin-top:8px"><table class="t" data-flt="0"><thead><tr><th>Təyinatı</th>${aylar.map(a => `<th class="n">${esc(ayAdi(a))}</th>`).join('')}<th class="n">Cəmi</th></tr></thead><tbody>${K.filter(x => M[x.k] > 0).map(x => `<tr><td>${esc(x.ad)} <span class="muted">${x.kod}</span></td>${ayliq.map(([, m]) => `<td class="n">${fmt(m[x.k] || 0, 2)}</td>`).join('')}<td class="n"><b>${fmt(M[x.k], 2)}</b></td></tr>`).join('')}</tbody></table></div></details>`);
   $('#oxls').onclick = () => xlsxEndir(`${S.magaza.ad} - ödənişlər - ${dovrYazi}`, [{ ad: dovrYazi.slice(0, 31), rows: [['№', 'Büdcə səviyyə kodu', 'Büdcə təsnifat kodu', 'Təyinatı', 'Məbləğ'], ...K.map((x, i) => [i + 1, x.sev, x.kod, x.ad, M[x.k]]), ['', '', '', 'Cəmi', CEM], [], ...qrup.map(([q_, t]) => ['', '', '', t, C(q_)]), [], ['Qeyd: ' + qeyd]] }]);
 }
 const edvRent = A => { const v = num(String(A.edv_rent || '').replace(',', '.')); return A.edv_rent == null || A.edv_rent === '' ? 8 : v; };
-const EMEK_TABLAR = [['ay', 'Aylıq hesablama'], ['isci', 'Əməkdaşlar'], ['sah', 'Aylıq satış'], ['od', 'Ödəniləcək məbləğlər (kodlarla)']];
+const EMEK_TABLAR = [['ay', 'Aylıq hesablama'], ['isci', 'Əməkdaşlar']];
 async function pageEmek(params) {
   const tab = ['isci', 'sah', 'od'].includes(params.get('t')) ? params.get('t') : 'ay', ay = params.get('ay') || ayBasi(today()), w = canWrite();
-  if (tab === 'sah') return pageSahibkarMdss(params);
-  if (tab === 'od') return pageEmekOdenis(params);
+  if (params.get('t') === 'sah') { location.replace('#/msatis'); return; }   // köhnə keçidlər
+  if (params.get('t') === 'od') { location.replace('#/budce'); return; }
   shell('emek', 'Əmək haqqı', tab === 'ay' ? ayAdi(ay) : 'Əməkdaşlar', `<div class="seg" id="et">${EMEK_TABLAR.map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     ${tab === 'ay' ? `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select>${w ? `<label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap" title="Ay tam deyil: məsələn şirkət ayın ortasında fəaliyyətini dayandırır">Tarixədək <input class="in" type="date" id="eson" min="${ay}" max="${ayinSonu(ay)}" style="width:150px"></label><button class="btn primary" id="ehes">Hesabla</button>` : ''}` : (w ? `<button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : '')}`);
   $$('#et button').forEach(b => b.onclick = () => { location.hash = `#/emek?t=${b.dataset.t}&ay=${ay}`; });
@@ -2895,7 +2893,7 @@ function mTabQeyd(p, h) {
   if (!MUH_BASLIQ[p]) return;
   const T = mTablar(), v = T.l.find(x => x.p === p);
   if (v) v.h = h; else T.l.push({ p, h });
-  if (T.l.length > 14) T.l.shift();
+  if (T.l.length > 8) T.l.shift();
   try { localStorage.setItem(T.k, JSON.stringify(T.l)); } catch (_) {}
 }
 function mTabBag(p) {
@@ -2912,7 +2910,7 @@ function mUstPanel(active) {
       ${sonYuk ? `<span class="mpill">Son yükləmə: ${esc(sonYuk)}</span>` : ''}
       <span style="flex:1"></span>
     </div>
-    <div class="mtabs">${T.l.map(x => `<a href="${esc(x.h)}" class="${x.p === active ? 'on' : ''}">${esc(MUH_BASLIQ[x.p] || x.p)}<i data-tx="${x.p}" title="Bağla">×</i></a>`).join('')}</div>`;
+    <div class="mtabs">${T.l.map(x => `<a href="${esc(x.h)}" class="${x.p === active ? 'on' : ''}">${esc(MUH_BASLIQ[x.p] || x.p)}<i data-tx="${x.p}" title="Bağla">×</i></a>`).join('')}${T.l.length > 2 ? '<button class="mtab-hamisi" id="mtxall" title="Digər tabları bağla">Digərlərini bağla</button>' : ''}</div>`;
 }
 function mUstBagla() {
   if (!$('.mtop')) return;
@@ -2920,6 +2918,7 @@ function mUstBagla() {
   const on = $('.mtabs a.on'); if (on) { const t = $('.mtabs'); t.scrollLeft = on.offsetLeft - t.clientWidth / 2 + on.clientWidth / 2; }
   $('#mkart').onclick = () => sirketKarti().catch(fail);
   $$('[data-tx]').forEach(i => i.onclick = e => { e.preventDefault(); e.stopPropagation(); mTabBag(i.dataset.tx); });
+  if ($('#mtxall')) $('#mtxall').onclick = () => { const T = mTablar(), on = T.l.filter(x => $(`.mtabs a.on [data-tx="${x.p}"]`)); T.l.splice(0, T.l.length, ...on); try { localStorage.setItem(T.k, JSON.stringify(T.l)); } catch (_) {} route(); };
   if ($('#mq-yuk')) $('#mq-yuk').onclick = () => qaimeIdxal('gelen');
   if ($('#me-yuk')) $('#me-yuk').onclick = evezIdxal;
   if ($('#mb-yuk')) $('#mb-yuk').onclick = async () => { const bh = await bankHesablari(); bankIdxal(bh[0] && bh[0].id, bh); };
@@ -5121,7 +5120,7 @@ async function pageAyarlar(params) {
         ${yaz ? `<div style="padding:12px 20px 18px"><b style="font-size:14px">Dəvət kodu</b><div class="muted" style="font-size:13px;margin:4px 0 8px">Kodu yalnız etibar etdiyiniz şəxsə verin. O, qeydiyyatda və ya "Şirkətlər → Kodla qoşul" ilə bu kodu yazanda siyahıda <b>"Təsdiq gözləyir"</b> kimi görünür və siz rol seçənə qədər heç nə görə bilmir. Kod başqasının əlinə keçibsə, "Yeni kod" basın.</div>
           <div style="display:flex;align-items:center;gap:10px"><span class="dkod" id="kod">${esc(S.magaza.devet_kodu)}</span><button class="btn sm" id="kodkop">Kopyala</button><button class="btn sm" id="kodyen">Yeni kod</button></div></div>` : ''}</div>`,
     bild: '<div class="card" id="tg"><h3>Telegram xülasəsi</h3><div class="muted">Yüklənir…</div></div>',
-    vergi: muh ? `<div class="card"><h3>Vergi və ödənişlər</h3><p class="muted" style="font-size:13px">"Əmək haqqı → Ödəniləcək məbləğlər" bölməsi buradakı məlumatlarla hesablanır.</p>
+    vergi: muh ? `<div class="card"><h3>Vergi və ödənişlər</h3><p class="muted" style="font-size:13px">"Büdcə ödənişləri" bu məlumatlarla hesablanır.</p>
         <form id="vf">
           <div class="field"><label class="f">Şirkətin növü</label><div style="padding:8px 0"><b>${fsMi(A) ? 'Fərdi sahibkar (fiziki şəxs)' : 'Hüquqi şəxs'}</b> <span class="muted" style="font-size:12.5px">— dəyişmək üçün: Rekvizitlər → Hüquqi forma</span></div></div>
           ${fsMi(A) ? `<div class="field"><label class="f">Sahibkarın fəaliyyət sahəsi</label><select class="in" name="fs_sahe" ${dis}>${Object.keys(FS_SAHE_KOD).map(x => `<option ${x === (A.fs_sahe || 'Ticarət') ? 'selected' : ''}>${x}</option>`).join('')}</select>

@@ -692,3 +692,4 @@ body.br-ledgera .login-card h1{color:#0f2c56;font-family:Inter,system-ui,sans-se
 body.br-ledgera .login-card p{color:#6f7f95}
 .mq-info{background:#faf4ea}
 body.br-ledgera .mq-info{background:#eef4fd;color:#3e4f66}
+.mtab-hamisi{margin-left:auto;align-self:center;background:none;border:0;color:var(--muted);font-size:12.5px;cursor:pointer;white-space:nowrap;padding:6px 8px;border-radius:6px}.mtab-hamisi:hover{color:var(--ink);background:#fff}
