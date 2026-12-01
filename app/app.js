@@ -529,13 +529,28 @@ const D4 = {
   qisa(n) { if (n === 0n) return '0'; return D4.y4(n).replace(/0+$/, '').replace(/\.$/, ''); },
   k2(n) { if (n === 0n) return '0'; const neg = n < 0n; let m = neg ? -n : n; m = m / 100n; return (neg ? '-' : '') + (m / 100n) + '.' + String(m % 100n).padStart(2, '0'); }, // 2 rəqəmə KƏSİLİR (EFP kimi)
   ed(n) { return Number(n) / 10000; },
+  // ixtiyari dəqiqlik: miqdar 6, qiymət 10 onluq rəqəm
+  alS(v, sc) { let s = String(v == null ? '' : v).trim().replace(',', '.'); if (!s || isNaN(+s)) return 0n; if (/e/i.test(s)) s = (+s).toFixed(sc);
+    const neg = s.startsWith('-'); if (neg) s = s.slice(1); let [a, b = ''] = s.split('.'); const ek = b.length > sc ? +b[sc] >= 5 : false; b = (b + '0'.repeat(sc)).slice(0, sc);
+    let n = BigInt(a || '0') * 10n ** BigInt(sc) + BigInt(b || '0') + (ek ? 1n : 0n); return neg ? -n : n; },
+  strS(n, sc) { if (n === 0n) return '0'; const neg = n < 0n; if (neg) n = -n; const d = 10n ** BigInt(sc); let s = (n / d) + '.' + String(n % d).padStart(sc, '0'); s = s.replace(/0+$/, '').replace(/\.$/, ''); return (neg ? '-' : '') + s; },
+  rnd(n, k) { const d = 10n ** BigInt(k); return n >= 0n ? (n + d / 2n) / d : -((-n + d / 2n) / d); },
 };
+const deqiq = (v, sc = 10) => { const t = String(v == null ? '' : v).trim(); return t === '' ? '' : D4.strS(D4.alS(t, sc), sc); };
+// Unikal ID (barkod) tələb olunan mallar: spirtli içkilər və pivə (mal kodu ilə)
+const UNIKAL_RE = /^(2203|2204|2205|2206|2208)/;
+const unikalLazim = s => UNIKAL_RE.test(malKodu(s.kod)) && !String(s.barkod || '').replace(/^0+$/, '').trim();
 // Bir sətrin EFP xanaları (c1..c17)
 function setirHesab(s) {
-  const q = D4.al(s.miqdar), p = D4.al(s.qiymet), c6 = D4.vur(q, p), c8 = D4.faiz(c6, num(s.aksiz)), c9 = c6 + c8;
-  const e = s.edv || '18', c10 = e === '18' ? c9 : 0n, c11 = e === 'celbsiz' ? c9 : 0n, c12 = e === 'azad' ? c9 : 0n, c13 = e === '0' ? c9 : 0n;
+  const q6 = D4.alS(s.miqdar, 6), p10 = D4.alS(s.qiymet, 10), q = D4.rnd(q6, 2), p = D4.rnd(p10, 6), c6 = D4.rnd(q6 * p10, 12), c8 = D4.faiz(c6, num(s.aksiz)), c9 = c6 + c8;
+  const e = s.edv || '18'; let c10 = e === '18' ? c9 : 0n, c11 = e === 'celbsiz' ? c9 : 0n, c12 = e === 'azad' ? c9 : 0n, c13 = e === '0' ? c9 : 0n;
+  if (e === 'qarisiq') { // hissələr saxlanılır; cəm dəyişibsə nisbətə görə bölünür
+    const P = [s.celb, s.celbsiz, s.azad, s.sifir].map(v => D4.alS(v, 4)), cem = P.reduce((a, b) => a + b, 0n);
+    if (cem > 0n) { const Q = cem === c9 ? P : P.map(v => D4.rnd(v * c9 * 10000n / cem, 4)); const ferq = c9 - Q.reduce((a, b) => a + b, 0n); const iMax = Q.indexOf(Q.reduce((a, b) => b > a ? b : a)); Q[iMax] += ferq; [c10, c11, c12, c13] = Q; }
+    else c10 = c9;
+  }
   const c14 = D4.faiz(c10, 18), c15 = 0n, c16 = c9 + c14 + c15;
-  return { q, p, c6, c8, c9, c10, c11, c12, c13, c14, c15, c16 };
+  return { q, p, qS: D4.strS(q6, 6), pS: D4.strS(p10, 10), c6, c8, c9, c10, c11, c12, c13, c14, c15, c16 };
 }
 function qaimeYekun(setirler) {
   const T = { c6: 0n, c8: 0n, c9: 0n, c10: 0n, c11: 0n, c12: 0n, c13: 0n, c14: 0n, c15: 0n, c16: 0n };
@@ -556,7 +571,7 @@ function qaimeXml(qm, setirler, satan) {
   const o = [QAIME1_XSL.replace('__XSL__', QAIME_XSL_STIL)];
   o.push(`\t<qaimeKime>${XML_ESC(qm.voen)}</qaimeKime>\n\t<qaimeKimden>${XML_ESC(satan)}</qaimeKimden>\n\t<ds></ds>\n\t<dn></dn>\n\t<des>${XML_ESC(qm.qeyd || '')}</des>\n\t<des2>${XML_ESC(qm.qeyd2 || '')}</des2>\n\t<ma>${XML_ESC(qm.obyekt_ad || '')}</ma>\n\t<mk>${XML_ESC(qm.obyekt_kod || '')}</mk>\n\t<product>\n\t\t<qaimeTable>\n`);
   setirler.forEach((s, i) => {
-    const h = setirHesab(s), c = [malKodu(s.kod), s.ad, s.olcu || 'ədəd', D4.qisa(h.q), D4.qisa(h.p), D4.y4(h.c6), num(s.aksiz) ? String(num(s.aksiz)) : '0', h.c8 ? D4.y4(h.c8) : '0', D4.y4(h.c9),
+    const h = setirHesab(s), c = [malKodu(s.kod), s.ad, s.olcu || 'ədəd', h.qS, h.pS, D4.y4(h.c6), num(s.aksiz) ? String(num(s.aksiz)) : '0', h.c8 ? D4.y4(h.c8) : '0', D4.y4(h.c9),
       D4.qisa(h.c10), D4.qisa(h.c11), D4.qisa(h.c12), D4.qisa(h.c13), D4.y4(h.c14), '0', D4.y4(h.c16), s.barkod || '0'];
     o.push(`\t\t\t<row no = '${i}'>\n${c.map((v, k) => `\t\t\t\t<c${k + 1}>${XML_ESC(v)}</c${k + 1}>\n`).join('')}\t\t\t\t<productId>0</productId>\n\t\t\t</row>\n`);
   });
@@ -591,6 +606,7 @@ async function qaimePaketi(ids) {
   if (satan.length !== 10) { toast('Əvvəlcə Ayarlar → Rekvizitlər bölməsində şirkətin VÖEN-ini yazın', 6000); return false; }
   const [qm, st] = await Promise.all([q(sb.from('yazilan_qaimeler').select('*').in('id', ids).order('id')), all(() => sb.from('yazilan_setirler').select('*').in('yq_id', ids).order('yq_id').order('sira').order('id'))]);
   const bos = qm.filter(x => !st.some(s => s.yq_id === x.id)); if (bos.length) { toast(`${bos.length} qaimədə mal sətri yoxdur`, 5000); return false; }
+  const unk = qm.filter(x => st.some(s => s.yq_id === x.id && unikalLazim(s))); if (unk.length) { toast(`${unk.length === 1 ? 'Qaimədə' : unk.length + ' qaimədə'} spirtli içki / pivə üçün barkod (unikal ID) yazılmayıb — paketləmək olmaz`, 7000); return false; }
   const qeydsiz = qm.filter(x => !String(x.qeyd || '').trim()); if (qeydsiz.length) { toast(`${qeydsiz.length === 1 ? 'Qaimədə' : qeydsiz.length + ' qaimədə'} "Əsas qeyd" yazılmayıb — paketləmək olmaz. Qaiməni açıb qeydi yazın.`, 7000); return false; }
   const gun = today().replace(/-/g, ''), files = [['vhf-inf/vhf.mf', 'VHF-Manifest-Version: 1.0\r\n\r\n']];
   qm.forEach((x, i) => files.push([`C_QAIME1_${i + 1}_${String(x.voen).replace(/\D/g, '')}_${satan}_${gun}_v_304${String(x.id % 1000).padStart(3, '0')}.xml`, qaimeXml(x, st.filter(s => s.yq_id === x.id), satan)]));
@@ -614,12 +630,12 @@ async function yazilanBagla() {
 /* ---------- Mal kataloqu ---------- */
 async function pageMalK() {
   const w = canWrite();
-  shell('malk', 'Mal kataloqu', 'Qaimə yazarkən seçilən mallar və xidmətlər', w ? `<button class="btn" id="mknum">${ico('down')}Nümunə fayl</button><button class="btn" id="mkidx">${ico('up')}Excel-dən yüklə</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
+  shell('malk', 'Mal kataloqu', 'Qaimə yazarkən seçilən mallar və xidmətlər', w ? `<button class="btn" id="mknum">${ico('down')}Nümunə fayl</button><button class="btn" id="mkidx" title="Excel, EFP faylı və ya gələn qaimələrin XML / paket (.zip) faylları">${ico('up')}Fayldan yüklə</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
   const L = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
   if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; }
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod</th></tr></thead>
-    <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw">${esc(x.kod || '')}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${D4.qisa(D4.al(x.qiymet))}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
+    <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw">${esc(x.kod || '')}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">Sadə Excel faylını ("Nümunə fayl"a baxın) və ya EFP-nin Excel faylını "Excel-dən yüklə" ilə atın, mallar avtomatik əlavə olunacaq. Və ya "Yeni mal" ilə tək-tək yazın.</div></div>`;
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
 }
@@ -628,7 +644,7 @@ function malForm(x, sonra) {
     <div class="field"><label class="f">Ad</label><input class="in" name="ad" value="${esc(x ? x.ad : '')}" required></div>
     <div class="row3"><div class="field"><label class="f">Mal kodu (10 rəqəm)</label><input class="in" name="kod" value="${esc(x ? x.kod || '' : '')}" inputmode="numeric" maxlength="10"></div>
       <div class="field"><label class="f">Ölçü vahidi</label><input class="in" name="olcu" value="${esc(x ? x.olcu : 'ədəd')}" list="olcular"><datalist id="olcular">${['ədəd', 'kq', 'q', 'litr', 'm', 'm2', 'm3', 'paket', 'qutu', 'xidmət', 'saat', 'ton'].map(o => `<option value="${o}">`).join('')}</datalist></div>
-      <div class="field"><label class="f">Qiymət (ƏDV-siz)</label><input class="in" name="qiymet" inputmode="decimal" value="${x ? D4.qisa(D4.al(x.qiymet)) : ''}"></div></div>
+      <div class="field"><label class="f">Qiymət (ƏDV-siz)</label><input class="in" name="qiymet" inputmode="decimal" value="${x ? deqiq(x.qiymet) : ''}"></div></div>
     <div class="row3"><div class="field"><label class="f">ƏDV</label><select class="in" name="edv">${EDV_NOV.map(([k, t]) => `<option value="${k}" ${(x ? x.edv : '18') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Aksiz dərəcəsi, %</label><input class="in" name="aksiz" inputmode="decimal" value="${x && num(x.aksiz) ? num(x.aksiz) : ''}"></div>
       <div class="field"><label class="f">Barkod</label><input class="in" name="barkod" value="${esc(x ? x.barkod || '' : '')}"></div></div>
@@ -637,7 +653,7 @@ function malForm(x, sonra) {
   const f = $('#mf', m);
   $('#mok', m).onclick = async () => {
     if (!f.reportValidity()) return;
-    const v = { ad: f.ad.value.trim(), kod: malKodu(f.kod.value) || null, olcu: f.olcu.value.trim() || 'ədəd', qiymet: D4.ed(D4.al(f.qiymet.value)), edv: f.edv.value, aksiz: num(f.aksiz.value) || 0, barkod: f.barkod.value.trim() || null, ...(x ? { aktiv: f.aktiv.checked } : {}) };
+    const v = { ad: f.ad.value.trim(), kod: malKodu(f.kod.value) || null, olcu: f.olcu.value.trim() || 'ədəd', qiymet: deqiq(f.qiymet.value) || '0', edv: f.edv.value, aksiz: num(f.aksiz.value) || 0, barkod: f.barkod.value.trim() || null, ...(x ? { aktiv: f.aktiv.checked } : {}) };
     try { const r = x ? await q(sb.from('mal_kataloq').update(v).eq('id', x.id).select().single()) : await q(sb.from('mal_kataloq').insert(v).select().single());
       closeModal(); toast('Yadda saxlanıldı'); if (sonra) sonra(r); else refresh(); } catch (er) { fail(/duplicate|unique/i.test(er.message || '') ? new Error('Bu adda mal artıq var') : er); }
   };
@@ -651,14 +667,16 @@ function efpSetirleri(rows) {
     const ad = String(r[3] || '').trim(), q = ededle(r[5]), p = ededle(r[6]);
     if (!ad || q == null || p == null || ededle(r[0]) == null) return; // başlıq / boş sətirlər
     const e = n => ededle(r[n]) || 0;
-    const edv = e(11) ? '18' : e(13) ? 'azad' : e(14) ? '0' : e(12) ? 'celbsiz' : '18';
+    const hs = [e(11), e(12), e(13), e(14)], cox = hs.filter(Boolean).length > 1;
+    const edv = cox ? 'qarisiq' : e(11) ? '18' : e(13) ? 'azad' : e(14) ? '0' : e(12) ? 'celbsiz' : '18';
     const bk = String(r[18] || '').trim();
-    out.push({ kod: malKodu(r[2]), ad, olcu: String(r[4] || 'ədəd').trim() || 'ədəd', miqdar: String(r[5]).replace(',', '.'), qiymet: String(r[6]).replace(',', '.'), aksiz: e(8), edv, barkod: bk && bk !== '0' ? bk : null });
+    out.push({ kod: malKodu(r[2]), ad, olcu: String(r[4] || 'ədəd').trim() || 'ədəd', miqdar: String(r[5]).replace(',', '.'), qiymet: String(r[6]).replace(',', '.'), aksiz: e(8), edv, barkod: bk && bk !== '0' ? bk : null,
+      ...(cox ? { celb: deqiq(hs[0], 4), celbsiz: deqiq(hs[1], 4), azad: deqiq(hs[2], 4), sifir: deqiq(hs[3], 4) } : {}) });
   });
   return out;
 }
 // Sadə Excel: başlıqlı sütunlar, ardıcıllıq fərq etmir. Vacib: Mal adı + Miqdar. Qalanı boşdursa kataloqdan götürülür.
-const SADE_BASLIQ = ['Mal adı', 'Miqdar', 'Qiymət (ƏDV-siz)', 'Mal kodu', 'Ölçü vahidi', 'ƏDV', 'Barkod'];
+const SADE_BASLIQ = ['Mal adı', 'Miqdar', 'Qiymət (ƏDV-siz)', 'Mal kodu', 'Ölçü vahidi', 'ƏDV', 'Barkod (unikal ID)'];
 function edvOxu(t) {
   const x = azLow(String(t == null ? '' : t)).replace(/\s|%/g, '');
   if (!x) return null; if (/azad/.test(x)) return 'azad'; if (/cəlb|celb/.test(x)) return 'celbsiz';
@@ -674,7 +692,7 @@ function excelSetirleri(rows, K) {
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const h = (rows[i] || []).map(v => String(v || '').trim());
     const ad = tap(h, /(mal|məhsul|xidmət).*ad|^ad[ıi]?$|^mal$|^məhsul$|ad[ıi] *$/), mq = tap(h, /miqdar|^say[ıi]?$/);
-    if (ad >= 0 && (mq >= 0 || K === null)) { hi = i; M = { ad, mq, qy: tap(h, /qiymət|qiymet/, /cəm/), cem: tap(h, /cəm|məbləğ|mebleg|yekun/, /ədv məbləğ/), kod: tap(h, /kod/, /bar/), olcu: tap(h, /ölçü|olcu|vahid/), edv: tap(h, /ədv|edv/, /məbləğ|siz/), bar: tap(h, /bar ?kod/) }; break; }
+    if (ad >= 0 && (mq >= 0 || K === null)) { hi = i; M = { ad, mq, qy: tap(h, /qiymət|qiymet/, /cəm/), cem: tap(h, /cəm|məbləğ|mebleg|yekun/, /ədv məbləğ/), kod: tap(h, /kod/, /bar|unikal/), olcu: tap(h, /ölçü|olcu|vahid/), edv: tap(h, /ədv|edv/, /məbləğ|siz/), bar: tap(h, /bar ?kod|unikal/) }; break; }
   }
   if (hi < 0) return { setirler: [], format: null };
   const out = [], qiymetsiz = [];
@@ -683,7 +701,7 @@ function excelSetirleri(rows, K) {
     const ad = g(M.ad), mq = M.mq >= 0 ? ededle(g(M.mq)) : 1; if (!ad || mq == null || mq <= 0) return;
     const k = K && K.get(azLow(ad));
     let qy = g(M.qy);
-    if (!qy && g(M.cem) && ededle(g(M.cem)) != null) qy = D4.qisa(D4.al(ededle(g(M.cem)) / mq)); // yalnız cəm verilibsə
+    if (!qy && g(M.cem) && ededle(g(M.cem)) != null) qy = deqiq(ededle(g(M.cem)) / mq); // yalnız cəm verilibsə
     if (!qy && k) qy = String(k.qiymet);
     if (!qy) qiymetsiz.push(ad);
     out.push({ mal_id: k ? k.id : null, kod: malKodu(g(M.kod)) || (k && k.kod) || '', ad: k ? k.ad : ad, olcu: g(M.olcu) || (k && k.olcu) || 'ədəd', miqdar: String(mq), qiymet: qy ? String(qy).replace(',', '.') : '',
@@ -697,25 +715,51 @@ function numuneFayl() {
       ['Azərçay Astara 400GR', 2, 7.46, '0902300000', 'ədəd', '18', ''],
       ['Berqa Earl Grey 450GR', 13, 9.7462, '0902400001', 'ədəd', '18', ''],
       ['Sirab qazsız 19L PET', 3, 4.0667, '2201101100', 'ədəd', '18', ''],
-      ['Fairy bulaşıq deterjanı Limon 650ML', 10, '', '', '', '', ''],
-      ['Kağız stəkan', 100, '', '', '', '', '']] },
+      ['Fairy bulaşıq deterjanı Limon 650ML', 10, 2.288, '3402209000', 'ədəd', '18', ''],
+      ['Kağız stəkan', 100, 0.0424, '4823699000', 'ədəd', '18', ''],
+      ['KARMEN UN 10X1KQ (YENI)', 10, 1.4076, '1101001100', 'ədəd', 'azad', ''],
+      ['Araq Aspekt 0.100 Lt', 60, 0.461244, '2208601100', 'ədəd', '18', '4760072001034']] },
     { ad: 'İzah', basliqsiz: true, rows: [['Qaimə üçün sadə Excel faylı'], [''],
       ['Vacib sütunlar: "Mal adı" və "Miqdar". Sütunların ardıcıllığı fərq etmir, başlıq adları kifayətdir.'],
-      ['Mal kataloqda varsa, kodu, ölçüsü, qiyməti və ƏDV-si boş buraxıla bilər — kataloqdan götürülür (nümunədə son iki sətir kimi).'],
-      ['Qiymət ƏDV-siz bir vahidin qiymətidir. Qiymət əvəzinə "Məbləğ" (cəmi) sütunu da yazmaq olar — qiymət özü hesablanır.'],
+      ['Mal kataloqda varsa, kodu, ölçüsü, qiyməti və ƏDV-si boş buraxıla bilər — kataloqdan götürülür.'],
+      ['Qiymət ƏDV-siz bir vahidin qiymətidir (onluq hissə istənilən uzunluqda ola bilər). Qiymət əvəzinə "Məbləğ" (cəmi) sütunu da yazmaq olar.'],
       ['Mal kodu 10 rəqəmdir (məs. 0902300000). Excel baş sıfırı silsə də olar — sayt özü bərpa edir.'],
       ['ƏDV sütunu: 18, 0, azad və ya "cəlb edilməyən". Boşdursa 18% sayılır.'],
+      ['Barkod (unikal ID): spirtli içkilər və pivə (mal kodu 2203–2208) üçün vacibdir — yazılmasa qaimə paketlənmir.'],
       ['Ölçü vahidi boşdursa "ədəd" sayılır.'], [''],
-      ['EFP proqramının köhnə formatı (20 sütun, başlıqsız) da əvvəlki kimi qəbul olunur.']] }]);
+      ['EFP proqramının köhnə formatı (20 sütun, başlıqsız) və e-taxes qaimə XML/paket faylları da qəbul olunur.']] }]);
   faylEndir(blob, 'Qaimə nümunəsi (sadə).xlsx');
 }
-async function excelSec(accept = '.xls,.xlsx,.csv') {
+// e-taxes qaimə XML-i (QAIME_1): mal sətirləri
+function xmlSetirleri(t) {
+  const d = new DOMParser().parseFromString(t.replace(/^﻿/, ''), 'application/xml');
+  const tb = d.getElementsByTagName('qaimeTable')[0]; if (!tb) return { setirler: [], satan: '', alan: '' };
+  const g = (r, k) => { const e = r.getElementsByTagName(k)[0]; return e ? e.textContent.trim() : ''; }, n = v => ededle(v) || 0;
+  const setirler = Array.from(tb.getElementsByTagName('row')).map(r => { const hs = ['c10', 'c11', 'c12', 'c13'].map(k => n(g(r, k))), cox = hs.filter(Boolean).length > 1;
+    return { kod: malKodu(g(r, 'c1')), ad: g(r, 'c2'), olcu: g(r, 'c3') || 'ədəd', miqdar: g(r, 'c4'), qiymet: g(r, 'c5'), aksiz: n(g(r, 'c7')),
+      edv: cox ? 'qarisiq' : hs[0] ? '18' : hs[2] ? 'azad' : hs[3] ? '0' : hs[1] ? 'celbsiz' : '18', barkod: g(r, 'c17') && g(r, 'c17') !== '0' ? g(r, 'c17') : null,
+      ...(cox ? { celb: deqiq(hs[0], 4), celbsiz: deqiq(hs[1], 4), azad: deqiq(hs[2], 4), sifir: deqiq(hs[3], 4) } : {}) }; }).filter(x => x.ad);
+  const x = k => { const e = d.getElementsByTagName(k)[0]; return e ? e.textContent.trim() : ''; };
+  return { setirler, satan: x('qaimeKimden'), alan: x('qaimeKime') };
+}
+// Excel (.xls/.xlsx/.csv), qaimə XML-i və ya paket (.zip) → mal sətirləri
+async function faylSetirleri(f, K) {
+  const buf = await f.arrayBuffer(), b = new Uint8Array(buf.slice(0, 5));
+  const metn = () => new TextDecoder().decode(buf);
+  if (/\.xml$/i.test(f.name) || (b[0] === 0x3C || (b[0] === 0xEF && b[3] === 0x3C))) { const r = xmlSetirleri(metn()); return { setirler: r.setirler, format: 'XML', fayl: 1 }; }
+  if (b[0] === 0x50 && b[1] === 0x4B) {
+    const z = await zipAc(buf), xmls = z.adlar.filter(a => /\.xml$/i.test(a) && !/^xl\/|^\[Content_Types\]|^docProps\//i.test(a));
+    if (!z.adlar.includes('xl/workbook.xml') && xmls.length) { const out = []; for (const a of xmls) out.push(...xmlSetirleri(await z.oxu(a)).setirler); return { setirler: out, format: 'paket', fayl: xmls.length }; }
+  }
+  return excelSetirleri(await excelOxu(f), K);
+}
+async function excelSec(accept = '.xls,.xlsx,.csv,.xml,.zip') {
   return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); });
 }
 async function katalogaYaz(setirler) {
   const var_ = await all(() => sb.from('mal_kataloq').select('id,ad').order('id'));
   const M = new Map(var_.map(x => [azLow(x.ad), x.id])), yeni = [], yen = []; const gor = new Set();
-  setirler.forEach(s => { const k = azLow(s.ad); if (gor.has(k)) return; gor.add(k); const v = { kod: s.kod || null, ad: s.ad, olcu: s.olcu, qiymet: D4.ed(D4.al(s.qiymet)), edv: s.edv, aksiz: s.aksiz || 0, barkod: s.barkod || null };
+  setirler.forEach(s => { const k = azLow(s.ad); if (gor.has(k)) return; gor.add(k); const v = { kod: s.kod || null, ad: s.ad, olcu: s.olcu, qiymet: deqiq(s.qiymet) || '0', edv: s.edv === 'qarisiq' ? '18' : s.edv, aksiz: s.aksiz || 0, barkod: s.barkod || null };
     if (M.has(k)) yen.push([M.get(k), v]); else yeni.push(v); });
   for (const h of hisse(yeni, 300)) await q(sb.from('mal_kataloq').insert(h));
   for (const [id, v] of yen) await q(sb.from('mal_kataloq').update({ kod: v.kod, olcu: v.olcu, qiymet: v.qiymet, edv: v.edv, aksiz: v.aksiz, ...(v.barkod ? { barkod: v.barkod } : {}) }).eq('id', id));
@@ -724,9 +768,10 @@ async function katalogaYaz(setirler) {
 async function malIdxal() {
   const f = await excelSec(); if (!f) return;
   try {
-    const R = excelSetirleri(await excelOxu(f), null), st = R.setirler.filter(s => D4.al(s.qiymet) >= 0n);
+    const R = await faylSetirleri(f, null), st = R.setirler.filter(s => D4.al(s.qiymet) >= 0n);
     if (!st.length) return toast('Faylda mal tapılmadı — "Mal adı" və "Miqdar" sütunları olmalıdır (nümunə fayla baxın)', 7000);
-    if (!await tesdiq(`Faylda ${st.length} mal var. Kataloqa əlavə edilsin? (eyni adlı mallar yenilənəcək)`, { ok: 'Bəli, əlavə et', danger: false })) return;
+    const tekrar = new Set(st.map(s => azLow(s.ad))).size;
+    if (!await tesdiq(`${R.format === 'paket' || R.format === 'XML' ? `${R.fayl} qaimədən ` : 'Faylda '}${tekrar} fərqli mal tapıldı. Kataloqa əlavə edilsin? (eyni adlı mallar yenilənəcək${R.format === 'paket' || R.format === 'XML' ? '; qiymət qaimədəki qiymətdir — lazım olsa dəyişin' : ''})`, { ok: 'Bəli, əlavə et', danger: false })) return;
     const [a, b] = await katalogaYaz(st); toast(`${a} yeni mal əlavə olundu${b ? `, ${b} mal yeniləndi` : ''}`, 5000); refresh();
   } catch (er) { fail(er); }
 }
@@ -777,8 +822,8 @@ async function qaimeYazForm(id) {
       <div class="field"><label class="f">Əlavə qeyd</label><input class="in" name="qeyd2" value="${esc(x ? x.qeyd2 || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin adı</label><input class="in" name="obyekt_ad" value="${esc(x ? x.obyekt_ad || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin kodu</label><input class="in" name="obyekt_kod" value="${esc(x ? x.obyekt_kod || '' : '')}" ${oxu ? 'disabled' : ''}></div></div></details></form>
-    <div class="ust-filtr no-print">${oxu ? '' : `<button class="btn" id="ysetir">${ico('plus')}Sətir</button><button class="btn" id="yexcel">${ico('up')}Excel-dən sətirləri yüklə</button><button class="btn" id="ynum">${ico('down')}Nümunə fayl</button>`}<span class="muted" id="ysay" style="font-size:13px"></span></div>
-    <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th>ƏDV</th><th class="n">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
+    <div class="ust-filtr no-print">${oxu ? '' : `<button class="btn" id="ysetir">${ico('plus')}Sətir</button><button class="btn" id="yexcel">${ico('up')}Fayldan sətirləri yüklə</button><button class="btn" id="ynum">${ico('down')}Nümunə fayl</button>`}<span class="muted" id="ysay" style="font-size:13px"></span></div>
+    <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th title="Spirtli içkilər və pivə üçün vacibdir">Barkod / ID</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th>ƏDV</th><th class="n">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
     <datalist id="katl">${kat.map(m => `<option value="${esc(m.ad)}">`).join('')}</datalist>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${x && w && !kilid ? '<button class="btn danger" id="ysil">Qaiməni sil</button>' : ''}<span style="flex:1"></span>
       ${oxu ? '' : `<button class="btn" id="ysax">Yadda saxla</button><button class="btn primary" id="ypaket">${ico('down')}Yadda saxla və paketlə</button>`}${x && oxu ? `<button class="btn" id="ypaket2">${ico('down')}Paketi yenidən al</button>` : ''}</div>`;
@@ -788,9 +833,10 @@ async function qaimeYazForm(id) {
       <td>${oxu ? esc(s.ad) : `<input class="in sm" data-k="ad" list="katl" value="${esc(s.ad)}" placeholder="Malın adını yazın və ya seçin">`}</td>
       <td>${oxu ? esc(s.kod || '') : `<input class="in sm" data-k="kod" value="${esc(s.kod || '')}" style="width:108px" inputmode="numeric" maxlength="10">`}</td>
       <td>${oxu ? esc(s.olcu) : `<input class="in sm" data-k="olcu" value="${esc(s.olcu || 'ədəd')}" style="width:58px">`}</td>
-      <td class="n">${oxu ? D4.qisa(h.q) : `<input class="in sm n" data-k="miqdar" value="${esc(s.miqdar === '' ? '' : D4.qisa(D4.al(s.miqdar)))}" style="width:70px" inputmode="decimal">`}</td>
-      <td class="n">${oxu ? D4.qisa(h.p) : `<input class="in sm n" data-k="qiymet" value="${esc(s.qiymet === '' ? '' : D4.qisa(D4.al(s.qiymet)))}" style="width:84px" inputmode="decimal">`}</td>
-      <td>${oxu ? EDV_AD[s.edv] : `<select class="in sm" data-k="edv" title="ƏDV növü">${[['18', '18%'], ['0', '0%'], ['azad', 'Azad'], ['celbsiz', 'Cəlb edilməyən']].map(([k, t]) => `<option value="${k}" ${s.edv === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
+      <td>${oxu ? esc(s.barkod || '') : `<input class="in sm${unikalLazim(s) ? ' xeta' : ''}" data-k="barkod" value="${esc(s.barkod || '')}" style="width:118px" placeholder="${UNIKAL_RE.test(malKodu(s.kod)) ? 'vacibdir' : ''}" title="Barkod / unikal ID — spirtli içkilər və pivə üçün vacibdir">`}</td>
+      <td class="n">${oxu ? h.qS : `<input class="in sm n" data-k="miqdar" value="${esc(s.miqdar === '' ? '' : deqiq(s.miqdar, 6))}" style="width:70px" inputmode="decimal">`}</td>
+      <td class="n">${oxu ? h.pS : `<input class="in sm n" data-k="qiymet" value="${esc(s.qiymet === '' ? '' : deqiq(s.qiymet))}" style="width:84px" inputmode="decimal">`}</td>
+      <td>${oxu ? (EDV_AD[s.edv] || 'Qarışıq') : `<select class="in sm" data-k="edv" title="${s.edv === 'qarisiq' ? esc(`Qarışıq: ƏDV-yə cəlb ${s.celb || 0}, cəlb edilməyən ${s.celbsiz || 0}, azad ${s.azad || 0}, 0% ${s.sifir || 0}`) : 'ƏDV növü'}">${[['18', '18%'], ['0', '0%'], ['azad', 'Azad'], ['celbsiz', 'Cəlb edilməyən'], ...(s.edv === 'qarisiq' ? [['qarisiq', 'Qarışıq']] : [])].map(([k, t]) => `<option value="${k}" ${s.edv === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
       <td class="n" data-c="c9">${fmt(D4.ed(h.c9), 2)}</td><td class="n" data-c="c14">${fmt(D4.ed(h.c14), 2)}</td><td class="n" data-c="c16"><b>${fmt(D4.ed(h.c16), 2)}</b></td>
       ${oxu ? '' : `<td><button type="button" class="btn sm danger" data-x="${i}" title="Sətri sil">×</button></td>`}</tr>`; };
   const cem = () => {
@@ -808,6 +854,7 @@ async function qaimeYazForm(id) {
       inp.oninput = inp.onchange = () => {
         S_[i][k] = inp.value;
         if (k === 'ad') { const m = K.get(azLow(inp.value.trim())); if (m && (inp.dataset.son !== m.ad)) { inp.dataset.son = m.ad; Object.assign(S_[i], { mal_id: m.id, kod: m.kod || '', olcu: m.olcu, qiymet: String(m.qiymet), edv: m.edv, aksiz: num(m.aksiz), barkod: m.barkod }); const fo = document.activeElement === inp; tr.outerHTML = sat(S_[i], i); bagla(); cem(); if (fo) { const n = $(`tr[data-i="${i}"] [data-k=miqdar]`, tb); if (n) n.focus(); } return; } }
+        if (k === 'kod' || k === 'barkod') { const b = $('[data-k=barkod]', tr); if (b) { b.classList.toggle('xeta', unikalLazim(S_[i])); b.placeholder = UNIKAL_RE.test(malKodu(S_[i].kod)) ? 'vacibdir' : ''; } }
         setirYenile(tr);
       };
       if (k === 'qiymet' || k === 'miqdar') inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (i === S_.length - 1) { $('#ysetir').click(); } else { const n = $(`tr[data-i="${i + 1}"] [data-k=ad]`, tb); if (n) n.focus(); } } };
@@ -820,7 +867,7 @@ async function qaimeYazForm(id) {
     $('#ynum').onclick = numuneFayl;
     $('#yexcel').onclick = async () => {
       const fl = await excelSec(); if (!fl) return;
-      try { const R = excelSetirleri(await excelOxu(fl), K), yeni = R.setirler; if (!yeni.length) return toast('Faylda mal sətri tapılmadı — "Mal adı" və "Miqdar" sütunları olmalıdır (nümunə fayla baxın)', 7000);
+      try { const R = await faylSetirleri(fl, K), yeni = R.setirler; if (!yeni.length) return toast('Faylda mal sətri tapılmadı — "Mal adı" və "Miqdar" sütunları olmalıdır (nümunə fayla baxın)', 7000);
         S_ = S_.filter(s => s.ad).concat(yeni); ciz();
         const yox = yeni.filter(s => !K.has(azLow(s.ad)) && D4.al(s.qiymet) > 0n);
         toast(`${yeni.length} sətir əlavə olundu${R.qiymetsiz && R.qiymetsiz.length ? ` · ${R.qiymetsiz.length} sətirdə qiymət yoxdur — cədvəldə yazın` : ''}`, 6000);
@@ -834,12 +881,15 @@ async function qaimeYazForm(id) {
       const L = S_.filter(s => String(s.ad).trim());
       if (!L.length) { toast('Ən azı bir mal sətri yazın'); return null; }
       const pis = L.findIndex(s => D4.al(s.miqdar) <= 0n || D4.al(s.qiymet) < 0n); if (pis >= 0) { toast(`${pis + 1}-ci sətirdə miqdar və ya qiymət düz deyil`); return null; }
+      const ids = L.map((s, i) => unikalLazim(s) ? i + 1 : 0).filter(Boolean);
+      if (ids.length) { if (paket) { toast(`${ids.length} sətirdə barkod / unikal ID yazılmayıb (spirtli içki, pivə) — e-taxes qəbul etməz. Sətirlər: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${ids.length} sətirdə barkod / unikal ID yoxdur — paketləmədən əvvəl yazın`, 6000); }
       const kodsuz = L.filter(s => malKodu(s.kod).length !== 10); if (kodsuz.length && !await tesdiq(`${kodsuz.length} sətirdə mal kodu (10 rəqəm) yoxdur — e-taxes belə qaiməni qəbul etməyə bilər. Yenə də yadda saxlansın?`, { ok: 'Bəli', danger: false })) return null;
       const T = qaimeYekun(L), h = { voen, kontragent: f.kontragent.value.trim() || null, tarix: f.tarix.value, qeyd: f.qeyd.value.trim() || null, qeyd2: f.qeyd2.value.trim() || null, obyekt_ad: f.obyekt_ad.value.trim() || null, obyekt_kod: f.obyekt_kod.value.trim() || null,
         esas: +D4.k2(T.c10), edv: +D4.k2(T.c14), edvsiz: +D4.k2(T.c11 + T.c12 + T.c13), yekun: +D4.k2(T.c16) };
       const r = x ? await q(sb.from('yazilan_qaimeler').update(h).eq('id', x.id).select().single()) : await q(sb.from('yazilan_qaimeler').insert(h).select().single());
       if (x) await q(sb.from('yazilan_setirler').delete().eq('yq_id', x.id));
-      for (const hh of hisse(L.map((s, i) => ({ yq_id: r.id, sira: i, mal_id: s.mal_id || null, kod: malKodu(s.kod) || null, ad: String(s.ad).trim(), olcu: s.olcu || 'ədəd', miqdar: D4.ed(D4.al(s.miqdar)), qiymet: D4.ed(D4.al(s.qiymet)), edv: s.edv || '18', aksiz: num(s.aksiz) || 0, barkod: s.barkod || null })), 300))
+      for (const hh of hisse(L.map((s, i) => ({ yq_id: r.id, sira: i, mal_id: s.mal_id || null, kod: malKodu(s.kod) || null, ad: String(s.ad).trim(), olcu: s.olcu || 'ədəd', miqdar: deqiq(s.miqdar, 6), qiymet: deqiq(s.qiymet) || '0', edv: s.edv || '18', aksiz: num(s.aksiz) || 0, barkod: s.barkod || null,
+        ...(s.edv === 'qarisiq' ? { celb: deqiq(s.celb, 4) || '0', celbsiz: deqiq(s.celbsiz, 4) || '0', azad: deqiq(s.azad, 4) || '0', sifir: deqiq(s.sifir, 4) || '0' } : { celb: null, celbsiz: null, azad: null, sifir: null }) })), 300))
         await q(sb.from('yazilan_setirler').insert(hh));
       await kontragentSaxla([{ voen, ad: h.kontragent }]).catch(() => 0);
       // Gedən qaimələrdə görünsün (e-taxes faylı yüklənəndə seriya-nömrə ilə yenilənəcək)

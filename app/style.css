@@ -682,3 +682,5 @@ body.nohes button[onclick*="print"], body.nohes [data-x] { display: none !import
 .yaz-t td.n{white-space:nowrap}
 .yaz-t select.in.sm{width:96px!important;flex:none}
 .yaz-t td:nth-child(2){width:28%}
+
+.yaz-t .in.xeta{border-color:#c0392b;background:#fdf0ee}
