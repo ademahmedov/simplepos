@@ -540,6 +540,11 @@ const deqiq = (v, sc = 10) => { const t = String(v == null ? '' : v).trim(); ret
 // Unikal ID (barkod) tələb olunan mallar: spirtli içkilər və pivə (mal kodu ilə)
 const UNIKAL_RE = /^(2203|2204|2205|2206|2208)/;
 const unikalLazim = s => UNIKAL_RE.test(malKodu(s.kod)) && !String(s.barkod || '').replace(/^0+$/, '').trim();
+// GTIN (barkod) yoxlaması: 8/12/13/14 rəqəm, sonuncu yoxlama rəqəmi
+function gtinDuz(v) { const t = String(v || '').trim(); if (!/^\d+$/.test(t) || ![8, 12, 13, 14].includes(t.length)) return false;
+  const d = t.split('').map(Number), son = d.pop(); let c = 0; d.reverse().forEach((x, i) => { c += x * (i % 2 === 0 ? 3 : 1); }); return (10 - c % 10) % 10 === son; }
+const gtinSehv = s => { const t = String(s.barkod || '').trim(); return !!t && t !== '0' && !gtinDuz(t); };
+const barkodXeta = s => unikalLazim(s) || gtinSehv(s);
 // Bir sətrin EFP xanaları (c1..c17)
 function setirHesab(s) {
   const q6 = D4.alS(s.miqdar, 6), p10 = D4.alS(s.qiymet, 10), q = D4.rnd(q6, 2), p = D4.rnd(p10, 6), c6 = D4.rnd(q6 * p10, 12), c8 = D4.faiz(c6, num(s.aksiz)), c9 = c6 + c8;
@@ -606,7 +611,7 @@ async function qaimePaketi(ids) {
   if (satan.length !== 10) { toast('Əvvəlcə Ayarlar → Rekvizitlər bölməsində şirkətin VÖEN-ini yazın', 6000); return false; }
   const [qm, st] = await Promise.all([q(sb.from('yazilan_qaimeler').select('*').in('id', ids).order('id')), all(() => sb.from('yazilan_setirler').select('*').in('yq_id', ids).order('yq_id').order('sira').order('id'))]);
   const bos = qm.filter(x => !st.some(s => s.yq_id === x.id)); if (bos.length) { toast(`${bos.length} qaimədə mal sətri yoxdur`, 5000); return false; }
-  const unk = qm.filter(x => st.some(s => s.yq_id === x.id && unikalLazim(s))); if (unk.length) { toast(`${unk.length === 1 ? 'Qaimədə' : unk.length + ' qaimədə'} spirtli içki / pivə üçün barkod (unikal ID) yazılmayıb — paketləmək olmaz`, 7000); return false; }
+  const unk = qm.filter(x => st.some(s => s.yq_id === x.id && barkodXeta(s))); if (unk.length) { toast(`${unk.length === 1 ? 'Qaimədə' : unk.length + ' qaimədə'} barkod (GTIN) yazılmayıb və ya səhvdir — paketləmək olmaz`, 7000); return false; }
   const qeydsiz = qm.filter(x => !String(x.qeyd || '').trim()); if (qeydsiz.length) { toast(`${qeydsiz.length === 1 ? 'Qaimədə' : qeydsiz.length + ' qaimədə'} "Əsas qeyd" yazılmayıb — paketləmək olmaz. Qaiməni açıb qeydi yazın.`, 7000); return false; }
   const gun = today().replace(/-/g, ''), files = [['vhf-inf/vhf.mf', 'VHF-Manifest-Version: 1.0\r\n\r\n']];
   qm.forEach((x, i) => files.push([`C_QAIME1_${i + 1}_${String(x.voen).replace(/\D/g, '')}_${satan}_${gun}_v_304${String(x.id % 1000).padStart(3, '0')}.xml`, qaimeXml(x, st.filter(s => s.yq_id === x.id), satan)]));
@@ -634,7 +639,7 @@ async function pageMalK() {
   const L = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
   if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; }
-  $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod</th></tr></thead>
+  $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
     <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw">${esc(x.kod || '')}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">Sadə Excel faylını ("Nümunə fayl"a baxın) və ya EFP-nin Excel faylını "Excel-dən yüklə" ilə atın, mallar avtomatik əlavə olunacaq. Və ya "Yeni mal" ilə tək-tək yazın.</div></div>`;
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
@@ -647,12 +652,13 @@ function malForm(x, sonra) {
       <div class="field"><label class="f">Qiymət (ƏDV-siz)</label><input class="in" name="qiymet" inputmode="decimal" value="${x ? deqiq(x.qiymet) : ''}"></div></div>
     <div class="row3"><div class="field"><label class="f">ƏDV</label><select class="in" name="edv">${EDV_NOV.map(([k, t]) => `<option value="${k}" ${(x ? x.edv : '18') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Aksiz dərəcəsi, %</label><input class="in" name="aksiz" inputmode="decimal" value="${x && num(x.aksiz) ? num(x.aksiz) : ''}"></div>
-      <div class="field"><label class="f">Barkod</label><input class="in" name="barkod" value="${esc(x ? x.barkod || '' : '')}"></div></div>
+      <div class="field"><label class="f">Barkod (GTIN)</label><input class="in" name="barkod" value="${esc(x ? x.barkod || '' : '')}"></div></div>
     ${x ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="aktiv" ${x.aktiv ? 'checked' : ''}> Aktivdir (qaimədə seçilir)</label>` : ''}</form>`,
     `${x ? '<button class="btn danger" id="msil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="mok">Yadda saxla</button>`);
   const f = $('#mf', m);
   $('#mok', m).onclick = async () => {
     if (!f.reportValidity()) return;
+    if (f.barkod.value.trim() && !gtinDuz(f.barkod.value)) { toast('Barkod (GTIN) səhvdir — rəqəmləri yoxlayın', 5000); f.barkod.focus(); return; }
     const v = { ad: f.ad.value.trim(), kod: malKodu(f.kod.value) || null, olcu: f.olcu.value.trim() || 'ədəd', qiymet: deqiq(f.qiymet.value) || '0', edv: f.edv.value, aksiz: num(f.aksiz.value) || 0, barkod: f.barkod.value.trim() || null, ...(x ? { aktiv: f.aktiv.checked } : {}) };
     try { const r = x ? await q(sb.from('mal_kataloq').update(v).eq('id', x.id).select().single()) : await q(sb.from('mal_kataloq').insert(v).select().single());
       closeModal(); toast('Yadda saxlanıldı'); if (sonra) sonra(r); else refresh(); } catch (er) { fail(/duplicate|unique/i.test(er.message || '') ? new Error('Bu adda mal artıq var') : er); }
@@ -676,7 +682,7 @@ function efpSetirleri(rows) {
   return out;
 }
 // Sadə Excel: başlıqlı sütunlar, ardıcıllıq fərq etmir. Vacib: Mal adı + Miqdar. Qalanı boşdursa kataloqdan götürülür.
-const SADE_BASLIQ = ['Mal adı', 'Miqdar', 'Qiymət (ƏDV-siz)', 'Mal kodu', 'Ölçü vahidi', 'ƏDV', 'Barkod (unikal ID)'];
+const SADE_BASLIQ = ['Mal adı', 'Miqdar', 'Qiymət (ƏDV-siz)', 'Mal kodu', 'Ölçü vahidi', 'ƏDV', 'Barkod (GTIN)'];
 function edvOxu(t) {
   const x = azLow(String(t == null ? '' : t)).replace(/\s|%/g, '');
   if (!x) return null; if (/azad/.test(x)) return 'azad'; if (/cəlb|celb/.test(x)) return 'celbsiz';
@@ -692,7 +698,7 @@ function excelSetirleri(rows, K) {
   for (let i = 0; i < Math.min(rows.length, 15); i++) {
     const h = (rows[i] || []).map(v => String(v || '').trim());
     const ad = tap(h, /(mal|məhsul|xidmət).*ad|^ad[ıi]?$|^mal$|^məhsul$|ad[ıi] *$/), mq = tap(h, /miqdar|^say[ıi]?$/);
-    if (ad >= 0 && (mq >= 0 || K === null)) { hi = i; M = { ad, mq, qy: tap(h, /qiymət|qiymet/, /cəm/), cem: tap(h, /cəm|məbləğ|mebleg|yekun/, /ədv məbləğ/), kod: tap(h, /kod/, /bar|unikal/), olcu: tap(h, /ölçü|olcu|vahid/), edv: tap(h, /ədv|edv/, /məbləğ|siz/), bar: tap(h, /bar ?kod|unikal/) }; break; }
+    if (ad >= 0 && (mq >= 0 || K === null)) { hi = i; M = { ad, mq, qy: tap(h, /qiymət|qiymet/, /cəm/), cem: tap(h, /cəm|məbləğ|mebleg|yekun/, /ədv məbləğ/), kod: tap(h, /kod/, /bar|unikal|gtin/), olcu: tap(h, /ölçü|olcu|vahid/), edv: tap(h, /ədv|edv/, /məbləğ|siz/), bar: tap(h, /bar ?kod|unikal|gtin/) }; break; }
   }
   if (hi < 0) return { setirler: [], format: null };
   const out = [], qiymetsiz = [];
@@ -725,7 +731,7 @@ function numuneFayl() {
       ['Qiymət ƏDV-siz bir vahidin qiymətidir (onluq hissə istənilən uzunluqda ola bilər). Qiymət əvəzinə "Məbləğ" (cəmi) sütunu da yazmaq olar.'],
       ['Mal kodu 10 rəqəmdir (məs. 0902300000). Excel baş sıfırı silsə də olar — sayt özü bərpa edir.'],
       ['ƏDV sütunu: 18, 0, azad və ya "cəlb edilməyən". Boşdursa 18% sayılır.'],
-      ['Barkod (unikal ID): spirtli içkilər və pivə (mal kodu 2203–2208) üçün vacibdir — yazılmasa qaimə paketlənmir.'],
+      ['Barkod (GTIN): spirtli içkilər və pivə (mal kodu 2203–2208) üçün vacibdir — yazılmasa qaimə paketlənmir. Səhv GTIN (yoxlama rəqəmi tutmayan) da qəbul olunmur.'],
       ['Ölçü vahidi boşdursa "ədəd" sayılır.'], [''],
       ['EFP proqramının köhnə formatı (20 sütun, başlıqsız) və e-taxes qaimə XML/paket faylları da qəbul olunur.']] }]);
   faylEndir(blob, 'Qaimə nümunəsi (sadə).xlsx');
@@ -823,7 +829,7 @@ async function qaimeYazForm(id) {
       <div class="field"><label class="f">Obyektin adı</label><input class="in" name="obyekt_ad" value="${esc(x ? x.obyekt_ad || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin kodu</label><input class="in" name="obyekt_kod" value="${esc(x ? x.obyekt_kod || '' : '')}" ${oxu ? 'disabled' : ''}></div></div></details></form>
     <div class="ust-filtr no-print">${oxu ? '' : `<button class="btn" id="ysetir">${ico('plus')}Sətir</button><button class="btn" id="yexcel">${ico('up')}Fayldan sətirləri yüklə</button><button class="btn" id="ynum">${ico('down')}Nümunə fayl</button>`}<span class="muted" id="ysay" style="font-size:13px"></span></div>
-    <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th title="Spirtli içkilər və pivə üçün vacibdir">Barkod / ID</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th>ƏDV</th><th class="n">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
+    <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th title="GTIN — spirtli içkilər və pivə üçün vacibdir">Barkod (GTIN)</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th>ƏDV</th><th class="n">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
     <datalist id="katl">${kat.map(m => `<option value="${esc(m.ad)}">`).join('')}</datalist>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${x && w && !kilid ? '<button class="btn danger" id="ysil">Qaiməni sil</button>' : ''}<span style="flex:1"></span>
       ${oxu ? '' : `<button class="btn" id="ysax">Yadda saxla</button><button class="btn primary" id="ypaket">${ico('down')}Yadda saxla və paketlə</button>`}${x && oxu ? `<button class="btn" id="ypaket2">${ico('down')}Paketi yenidən al</button>` : ''}</div>`;
@@ -833,7 +839,7 @@ async function qaimeYazForm(id) {
       <td>${oxu ? esc(s.ad) : `<input class="in sm" data-k="ad" list="katl" value="${esc(s.ad)}" placeholder="Malın adını yazın və ya seçin">`}</td>
       <td>${oxu ? esc(s.kod || '') : `<input class="in sm" data-k="kod" value="${esc(s.kod || '')}" style="width:108px" inputmode="numeric" maxlength="10">`}</td>
       <td>${oxu ? esc(s.olcu) : `<input class="in sm" data-k="olcu" value="${esc(s.olcu || 'ədəd')}" style="width:58px">`}</td>
-      <td>${oxu ? esc(s.barkod || '') : `<input class="in sm${unikalLazim(s) ? ' xeta' : ''}" data-k="barkod" value="${esc(s.barkod || '')}" style="width:118px" placeholder="${UNIKAL_RE.test(malKodu(s.kod)) ? 'vacibdir' : ''}" title="Barkod / unikal ID — spirtli içkilər və pivə üçün vacibdir">`}</td>
+      <td>${oxu ? esc(s.barkod || '') : `<input class="in sm${barkodXeta(s) ? ' xeta' : ''}" data-k="barkod" value="${esc(s.barkod || '')}" style="width:118px" placeholder="${UNIKAL_RE.test(malKodu(s.kod)) ? 'vacibdir' : ''}" title="Barkod (GTIN, unikal ID) — spirtli içkilər və pivə üçün vacibdir">`}</td>
       <td class="n">${oxu ? h.qS : `<input class="in sm n" data-k="miqdar" value="${esc(s.miqdar === '' ? '' : deqiq(s.miqdar, 6))}" style="width:70px" inputmode="decimal">`}</td>
       <td class="n">${oxu ? h.pS : `<input class="in sm n" data-k="qiymet" value="${esc(s.qiymet === '' ? '' : deqiq(s.qiymet))}" style="width:84px" inputmode="decimal">`}</td>
       <td>${oxu ? (EDV_AD[s.edv] || 'Qarışıq') : `<select class="in sm" data-k="edv" title="${s.edv === 'qarisiq' ? esc(`Qarışıq: ƏDV-yə cəlb ${s.celb || 0}, cəlb edilməyən ${s.celbsiz || 0}, azad ${s.azad || 0}, 0% ${s.sifir || 0}`) : 'ƏDV növü'}">${[['18', '18%'], ['0', '0%'], ['azad', 'Azad'], ['celbsiz', 'Cəlb edilməyən'], ...(s.edv === 'qarisiq' ? [['qarisiq', 'Qarışıq']] : [])].map(([k, t]) => `<option value="${k}" ${s.edv === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
@@ -854,7 +860,7 @@ async function qaimeYazForm(id) {
       inp.oninput = inp.onchange = () => {
         S_[i][k] = inp.value;
         if (k === 'ad') { const m = K.get(azLow(inp.value.trim())); if (m && (inp.dataset.son !== m.ad)) { inp.dataset.son = m.ad; Object.assign(S_[i], { mal_id: m.id, kod: m.kod || '', olcu: m.olcu, qiymet: String(m.qiymet), edv: m.edv, aksiz: num(m.aksiz), barkod: m.barkod }); const fo = document.activeElement === inp; tr.outerHTML = sat(S_[i], i); bagla(); cem(); if (fo) { const n = $(`tr[data-i="${i}"] [data-k=miqdar]`, tb); if (n) n.focus(); } return; } }
-        if (k === 'kod' || k === 'barkod') { const b = $('[data-k=barkod]', tr); if (b) { b.classList.toggle('xeta', unikalLazim(S_[i])); b.placeholder = UNIKAL_RE.test(malKodu(S_[i].kod)) ? 'vacibdir' : ''; } }
+        if (k === 'kod' || k === 'barkod') { const b = $('[data-k=barkod]', tr); if (b) { b.classList.toggle('xeta', barkodXeta(S_[i])); b.title = gtinSehv(S_[i]) ? 'GTIN səhvdir — rəqəmləri yoxlayın' : 'Barkod (GTIN, unikal ID)'; b.placeholder = UNIKAL_RE.test(malKodu(S_[i].kod)) ? 'vacibdir' : ''; } }
         setirYenile(tr);
       };
       if (k === 'qiymet' || k === 'miqdar') inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (i === S_.length - 1) { $('#ysetir').click(); } else { const n = $(`tr[data-i="${i + 1}"] [data-k=ad]`, tb); if (n) n.focus(); } } };
@@ -881,8 +887,10 @@ async function qaimeYazForm(id) {
       const L = S_.filter(s => String(s.ad).trim());
       if (!L.length) { toast('Ən azı bir mal sətri yazın'); return null; }
       const pis = L.findIndex(s => D4.al(s.miqdar) <= 0n || D4.al(s.qiymet) < 0n); if (pis >= 0) { toast(`${pis + 1}-ci sətirdə miqdar və ya qiymət düz deyil`); return null; }
+      const sehv = L.map((s, i) => gtinSehv(s) ? i + 1 : 0).filter(Boolean);
+      if (sehv.length) { if (paket) { toast(`${sehv.length} sətirdə barkod (GTIN) səhvdir — rəqəmləri yoxlayın. Sətirlər: ${sehv.slice(0, 8).join(', ')}${sehv.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${sehv.length} sətirdə barkod (GTIN) səhvdir`, 6000); }
       const ids = L.map((s, i) => unikalLazim(s) ? i + 1 : 0).filter(Boolean);
-      if (ids.length) { if (paket) { toast(`${ids.length} sətirdə barkod / unikal ID yazılmayıb (spirtli içki, pivə) — e-taxes qəbul etməz. Sətirlər: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${ids.length} sətirdə barkod / unikal ID yoxdur — paketləmədən əvvəl yazın`, 6000); }
+      if (ids.length) { if (paket) { toast(`${ids.length} sətirdə barkod (GTIN) yazılmayıb (spirtli içki, pivə) — e-taxes qəbul etməz. Sətirlər: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${ids.length} sətirdə barkod (GTIN) yoxdur — paketləmədən əvvəl yazın`, 6000); }
       const kodsuz = L.filter(s => malKodu(s.kod).length !== 10); if (kodsuz.length && !await tesdiq(`${kodsuz.length} sətirdə mal kodu (10 rəqəm) yoxdur — e-taxes belə qaiməni qəbul etməyə bilər. Yenə də yadda saxlansın?`, { ok: 'Bəli', danger: false })) return null;
       const T = qaimeYekun(L), h = { voen, kontragent: f.kontragent.value.trim() || null, tarix: f.tarix.value, qeyd: f.qeyd.value.trim() || null, qeyd2: f.qeyd2.value.trim() || null, obyekt_ad: f.obyekt_ad.value.trim() || null, obyekt_kod: f.obyekt_kod.value.trim() || null,
         esas: +D4.k2(T.c10), edv: +D4.k2(T.c14), edvsiz: +D4.k2(T.c11 + T.c12 + T.c13), yekun: +D4.k2(T.c16) };
