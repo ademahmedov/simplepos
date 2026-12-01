@@ -537,9 +537,36 @@ const D4 = {
   rnd(n, k) { const d = 10n ** BigInt(k); return n >= 0n ? (n + d / 2n) / d : -((-n + d / 2n) / d); },
 };
 const deqiq = (v, sc = 10) => { const t = String(v == null ? '' : v).trim(); return t === '' ? '' : D4.strS(D4.alS(t, sc), sc); };
-// Unikal ID (barkod) tələb olunan mallar: spirtli içkilər və pivə (mal kodu ilə)
-const UNIKAL_RE = /^(2203|2204|2205|2206|2208)/;
-const unikalLazim = s => UNIKAL_RE.test(malKodu(s.kod)) && !String(s.barkod || '').replace(/^0+$/, '').trim();
+// e-qaimə mal kodları siyahısı (13 649 kod) və GTIN tələb olunan kodlar — kodlar.json (ayrıca fayl, lazım olanda yüklənir)
+let KODLAR = null, _kodP = null;
+function kodlarYukle() { if (!_kodP) _kodP = fetch('kodlar.json?v=1').then(r => r.json()).then(d => (KODLAR = { k: d.k, g: new Set(d.g) })).catch(e => { _kodP = null; throw e; }); return _kodP; }
+const kodVar = k => !KODLAR || Object.prototype.hasOwnProperty.call(KODLAR.k, malKodu(k));
+const gtinLazimKod = k => KODLAR ? KODLAR.g.has(malKodu(k)) : /^(2203|2204|2205|2206|2208|240[1-4])/.test(malKodu(k));
+const UNIKAL_RE = { test: k => gtinLazimKod(k) };
+const unikalLazim = s => gtinLazimKod(s.kod) && !String(s.barkod || '').replace(/^0+$/, '').trim();
+const kodSehv = s => !!String(s.ad || '').trim() && (malKodu(s.kod).length !== 10 || !kodVar(s.kod));
+// Mal kodunu adla axtar (mal_adlari.json — yalnız axtarış açılanda yüklənir)
+let _adP = null;
+function kodAxtar(sec) {
+  let root = document.getElementById('kod-root'); if (!root) { root = document.createElement('div'); root.id = 'kod-root'; document.body.appendChild(root); }
+  root.innerHTML = `<div class="overlay dlg-ov" style="align-items:flex-start;padding-top:50px"><div class="modal wide"><div class="mh"><h3>Mal kodunu tap</h3><button class="x" id="kax">×</button></div><div class="mb"><input class="in" id="kaq" placeholder="Malın adı və ya kodun əvvəli: məs. çay, araq, 0902" autocomplete="off"><div id="kan" class="muted" style="font-size:12.5px;margin:6px 0">Yüklənir…</div><div id="kal" style="max-height:55vh;overflow:auto"></div></div></div></div>`;
+  const m = root, bagla = () => { root.innerHTML = ''; document.removeEventListener('keydown', esk, true); }, esk = e => { if (e.key === 'Escape') { e.stopPropagation(); bagla(); } };
+  document.addEventListener('keydown', esk, true); $('#kax', m).onclick = bagla; $('.overlay', m).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) bagla(); });
+  if (!_adP) _adP = fetch('mal_adlari.json?v=1').then(r => r.json()).catch(e => { _adP = null; throw e; });
+  Promise.all([_adP, kodlarYukle()]).then(([A]) => {
+    const L = Object.entries(A).map(([k, ad]) => [k, ad, azLow(ad)]);
+    $('#kan', m).textContent = `${fmt(L.length)} kod — yazmağa başlayın`;
+    const goster = () => {
+      const t = azLow($('#kaq', m).value.trim()); if (t.length < 2) { $('#kal', m).innerHTML = ''; return; }
+      const sozler = t.split(/\s+/), R = (/^\d+$/.test(t) ? L.filter(x => x[0].startsWith(t)) : L.filter(x => sozler.every(w => x[2].includes(w)))).slice(0, 80);
+      $('#kal', m).innerHTML = R.length ? `<table class="t" data-flt="0"><tbody>${R.map(x => `<tr class="click" data-kk="${x[0]}"><td class="nw"><b>${x[0]}</b>${KODLAR.g.has(x[0]) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td style="font-size:13px">${esc(x[1])}</td><td class="muted">${esc(KODLAR.k[x[0]] || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">Tapılmadı</div>';
+      $$('[data-kk]', m).forEach(tr => tr.onclick = () => { const k = tr.dataset.kk; bagla(); sec(k, KODLAR.k[k] || ''); });
+    };
+    let tt; $('#kaq', m).oninput = () => { clearTimeout(tt); tt = setTimeout(goster, 150); }; goster();
+  }).catch(() => { $('#kan', m).textContent = 'Siyahı yüklənmədi — interneti yoxlayın'; });
+  setTimeout(() => $('#kaq', m).focus(), 50);
+}
+const vahidAd = u => ({ 'əd': 'ədəd', 'l': 'litr', 'q': 'qram', 'kq': 'kq' }[u] || u);
 // GTIN (barkod) yoxlaması: 8/12/13/14 rəqəm, sonuncu yoxlama rəqəmi
 function gtinDuz(v) { const t = String(v || '').trim(); if (!/^\d+$/.test(t) || ![8, 12, 13, 14].includes(t.length)) return false;
   const d = t.split('').map(Number), son = d.pop(); let c = 0; d.reverse().forEach((x, i) => { c += x * (i % 2 === 0 ? 3 : 1); }); return (10 - c % 10) % 10 === son; }
@@ -611,6 +638,8 @@ async function qaimePaketi(ids) {
   if (satan.length !== 10) { toast('Əvvəlcə Ayarlar → Rekvizitlər bölməsində şirkətin VÖEN-ini yazın', 6000); return false; }
   const [qm, st] = await Promise.all([q(sb.from('yazilan_qaimeler').select('*').in('id', ids).order('id')), all(() => sb.from('yazilan_setirler').select('*').in('yq_id', ids).order('yq_id').order('sira').order('id'))]);
   const bos = qm.filter(x => !st.some(s => s.yq_id === x.id)); if (bos.length) { toast(`${bos.length} qaimədə mal sətri yoxdur`, 5000); return false; }
+  await kodlarYukle().catch(() => null);
+  const ksz = qm.filter(x => st.some(s => s.yq_id === x.id && kodSehv(s))); if (ksz.length) { toast(`${ksz.length === 1 ? 'Qaimədə' : ksz.length + ' qaimədə'} siyahıda olmayan və ya boş mal kodu var — paketləmək olmaz. Qaiməni açın, qırmızı kodları düzəldin.`, 8000); return false; }
   const unk = qm.filter(x => st.some(s => s.yq_id === x.id && barkodXeta(s))); if (unk.length) { toast(`${unk.length === 1 ? 'Qaimədə' : unk.length + ' qaimədə'} barkod (GTIN) yazılmayıb və ya səhvdir — paketləmək olmaz`, 7000); return false; }
   const qeydsiz = qm.filter(x => !String(x.qeyd || '').trim()); if (qeydsiz.length) { toast(`${qeydsiz.length === 1 ? 'Qaimədə' : qeydsiz.length + ' qaimədə'} "Əsas qeyd" yazılmayıb — paketləmək olmaz. Qaiməni açıb qeydi yazın.`, 7000); return false; }
   const gun = today().replace(/-/g, ''), files = [['vhf-inf/vhf.mf', 'VHF-Manifest-Version: 1.0\r\n\r\n']];
@@ -634,20 +663,20 @@ async function yazilanBagla() {
 
 /* ---------- Mal kataloqu ---------- */
 async function pageMalK() {
-  const w = canWrite();
+  const w = canWrite(); await kodlarYukle().catch(() => null);
   shell('malk', 'Mal kataloqu', 'Qaimə yazarkən seçilən mallar və xidmətlər', w ? `<button class="btn" id="mknum">${ico('down')}Nümunə fayl</button><button class="btn" id="mkidx" title="Excel, EFP faylı və ya gələn qaimələrin XML / paket (.zip) faylları">${ico('up')}Fayldan yüklə</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
   const L = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
   if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; }
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
-    <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw">${esc(x.kod || '')}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
+    <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw" style="${x.kod && !kodVar(x.kod) ? 'color:#c0392b;font-weight:600' : ''}" title="${x.kod && !kodVar(x.kod) ? 'Bu kod e-qaimə siyahısında yoxdur' : ''}">${esc(x.kod || '')}${KODLAR && x.kod && KODLAR.g.has(malKodu(x.kod)) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">Sadə Excel faylını ("Nümunə fayl"a baxın) və ya EFP-nin Excel faylını "Excel-dən yüklə" ilə atın, mallar avtomatik əlavə olunacaq. Və ya "Yeni mal" ilə tək-tək yazın.</div></div>`;
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
 }
 function malForm(x, sonra) {
   const m = modal(x ? 'Malı düzəlt' : 'Yeni mal', `<form id="mf">
     <div class="field"><label class="f">Ad</label><input class="in" name="ad" value="${esc(x ? x.ad : '')}" required></div>
-    <div class="row3"><div class="field"><label class="f">Mal kodu (10 rəqəm)</label><input class="in" name="kod" value="${esc(x ? x.kod || '' : '')}" inputmode="numeric" maxlength="10"></div>
+    <div class="row3"><div class="field"><label class="f">Mal kodu (10 rəqəm)</label><div style="display:flex;gap:4px"><input class="in" name="kod" value="${esc(x ? x.kod || '' : '')}" inputmode="numeric" maxlength="10"><button type="button" class="btn" id="mkt" title="Kodu adla tap">🔍</button></div></div>
       <div class="field"><label class="f">Ölçü vahidi</label><input class="in" name="olcu" value="${esc(x ? x.olcu : 'ədəd')}" list="olcular"><datalist id="olcular">${['ədəd', 'kq', 'q', 'litr', 'm', 'm2', 'm3', 'paket', 'qutu', 'xidmət', 'saat', 'ton'].map(o => `<option value="${o}">`).join('')}</datalist></div>
       <div class="field"><label class="f">Qiymət (ƏDV-siz)</label><input class="in" name="qiymet" inputmode="decimal" value="${x ? deqiq(x.qiymet) : ''}"></div></div>
     <div class="row3"><div class="field"><label class="f">ƏDV</label><select class="in" name="edv">${EDV_NOV.map(([k, t]) => `<option value="${k}" ${(x ? x.edv : '18') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -656,8 +685,11 @@ function malForm(x, sonra) {
     ${x ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="aktiv" ${x.aktiv ? 'checked' : ''}> Aktivdir (qaimədə seçilir)</label>` : ''}</form>`,
     `${x ? '<button class="btn danger" id="msil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="mok">Yadda saxla</button>`);
   const f = $('#mf', m);
+  $('#mkt', m).onclick = () => kodAxtar((k, u) => { f.kod.value = k; if (u && (!f.olcu.value || f.olcu.value === 'ədəd')) f.olcu.value = vahidAd(u); });
   $('#mok', m).onclick = async () => {
     if (!f.reportValidity()) return;
+    await kodlarYukle().catch(() => null);
+    if (f.kod.value.trim() && !kodVar(f.kod.value)) { toast('Bu mal kodu e-qaimə mal kodları siyahısında yoxdur — 🔍 ilə adla axtarın', 6000); f.kod.focus(); return; }
     if (f.barkod.value.trim() && !gtinDuz(f.barkod.value)) { toast('Barkod (GTIN) səhvdir — rəqəmləri yoxlayın', 5000); f.barkod.focus(); return; }
     const v = { ad: f.ad.value.trim(), kod: malKodu(f.kod.value) || null, olcu: f.olcu.value.trim() || 'ədəd', qiymet: deqiq(f.qiymet.value) || '0', edv: f.edv.value, aksiz: num(f.aksiz.value) || 0, barkod: f.barkod.value.trim() || null, ...(x ? { aktiv: f.aktiv.checked } : {}) };
     try { const r = x ? await q(sb.from('mal_kataloq').update(v).eq('id', x.id).select().single()) : await q(sb.from('mal_kataloq').insert(v).select().single());
@@ -812,6 +844,7 @@ async function qaimeYazForm(id) {
   const [x, st0, kat, ktg] = await Promise.all([id ? q(sb.from('yazilan_qaimeler').select('*').eq('id', id).maybeSingle()) : null, id ? all(() => sb.from('yazilan_setirler').select('*').eq('yq_id', id).order('sira').order('id')) : [],
     all(() => sb.from('mal_kataloq').select('*').eq('aktiv', true).order('ad')), all(() => sb.from('kontragentler').select('voen,ad').order('ad'))]);
   if (id && !x) { toast('Qaimə tapılmadı'); location.hash = '#/yaz'; return; }
+  await kodlarYukle().catch(() => null);
   const bq = x && x.qaime_id ? await q(sb.from('qaimeler').select('id,seriya,nomre,yazilib,status').eq('id', x.qaime_id).maybeSingle()) : null;
   const kilid = !!(bq && !bq.yazilib), oxu = !w || kilid;
   shell('yaz', x ? `Qaimə — ${esc(qisaAd(x.kontragent || x.voen))}` : 'Yeni qaimə', x ? `${fd(x.tarix)} · ${x.status}` : 'Malların təqdim edilməsi barədə elektron qaimə-faktura', `<button class="btn" id="qgeri">← Siyahı</button>`);
@@ -837,7 +870,7 @@ async function qaimeYazForm(id) {
   if (!oxu) f.voen.oninput = () => { const v = f.voen.value.replace(/\D/g, ''); const k = ktg.find(z => z.voen === v); if (k && !f.kontragent.value) f.kontragent.value = k.ad || ''; };
   const sat = (s, i) => { const h = setirHesab(s); return `<tr data-i="${i}"><td class="muted">${i + 1}</td>
       <td>${oxu ? esc(s.ad) : `<input class="in sm" data-k="ad" list="katl" value="${esc(s.ad)}" placeholder="Malın adını yazın və ya seçin">`}</td>
-      <td>${oxu ? esc(s.kod || '') : `<input class="in sm" data-k="kod" value="${esc(s.kod || '')}" style="width:108px" inputmode="numeric" maxlength="10">`}</td>
+      <td class="nw">${oxu ? esc(s.kod || '') : `<input class="in sm${s.kod && kodSehv(s) ? ' xeta' : ''}" data-k="kod" value="${esc(s.kod || '')}" style="width:104px" inputmode="numeric" maxlength="10" title="${s.kod && kodSehv(s) ? 'Bu kod e-qaimə mal kodları siyahısında yoxdur' : 'Mal kodu (10 rəqəm)'}"><button type="button" class="btn sm" data-kt="${i}" title="Kodu adla tap" style="padding:4px 6px;margin-left:2px">🔍</button>`}</td>
       <td>${oxu ? esc(s.olcu) : `<input class="in sm" data-k="olcu" value="${esc(s.olcu || 'ədəd')}" style="width:58px">`}</td>
       <td>${oxu ? esc(s.barkod || '') : `<input class="in sm${barkodXeta(s) ? ' xeta' : ''}" data-k="barkod" value="${esc(s.barkod || '')}" style="width:118px" placeholder="${UNIKAL_RE.test(malKodu(s.kod)) ? 'vacibdir' : ''}" title="Barkod (GTIN, unikal ID) — spirtli içkilər və pivə üçün vacibdir">`}</td>
       <td class="n">${oxu ? h.qS : `<input class="in sm n" data-k="miqdar" value="${esc(s.miqdar === '' ? '' : deqiq(s.miqdar, 6))}" style="width:70px" inputmode="decimal">`}</td>
@@ -860,12 +893,14 @@ async function qaimeYazForm(id) {
       inp.oninput = inp.onchange = () => {
         S_[i][k] = inp.value;
         if (k === 'ad') { const m = K.get(azLow(inp.value.trim())); if (m && (inp.dataset.son !== m.ad)) { inp.dataset.son = m.ad; Object.assign(S_[i], { mal_id: m.id, kod: m.kod || '', olcu: m.olcu, qiymet: String(m.qiymet), edv: m.edv, aksiz: num(m.aksiz), barkod: m.barkod }); const fo = document.activeElement === inp; tr.outerHTML = sat(S_[i], i); bagla(); cem(); if (fo) { const n = $(`tr[data-i="${i}"] [data-k=miqdar]`, tb); if (n) n.focus(); } return; } }
+        if (k === 'kod') { const kd = $('[data-k=kod]', tr), xs = malKodu(S_[i].kod).length >= 10 && kodSehv(S_[i]); kd.classList.toggle('xeta', xs); kd.title = xs ? 'Bu kod e-qaimə mal kodları siyahısında yoxdur' : 'Mal kodu (10 rəqəm)'; }
         if (k === 'kod' || k === 'barkod') { const b = $('[data-k=barkod]', tr); if (b) { b.classList.toggle('xeta', barkodXeta(S_[i])); b.title = gtinSehv(S_[i]) ? 'GTIN səhvdir — rəqəmləri yoxlayın' : 'Barkod (GTIN, unikal ID)'; b.placeholder = UNIKAL_RE.test(malKodu(S_[i].kod)) ? 'vacibdir' : ''; } }
         setirYenile(tr);
       };
       if (k === 'qiymet' || k === 'miqdar') inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (i === S_.length - 1) { $('#ysetir').click(); } else { const n = $(`tr[data-i="${i + 1}"] [data-k=ad]`, tb); if (n) n.focus(); } } };
     });
     $$('[data-x]', tb).forEach(b => b.onclick = () => { S_.splice(+b.dataset.x, 1); ciz(); });
+    $$('[data-kt]', tb).forEach(b => b.onclick = () => { const i = +b.dataset.kt; kodAxtar((k, u) => { S_[i].kod = k; if (u && (!S_[i].olcu || S_[i].olcu === 'ədəd')) S_[i].olcu = vahidAd(u); const tr = $(`tr[data-i="${i}"]`, tb); tr.outerHTML = sat(S_[i], i); bagla(); cem(); }); });
   };
   ciz();
   if (!oxu) {
@@ -890,8 +925,10 @@ async function qaimeYazForm(id) {
       const sehv = L.map((s, i) => gtinSehv(s) ? i + 1 : 0).filter(Boolean);
       if (sehv.length) { if (paket) { toast(`${sehv.length} sətirdə barkod (GTIN) səhvdir — rəqəmləri yoxlayın. Sətirlər: ${sehv.slice(0, 8).join(', ')}${sehv.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${sehv.length} sətirdə barkod (GTIN) səhvdir`, 6000); }
       const ids = L.map((s, i) => unikalLazim(s) ? i + 1 : 0).filter(Boolean);
-      if (ids.length) { if (paket) { toast(`${ids.length} sətirdə barkod (GTIN) yazılmayıb (spirtli içki, pivə) — e-taxes qəbul etməz. Sətirlər: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${ids.length} sətirdə barkod (GTIN) yoxdur — paketləmədən əvvəl yazın`, 6000); }
-      const kodsuz = L.filter(s => malKodu(s.kod).length !== 10); if (kodsuz.length && !await tesdiq(`${kodsuz.length} sətirdə mal kodu (10 rəqəm) yoxdur — e-taxes belə qaiməni qəbul etməyə bilər. Yenə də yadda saxlansın?`, { ok: 'Bəli', danger: false })) return null;
+      if (ids.length) { if (paket) { toast(`${ids.length} sətirdə barkod (GTIN) yazılmayıb — bu mal kodları üçün GTIN vacibdir, e-taxes qəbul etməz. Sətirlər: ${ids.slice(0, 8).join(', ')}${ids.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${ids.length} sətirdə barkod (GTIN) yoxdur — paketləmədən əvvəl yazın`, 6000); }
+      const kodsuz = L.map((s, i) => kodSehv(s) ? i + 1 : 0).filter(Boolean);
+      if (kodsuz.length) { const m_ = `${kodsuz.length} sətirdə mal kodu boşdur və ya e-qaimə mal kodları siyahısında yoxdur. Sətirlər: ${kodsuz.slice(0, 10).join(', ')}${kodsuz.length > 10 ? '…' : ''}`;
+        if (paket) { toast(m_ + ' — paketləmək olmaz', 9000); return null; } if (!await tesdiq(m_ + '. Belə qaimə paketlənməyəcək. Yenə də yadda saxlansın?', { ok: 'Bəli, saxla', danger: false })) return null; }
       const T = qaimeYekun(L), h = { voen, kontragent: f.kontragent.value.trim() || null, tarix: f.tarix.value, qeyd: f.qeyd.value.trim() || null, qeyd2: f.qeyd2.value.trim() || null, obyekt_ad: f.obyekt_ad.value.trim() || null, obyekt_kod: f.obyekt_kod.value.trim() || null,
         esas: +D4.k2(T.c10), edv: +D4.k2(T.c14), edvsiz: +D4.k2(T.c11 + T.c12 + T.c13), yekun: +D4.k2(T.c16) };
       const r = x ? await q(sb.from('yazilan_qaimeler').update(h).eq('id', x.id).select().single()) : await q(sb.from('yazilan_qaimeler').insert(h).select().single());
