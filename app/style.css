@@ -693,3 +693,61 @@ body.br-ledgera .login-card p{color:#6f7f95}
 .mq-info{background:#faf4ea}
 body.br-ledgera .mq-info{background:#eef4fd;color:#3e4f66}
 .mtab-hamisi{margin-left:auto;align-self:center;background:none;border:0;color:var(--muted);font-size:12.5px;cursor:pointer;white-space:nowrap;padding:6px 8px;border-radius:6px}.mtab-hamisi:hover{color:var(--ink);background:#fff}
+/* Ledgera giriş: iki hissəli ekran */
+.lg-wrap{min-height:100vh;display:flex;background:#f4f7fb}
+.lg-brand{flex:0 0 44%;max-width:640px;position:relative;overflow:hidden;color:#fff;padding:44px 52px;display:flex;flex-direction:column;
+  background:radial-gradient(900px 500px at 10% 0%,#1d4f8f 0%,transparent 60%),linear-gradient(160deg,#0f2c56 0%,#0a1f3d 100%)}
+.lg-logo{display:flex;align-items:center;gap:12px;font:700 26px/1 Inter,system-ui,sans-serif;letter-spacing:-.4px}
+.lg-logo .logo-ico{width:38px;height:38px;color:#fff}
+.lg-brand h1{color:#fff;font:700 31px/1.25 Inter,system-ui,sans-serif;letter-spacing:-.5px;max-width:420px;margin:64px 0 18px}
+.lg-brand ul{list-style:none;margin:0;padding:0;color:#c3d3ea;font-size:15px;position:relative;z-index:1}
+.lg-brand li{padding:6px 0 6px 28px;position:relative}
+.lg-brand li::before{content:'';position:absolute;left:2px;top:11px;width:12px;height:7px;border-left:2.5px solid #6fb0ff;border-bottom:2.5px solid #6fb0ff;transform:rotate(-45deg)}
+.lg-art{position:absolute;right:-10px;bottom:-6px;width:78%;max-width:470px}
+.lg-main{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 20px}
+.lg-card{width:100%;max-width:400px;background:#fff;border:1px solid #e3e9f2;border-radius:16px;padding:34px 30px;box-shadow:0 12px 40px rgba(15,44,86,.08)}
+.lg-card h2{color:#0f2c56;font:700 25px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.4px;margin:0 0 6px}
+.lg-alt-p{color:#6f7f95;margin:0 0 22px;font-size:14px}
+.lg-card h2+form,.lg-card h2+.field,.lg-card h2+div{margin-top:20px}
+.lg-alt{text-align:center;margin-top:18px;font-size:13.5px;color:#6f7f95}
+.lg-mlogo{display:none;align-items:center;gap:10px;color:#0f2c56;font:700 22px/1 Inter,system-ui,sans-serif;margin-bottom:22px}
+.lg-mlogo .logo-ico{width:32px;height:32px;color:#1660d6}
+.lg-card .err{margin-top:10px}
+@media (max-width:860px){.lg-brand{display:none}.lg-mlogo{display:flex}.lg-card{padding:26px 20px;box-shadow:none}}
+/* iş mühiti seçimi */
+.muhit{max-width:640px;margin:30px auto;text-align:center}
+.muhit h2{font-size:26px;margin:0 0 4px;color:var(--ink)}
+.muhit-kart{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0 14px}
+.muhit-kart button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 18px;background:#fff;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.muhit-kart button:hover,.muhit-kart button.on{border-color:#1660d6;box-shadow:0 6px 20px rgba(22,96,214,.12)}
+.muhit-kart .mh-ico{width:54px;height:54px;border-radius:14px;background:#eaf2fe;color:#1660d6;display:flex;align-items:center;justify-content:center}
+.muhit-kart .mh-ico svg{width:28px;height:28px}
+.muhit-kart b{font-size:16px}.muhit-kart small{color:var(--muted);font-size:13px}
+.muhit-alt{font-size:13.5px}
+@media (max-width:600px){.muhit-kart{grid-template-columns:1fr}}
+/* idarəetmə paneli */
+.pk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+a.card.pk{display:flex;gap:14px;align-items:flex-start;padding:18px;text-decoration:none;color:inherit;transition:box-shadow .15s,border-color .15s}
+a.card.pk:hover{border-color:#b9cbe6;box-shadow:0 6px 18px rgba(15,44,86,.08)}
+.pk .lbl{font-size:13px;color:var(--muted)}.pk .val{font-size:22px;font-weight:700;margin:2px 0;color:var(--ink);font-variant-numeric:tabular-nums}.pk .val.neg{color:var(--red)}
+.pk .cmp{font-size:12px;color:var(--muted)}
+.pk-ico{flex:0 0 42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.pk-ico .ico{width:22px;height:22px}
+.pk-mavi{background:#e7f0fd;color:#1660d6}.pk-qirmizi{background:#fde9e7;color:#b3362c}.pk-yasil{background:#e5f4ea;color:#2c7a46}.pk-narinci{background:#fdf0e1;color:#b25e0a}
+.pk-sira{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;padding:0}
+.pk-k{padding:14px 18px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:2px}.pk-k:first-child{border-left:0}
+.pk-k span{font-size:12.5px;color:var(--muted)}.pk-k b{font-size:16px;font-variant-numeric:tabular-nums}.pk-k small{font-size:11.5px;color:var(--muted)}
+.pk-iki{display:grid;grid-template-columns:1.5fr 1fr;gap:14px;margin-top:14px}
+.pk-iki .card h3{margin:0}
+.pk-bas{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.pk-bas a{font-size:13px}
+.pk-bas .seg button{padding:4px 10px;font-size:12.5px}
+.pk-leg{display:flex;gap:14px;font-size:12.5px;color:var(--ink2)}.pk-leg span{display:flex;align-items:center;gap:6px}
+.pk-leg i,.pk-tip i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.pk-chart{position:relative}.pk-svg{width:100%;height:auto;display:block}
+.pk-ax{font-size:10.5px;fill:#7b8798;font-family:Inter,system-ui,sans-serif}
+.pk-hov{fill:transparent}.pk-hov.on{fill:#eef3fa}
+.pk-tip{display:none;position:absolute;top:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,44,86,.12);padding:8px 12px;font-size:12.5px;pointer-events:none;min-width:150px}
+.pk-tip div{display:flex;align-items:center;gap:6px;margin-top:3px}.pk-tip span{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+.pk-cedvel{margin-top:8px;font-size:13px}.pk-cedvel summary{cursor:pointer;color:var(--muted)}
+@media (max-width:1100px){.pk-grid{grid-template-columns:repeat(2,1fr)}.pk-sira{grid-template-columns:repeat(2,1fr)}.pk-k:nth-child(3){border-left:0}.pk-iki{grid-template-columns:1fr}}
+@media (max-width:600px){.pk-grid,.pk-sira{grid-template-columns:1fr}.pk-k{border-left:0;border-top:1px solid var(--line)}.pk-k:first-child{border-top:0}}
