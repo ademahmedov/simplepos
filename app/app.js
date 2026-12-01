@@ -2477,7 +2477,7 @@ async function pageEmekOdenis(params) {
     }
     const m = {}; KEYS.forEach(k => m[k] = r2(eh.reduce((t, r) => t + num(r[k]), 0)));
     const me = MIN_EMEK[ilA] || 400, satis = num(A['mdss_gelir_' + a.slice(0, 7)]), rent = edvRent(A);
-    if (fs) { m.sah_its = r2(me * 0.04 * (sonT ? isGunleri(a, sonT) / isGunleri(a, son) : 1)); m.sah_mdss = ilA >= 2026 ? sahibkarMdss(satis, ilA) : 0; }
+    if (fs) { m.sah_its = r2(me * 0.04); /* natamam ayda da tam məbləğ */ m.sah_mdss = ilA >= 2026 ? sahibkarMdss(satis, ilA) : 0; }
     // icarə: natamam ayda təqvim günlərinə görə (iş günlərinə yox)
     const tG = sonT ? +sonT.slice(8, 10) / +son.slice(8, 10) : 1;
     m.icare_vergi = r2(num(A.icare_aylik) * tG * 0.14);
@@ -2489,7 +2489,7 @@ async function pageEmekOdenis(params) {
   K.forEach(x => { if (M[x.k] == null) M[x.k] = 0; });
   const qrup = [['isci', 'İşçinin adından (maaşdan tutulan)'], ['mues', 'Müəssisənin adından (işəgötürən)'], ['sah', 'Sahibkarın adından'], ['icare', 'İcarə vergisi'], ['edv', 'ƏDV']].filter(([q_]) => K.some(x => x.q === q_));
   const izah = () => '', me = MIN_EMEK[il] || 400;
-  const qeyd = `${sonT ? `İşçilər${fs ? ' və sahibkarın İTS-i' : ''} ${fd(sonT)}-dək işlənmiş iş günlərinə${num(A.icare_aylik) ? `, icarə vergisi təqvim günlərinə (${+sonT.slice(8, 10)} / ${+ayinSonu(ay).slice(8, 10)} gün)` : ''} görə hesablanıb` : avto && !saxli ? 'İşçilərin məbləğləri "Əməkdaşlar" siyahısındakı maaşlardan hesablanıb' : eh.length ? 'İşçilərin məbləğləri ayın əmək haqqı hesablamasından götürülüb' : 'Bu ay işçi yoxdur'}. Kodlar ${fs ? 'fərdi sahibkar' : 'hüquqi şəxs'} üçündür.${fs ? ` Sahibkarın MDSS-i ayın satışının 2%-i (ən azı ${fmt(me * 0.15, 0)}, ən çoxu ${me} ₼), İTS-i minimum əməkhaqqının 4%-i (${fmt(me * 0.04, 2)} ₼).` : ''} İcarə vergisi rüb bitdikdən sonrakı ayın 20-dək ödənilir.`;
+  const qeyd = `${sonT ? `İşçilər ${fd(sonT)}-dək işlənmiş iş günlərinə${num(A.icare_aylik) ? `, icarə vergisi təqvim günlərinə (${+sonT.slice(8, 10)} / ${+ayinSonu(ay).slice(8, 10)} gün)` : ''} görə hesablanıb` : avto && !saxli ? 'İşçilərin məbləğləri "Əməkdaşlar" siyahısındakı maaşlardan hesablanıb' : eh.length ? 'İşçilərin məbləğləri ayın əmək haqqı hesablamasından götürülüb' : 'Bu ay işçi yoxdur'}. Kodlar ${fs ? 'fərdi sahibkar' : 'hüquqi şəxs'} üçündür.${fs ? ` Sahibkarın MDSS-i ayın satışının 2%-i (ən azı ${fmt(me * 0.15, 0)}, ən çoxu ${me} ₼), İTS-i minimum əməkhaqqının 4%-i (${fmt(me * 0.04, 2)} ₼).` : ''} İcarə vergisi rüb bitdikdən sonrakı ayın 20-dək ödənilir.`;
   $('#page').innerHTML = `<div class="print-only" style="margin-bottom:12px"><div style="font-size:18px;font-weight:700">${esc(A.firma_adi || S.magaza.ad)}</div>
       <div style="font-size:13px">${A.firma_voen ? 'VÖEN: ' + esc(A.firma_voen) + ' · ' : ''}${fs ? 'Fərdi sahibkar' : 'Hüquqi şəxs'}</div>
       <div style="font-size:15px;font-weight:600;margin-top:8px">${esc(dovrYazi)} — ödəniləcək vergi və sığorta məbləğləri</div></div>
