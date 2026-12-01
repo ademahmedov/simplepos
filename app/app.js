@@ -614,13 +614,13 @@ async function yazilanBagla() {
 /* ---------- Mal kataloqu ---------- */
 async function pageMalK() {
   const w = canWrite();
-  shell('malk', 'Mal kataloqu', 'Qaimə yazarkən seçilən mallar və xidmətlər', w ? `<button class="btn" id="mkidx">${ico('up')}Excel-dən yüklə</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
+  shell('malk', 'Mal kataloqu', 'Qaimə yazarkən seçilən mallar və xidmətlər', w ? `<button class="btn" id="mknum">${ico('down')}Nümunə fayl</button><button class="btn" id="mkidx">${ico('up')}Excel-dən yüklə</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
   const L = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
-  if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; }
+  if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; }
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod</th></tr></thead>
     <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw">${esc(x.kod || '')}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${D4.qisa(D4.al(x.qiymet))}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
-    : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">EFP-də istifadə etdiyiniz Excel faylını (Mal kodu, Ad, Ölçü, Miqdar, Qiymət…) "Excel-dən yüklə" ilə atın, mallar avtomatik əlavə olunacaq. Və ya "Yeni mal" ilə tək-tək yazın.</div></div>`;
+    : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">Sadə Excel faylını ("Nümunə fayl"a baxın) və ya EFP-nin Excel faylını "Excel-dən yüklə" ilə atın, mallar avtomatik əlavə olunacaq. Və ya "Yeni mal" ilə tək-tək yazın.</div></div>`;
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
 }
 function malForm(x, sonra) {
@@ -657,6 +657,58 @@ function efpSetirleri(rows) {
   });
   return out;
 }
+// Sadə Excel: başlıqlı sütunlar, ardıcıllıq fərq etmir. Vacib: Mal adı + Miqdar. Qalanı boşdursa kataloqdan götürülür.
+const SADE_BASLIQ = ['Mal adı', 'Miqdar', 'Qiymət (ƏDV-siz)', 'Mal kodu', 'Ölçü vahidi', 'ƏDV', 'Barkod'];
+function edvOxu(t) {
+  const x = azLow(String(t == null ? '' : t)).replace(/\s|%/g, '');
+  if (!x) return null; if (/azad/.test(x)) return 'azad'; if (/cəlb|celb/.test(x)) return 'celbsiz';
+  if (x === '0' || x === '0.0') return '0'; if (/18|bəli|var|hə/.test(x)) return '18'; return null;
+}
+function excelSetirleri(rows, K) {
+  // 1) EFP formatı (başlıqsız, 20 sütun)
+  const efp = rows.filter(r => r && r.length >= 18 && ededle(r[0]) != null && ededle(r[5]) != null && ededle(r[6]) != null && String(r[3] || '').trim());
+  if (efp.length && efp.length >= rows.filter(r => r && r.some(v => String(v).trim())).length / 2) return { setirler: efpSetirleri(rows), format: 'EFP' };
+  // 2) sadə format: başlıq sətrini tap
+  const tap = (h, re, not) => h.findIndex(v => re.test(azLow(v)) && !(not && not.test(azLow(v))));
+  let hi = -1, M = null;
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const h = (rows[i] || []).map(v => String(v || '').trim());
+    const ad = tap(h, /(mal|məhsul|xidmət).*ad|^ad[ıi]?$|^mal$|^məhsul$|ad[ıi] *$/), mq = tap(h, /miqdar|^say[ıi]?$/);
+    if (ad >= 0 && (mq >= 0 || K === null)) { hi = i; M = { ad, mq, qy: tap(h, /qiymət|qiymet/, /cəm/), cem: tap(h, /cəm|məbləğ|mebleg|yekun/, /ədv məbləğ/), kod: tap(h, /kod/, /bar/), olcu: tap(h, /ölçü|olcu|vahid/), edv: tap(h, /ədv|edv/, /məbləğ|siz/), bar: tap(h, /bar ?kod/) }; break; }
+  }
+  if (hi < 0) return { setirler: [], format: null };
+  const out = [], qiymetsiz = [];
+  rows.slice(hi + 1).forEach(r => {
+    const g = i => i >= 0 && r ? String(r[i] == null ? '' : r[i]).trim() : '';
+    const ad = g(M.ad), mq = M.mq >= 0 ? ededle(g(M.mq)) : 1; if (!ad || mq == null || mq <= 0) return;
+    const k = K && K.get(azLow(ad));
+    let qy = g(M.qy);
+    if (!qy && g(M.cem) && ededle(g(M.cem)) != null) qy = D4.qisa(D4.al(ededle(g(M.cem)) / mq)); // yalnız cəm verilibsə
+    if (!qy && k) qy = String(k.qiymet);
+    if (!qy) qiymetsiz.push(ad);
+    out.push({ mal_id: k ? k.id : null, kod: malKodu(g(M.kod)) || (k && k.kod) || '', ad: k ? k.ad : ad, olcu: g(M.olcu) || (k && k.olcu) || 'ədəd', miqdar: String(mq), qiymet: qy ? String(qy).replace(',', '.') : '',
+      edv: edvOxu(g(M.edv)) || (k && k.edv) || '18', aksiz: k ? num(k.aksiz) : 0, barkod: g(M.bar) || (k && k.barkod) || null });
+  });
+  return { setirler: out, format: 'sadə', qiymetsiz };
+}
+function numuneFayl() {
+  const blob = xlsxYarat([
+    { ad: 'Qaimə', rows: [SADE_BASLIQ,
+      ['Azərçay Astara 400GR', 2, 7.46, '0902300000', 'ədəd', '18', ''],
+      ['Berqa Earl Grey 450GR', 13, 9.7462, '0902400001', 'ədəd', '18', ''],
+      ['Sirab qazsız 19L PET', 3, 4.0667, '2201101100', 'ədəd', '18', ''],
+      ['Fairy bulaşıq deterjanı Limon 650ML', 10, '', '', '', '', ''],
+      ['Kağız stəkan', 100, '', '', '', '', '']] },
+    { ad: 'İzah', basliqsiz: true, rows: [['Qaimə üçün sadə Excel faylı'], [''],
+      ['Vacib sütunlar: "Mal adı" və "Miqdar". Sütunların ardıcıllığı fərq etmir, başlıq adları kifayətdir.'],
+      ['Mal kataloqda varsa, kodu, ölçüsü, qiyməti və ƏDV-si boş buraxıla bilər — kataloqdan götürülür (nümunədə son iki sətir kimi).'],
+      ['Qiymət ƏDV-siz bir vahidin qiymətidir. Qiymət əvəzinə "Məbləğ" (cəmi) sütunu da yazmaq olar — qiymət özü hesablanır.'],
+      ['Mal kodu 10 rəqəmdir (məs. 0902300000). Excel baş sıfırı silsə də olar — sayt özü bərpa edir.'],
+      ['ƏDV sütunu: 18, 0, azad və ya "cəlb edilməyən". Boşdursa 18% sayılır.'],
+      ['Ölçü vahidi boşdursa "ədəd" sayılır.'], [''],
+      ['EFP proqramının köhnə formatı (20 sütun, başlıqsız) da əvvəlki kimi qəbul olunur.']] }]);
+  faylEndir(blob, 'Qaimə nümunəsi (sadə).xlsx');
+}
 async function excelSec(accept = '.xls,.xlsx,.csv') {
   return new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => res(i.files[0] || null); i.click(); });
 }
@@ -672,8 +724,8 @@ async function katalogaYaz(setirler) {
 async function malIdxal() {
   const f = await excelSec(); if (!f) return;
   try {
-    const st = efpSetirleri(await excelOxu(f));
-    if (!st.length) return toast('Faylda mal tapılmadı — EFP formatında (Mal kodu, Ad, Ölçü, Miqdar, Qiymət…) olmalıdır', 6000);
+    const R = excelSetirleri(await excelOxu(f), null), st = R.setirler.filter(s => D4.al(s.qiymet) >= 0n);
+    if (!st.length) return toast('Faylda mal tapılmadı — "Mal adı" və "Miqdar" sütunları olmalıdır (nümunə fayla baxın)', 7000);
     if (!await tesdiq(`Faylda ${st.length} mal var. Kataloqa əlavə edilsin? (eyni adlı mallar yenilənəcək)`, { ok: 'Bəli, əlavə et', danger: false })) return;
     const [a, b] = await katalogaYaz(st); toast(`${a} yeni mal əlavə olundu${b ? `, ${b} mal yeniləndi` : ''}`, 5000); refresh();
   } catch (er) { fail(er); }
@@ -725,7 +777,7 @@ async function qaimeYazForm(id) {
       <div class="field"><label class="f">Əlavə qeyd</label><input class="in" name="qeyd2" value="${esc(x ? x.qeyd2 || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin adı</label><input class="in" name="obyekt_ad" value="${esc(x ? x.obyekt_ad || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin kodu</label><input class="in" name="obyekt_kod" value="${esc(x ? x.obyekt_kod || '' : '')}" ${oxu ? 'disabled' : ''}></div></div></details></form>
-    <div class="ust-filtr no-print">${oxu ? '' : `<button class="btn" id="ysetir">${ico('plus')}Sətir</button><button class="btn" id="yexcel">${ico('up')}Excel-dən sətirləri yüklə</button>`}<span class="muted" id="ysay" style="font-size:13px"></span></div>
+    <div class="ust-filtr no-print">${oxu ? '' : `<button class="btn" id="ysetir">${ico('plus')}Sətir</button><button class="btn" id="yexcel">${ico('up')}Excel-dən sətirləri yüklə</button><button class="btn" id="ynum">${ico('down')}Nümunə fayl</button>`}<span class="muted" id="ysay" style="font-size:13px"></span></div>
     <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th>ƏDV</th><th class="n">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
     <datalist id="katl">${kat.map(m => `<option value="${esc(m.ad)}">`).join('')}</datalist>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${x && w && !kilid ? '<button class="btn danger" id="ysil">Qaiməni sil</button>' : ''}<span style="flex:1"></span>
@@ -765,12 +817,13 @@ async function qaimeYazForm(id) {
   ciz();
   if (!oxu) {
     $('#ysetir').onclick = () => { S_.push({ ad: '', kod: '', olcu: 'ədəd', miqdar: '', qiymet: '', edv: '18', aksiz: 0 }); ciz(); const n = $(`tr[data-i="${S_.length - 1}"] [data-k=ad]`, tb); if (n) n.focus(); };
+    $('#ynum').onclick = numuneFayl;
     $('#yexcel').onclick = async () => {
       const fl = await excelSec(); if (!fl) return;
-      try { const yeni = efpSetirleri(await excelOxu(fl)); if (!yeni.length) return toast('Faylda mal sətri tapılmadı — EFP formatında olmalıdır', 6000);
+      try { const R = excelSetirleri(await excelOxu(fl), K), yeni = R.setirler; if (!yeni.length) return toast('Faylda mal sətri tapılmadı — "Mal adı" və "Miqdar" sütunları olmalıdır (nümunə fayla baxın)', 7000);
         S_ = S_.filter(s => s.ad).concat(yeni); ciz();
-        const yox = yeni.filter(s => !K.has(azLow(s.ad)));
-        toast(`${yeni.length} sətir əlavə olundu`, 4000);
+        const yox = yeni.filter(s => !K.has(azLow(s.ad)) && D4.al(s.qiymet) > 0n);
+        toast(`${yeni.length} sətir əlavə olundu${R.qiymetsiz && R.qiymetsiz.length ? ` · ${R.qiymetsiz.length} sətirdə qiymət yoxdur — cədvəldə yazın` : ''}`, 6000);
         if (yox.length && w && await tesdiq(`${yox.length} mal kataloqda yoxdur. Kataloqa da əlavə edilsin? (sonrakı qaimələrdə seçmək üçün)`, { ok: 'Bəli, əlavə et', danger: false })) { const [a] = await katalogaYaz(yox); toast(`${a} mal kataloqa əlavə olundu`); }
       } catch (er) { fail(er); }
     };
