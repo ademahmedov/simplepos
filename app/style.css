@@ -805,3 +805,28 @@ body.br-ledgera .mtop{display:none}
 body .lg-dd a,body .lg-dd button{color:var(--ink)}
 body.br-ledgera .xb{color:var(--ink);font-size:14px}
 .lg-ust .mpill{font-size:12.5px}
+/* cədvəllər kartın içində eninə sürüşsün, səhifəni genişləndirməsin */
+.card:has(> table.t),.card:has(> .tbl-scroll){overflow-x:auto}
+.main,#page{min-width:0;max-width:100%}
+@media (max-width:760px){
+  .mtabs{display:none}
+  table.t th,table.t td{white-space:nowrap}
+  table.t td{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+  table.t td > div{overflow:hidden;text-overflow:ellipsis}
+  .ay-lay{display:block}
+  .ay-nav{flex-direction:row;overflow-x:auto;position:static;margin-bottom:12px;white-space:nowrap}
+  .ay-nav a{flex:0 0 auto}
+  body.br-ledgera .mobile-bar{background:#0f2c56}
+  body.br-ledgera .mobile-bar b{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  body.br-ledgera .mobile-bar .logo-ico{color:#6fb0ff}
+  .mobile-bar button.lg-mav{border:0!important;padding:0!important;background:none}
+  .mobile-bar .lg-mav .lg-ini{width:32px;height:32px;flex-basis:32px;border-radius:50%;font-size:12px}
+  body.br-ledgera .bottom-nav a{background:linear-gradient(180deg,#2f7bf0,#1660d6)!important;color:#fff!important;box-shadow:0 6px 18px rgba(22,96,214,.35)!important}
+  .main{padding-bottom:110px!important}
+  .pk .val{font-size:20px}
+}
+@media (max-width:760px){
+  table.t:has(input) th,table.t:has(input) td{white-space:normal;max-width:none}
+  .lg-dd{max-width:calc(100vw - 16px)}
+}
+@media (max-width:760px){ .kpi .val{font-size:19px;white-space:nowrap} }
