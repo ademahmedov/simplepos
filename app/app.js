@@ -2598,65 +2598,76 @@ function emekSetirForm(r, ad) {
 
 /* ---------- Mənfəət / Zərər ---------- */
 async function pageMZ(params) {
-  const il = +(params.get('il') || new Date().getFullYear());
+  const il = +(params.get('il') || new Date().getFullYear()), w = canWrite();
   shell('mz', 'Mənfəət / Zərər', String(il), `<select class="in" id="mil" style="width:auto">${[0, 1, 2, 3].map(i => new Date().getFullYear() - i).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>`);
   $('#mil').onchange = e => { location.hash = '#/mz?il=' + e.target.value; };
-  const a = `${il}-01-01`, b = `${il}-12-31`;
-  const [qm, eh, gm, be] = await Promise.all([
-    all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edvsiz,voen,nov,kontragent,qeyd').gte('tarix', a).lte('tarix', b).order('id')),
-    all(() => sb.from('emek_haqqi').select('ay,hesablanan,dsmf_isveren,issizlik_isveren,tibbi_isveren').gte('ay', a).lte('ay', b).order('id')),
-    all(() => sb.from('gomruk').select('nov,tarix,rusum,diger').gte('tarix', a).lte('tarix', b).order('id')),
-    all(() => sb.from('bank_emeliyyatlari').select('tarix,nov,mebleg,kateqoriya').gte('tarix', a).lte('tarix', b).order('id')),
-  ]);
+  const A = await ayarlar(), rent = edvRent(A);
   const KN = new Map((await all(() => sb.from('kontragentler').select('voen,nov').order('id'))).map(k => [k.voen, k.nov]));
-  qm.forEach(x => { if (x.istiqamet === 'gelen') { const k = KN.get(x.voen); x.nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd)); } });
-  const aylar = Array.from({ length: 12 }, (_, i) => `${il}-${String(i + 1).padStart(2, '0')}-01`);
-  const ayda = (l, k, f) => l.filter(x => String(x[k]).slice(0, 7) === f.slice(0, 7));
-  const S_ = (l, f) => l.reduce((s, x) => s + f(x), 0);
-  const setir = aylar.map(f => {
-    const gelir = S_(ayda(qm, 'tarix', f).filter(x => x.istiqamet === 'geden'), x => num(x.esas) + num(x.edvsiz)) + S_(ayda(be, 'tarix', f).filter(x => x.nov === 'Mədaxil' && x.kateqoriya === 'Digər gəlir'), x => num(x.mebleg));
-    const gq = ayda(qm, 'tarix', f).filter(x => x.istiqamet === 'gelen'), dey = x => num(x.esas) + num(x.edvsiz);
-    const mal = S_(gq.filter(x => x.nv === 'mal'), dey), xid = S_(gq.filter(x => x.nv === 'xidmet'), dey), tey = S_(gq.filter(x => !x.nv), dey), alis = mal + xid + tey;
-    const emek = S_(ayda(eh, 'ay', f), x => num(x.hesablanan) + num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren));
-    const gomr = S_(ayda(gm, 'tarix', f).filter(x => x.nov === 'idxal'), x => num(x.rusum) + num(x.diger));
-    const bank = S_(ayda(be, 'tarix', f).filter(x => x.nov === 'Məxaric' && ['Bank xərci', 'Digər xərc'].includes(x.kateqoriya)), x => num(x.mebleg));
-    return { f, gelir, alis, mal, xid, tey, emek, gomr, bank, menfeet: gelir - alis - emek - gomr - bank };
-  });
-  const cem = k => setir.reduce((s, x) => s + x[k], 0), mf = cem('menfeet');
-  // Mal qalığı: keçən ildən qalıq + bu il mal alışı − bu il satış (hamısı ƏDV-siz) = növbəti ilə qalıq
-  const A = await ayarlar(), w = canWrite();
-  const satisIl = y => r2(Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`).reduce((t, k) => t + num(A['mdss_gelir_' + k]) * 100 / 118 + num(A['satis_azad_' + k]), 0));
-  const malAlis = r2(cem('mal')), satisBu = satisIl(il);
-  let evvel = A['mal_qaliq_' + il], evvelMenbe = 'əl ilə';
-  if (evvel == null || evvel === '') { // yazılmayıbsa — keçən ilin hesablanmış qalığı
-    const pa = `${il - 1}-01-01`, pb = `${il - 1}-12-31`;
-    const kq = await all(() => sb.from('qaimeler').select('voen,kontragent,qeyd,nov,esas,edvsiz').eq('istiqamet', 'gelen').gte('tarix', pa).lte('tarix', pb).order('id'));
-    const kAlis = kq.filter(x => (x.nov || (KN.get(x.voen) && KN.get(x.voen) !== 'qarisiq' ? KN.get(x.voen) : novAvto(x.kontragent, x.qeyd))) === 'mal').reduce((t, x) => t + num(x.esas) + num(x.edvsiz), 0);
-    const kSat = satisIl(il - 1), kEv = num(A['mal_qaliq_' + (il - 1)]);
-    evvel = (kAlis || kSat || kEv) ? r2(kEv + kAlis - kSat) : 0; evvelMenbe = (kAlis || kSat || kEv) ? `${il - 1}-ci ilin hesablanmış qalığı` : '';
+  const ayKey = (y, i) => `${y}-${String(i + 1).padStart(2, '0')}`;
+  const satAy = k => r2(num(A['mdss_gelir_' + k]) * 100 / 118 + num(A['satis_azad_' + k]));   // aylıq satış, ƏDV-siz
+  // bir ilin məlumatı
+  const ilVer = async y => {
+    const a = `${y}-01-01`, b = `${y}-12-31`;
+    const [qm, eh, gm, be] = await Promise.all([
+      all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edvsiz,voen,nov,kontragent,qeyd,qaytarma').gte('tarix', a).lte('tarix', b).order('id')),
+      all(() => sb.from('emek_haqqi').select('ay,hesablanan,dsmf_isveren,issizlik_isveren,tibbi_isveren').gte('ay', a).lte('ay', b).order('id')),
+      all(() => sb.from('gomruk').select('nov,tarix,rusum,diger').gte('tarix', a).lte('tarix', b).order('id')),
+      all(() => sb.from('bank_emeliyyatlari').select('tarix,nov,mebleg,kateqoriya').gte('tarix', a).lte('tarix', b).order('id'))]);
+    qm.forEach(x => { if (x.istiqamet === 'gelen') { const k = KN.get(x.voen); x.nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd)); } });
+    const ayda = (l, k, f) => l.filter(x => String(x[k]).slice(0, 7) === f), S_ = (l, f) => l.reduce((s, x) => s + f(x), 0), dey = x => num(x.esas) + num(x.edvsiz);
+    return Array.from({ length: 12 }, (_, i) => {
+      const f = ayKey(y, i), q_ = ayda(qm, 'tarix', f), gq = q_.filter(x => x.istiqamet === 'gelen' && !x.qaytarma);
+      const qSat = S_(q_.filter(x => x.istiqamet === 'geden' && !x.qaytarma), dey), aSat = satAy(f);
+      const diger = S_(ayda(be, 'tarix', f).filter(x => x.nov === 'Mədaxil' && x.kateqoriya === 'Digər gəlir'), x => num(x.mebleg));
+      return { f: f + '-01', satis: r2(qSat + aSat), gelir: r2(qSat + aSat + diger),
+        mal: S_(gq.filter(x => x.nv === 'mal'), dey), xid: S_(gq.filter(x => x.nv === 'xidmet'), dey), tey: S_(gq.filter(x => !x.nv), dey),
+        emek: S_(ayda(eh, 'ay', f), x => num(x.hesablanan) + num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren)),
+        gomr: S_(ayda(gm, 'tarix', f).filter(x => x.nov === 'idxal'), x => num(x.rusum) + num(x.diger)),
+        bank: S_(ayda(be, 'tarix', f).filter(x => x.nov === 'Məxaric' && ['Bank xərci', 'Digər xərc'].includes(x.kateqoriya)), x => num(x.mebleg)) };
+    });
+  };
+  // mal qalığı: maya dəyəri = satış × (1 − rentabellik%); faktiki qalıq yazılıbsa ondan, rentabellik isə hesablanır
+  const malHesab = (setir, evvel, fakt) => {
+    const alis = r2(setir.reduce((s, x) => s + x.mal, 0)), satis = r2(setir.reduce((s, x) => s + x.satis, 0));
+    if (fakt != null && fakt !== '') { const son = num(fakt), maya = r2(evvel + alis - son); return { alis, satis, maya, son, r: satis ? r2((satis - maya) / satis * 100) : 0, faktiki: true }; }
+    const maya = r2(satis * (1 - rent / 100)); return { alis, satis, maya, son: r2(evvel + alis - maya), r: rent, faktiki: false };
+  };
+  const setir = await ilVer(il);
+  let evvel = A['mal_qaliq_' + il], evvelMenbe = '';
+  if (evvel == null || evvel === '') { // yazılmayıbsa — keçən ilin son qalığı
+    const ks = await ilVer(il - 1), kEv = num(A['mal_qaliq_' + (il - 1)]), K = malHesab(ks, kEv, A['mal_qaliq_son_' + (il - 1)]);
+    const varMi = kEv || K.alis || K.satis || (A['mal_qaliq_son_' + (il - 1)] || '') !== '';
+    evvel = varMi ? K.son : 0; evvelMenbe = varMi ? `${il - 1}-ci ilin son qalığı` : '';
   }
-  evvel = num(evvel); const sonQ = r2(evvel + malAlis - satisBu);
-  const malQaligiHtml = `<div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Mal qalığı · ${il}</h3>
-    <table class="t" data-flt="0" style="max-width:640px"><tbody>
-      <tr><td>Keçən ildən qalıq (01.01.${il})</td><td class="n">${w ? `<input class="in" id="mqev" style="text-align:right;padding:5px 8px;width:150px" value="${A['mal_qaliq_' + il] != null && A['mal_qaliq_' + il] !== '' ? esc(A['mal_qaliq_' + il]) : ''}" placeholder="${fmt(evvel, 2)}">` : fmt(evvel, 2)}${evvelMenbe && evvelMenbe !== 'əl ilə' ? `<div class="cell-sub">${evvelMenbe}</div>` : ''}</td></tr>
-      <tr><td>+ Bu il mal alışı <span class="muted">(gələn qaimələr, mal, ƏDV-siz)</span></td><td class="n">${fmt(malAlis, 2)}</td></tr>
-      <tr><td>− Bu il satış <span class="muted">(ƏDV-li satış ƏDV-siz + azad satış)</span></td><td class="n">${fmt(satisBu, 2)}</td></tr>
-      <tr><td><b>Növbəti ilə mal qalığı (31.12.${il})</b></td><td class="n"><b class="${sonQ < 0 ? 'neg' : ''}">${fmt(sonQ, 2)}</b></td></tr></tbody></table>
-    ${sonQ < 0 ? '<div class="muted" style="font-size:12.5px;margin-top:6px">Qalıq mənfidir — satış alışdan və əvvəlki qalıqdan çoxdur. Keçən ildən qalığı və aylıq satışları yoxlayın.</div>' : ''}</div>`;
+  evvel = num(evvel);
+  const MQ = malHesab(setir, evvel, A['mal_qaliq_son_' + il]), pay = 1 - MQ.r / 100;
+  setir.forEach(x => { x.maya = r2(x.satis * pay); x.menfeet = r2(x.gelir - x.maya - x.xid - x.tey - x.emek - x.gomr - x.bank); });
+  const cem = k => r2(setir.reduce((s, x) => s + x[k], 0)), mf = cem('menfeet');
+  const xerc = r2(cem('maya') + cem('xid') + cem('tey') + cem('emek') + cem('gomr') + cem('bank'));
+  const inp = (id, v, ph) => w ? `<input class="in" id="${id}" style="text-align:right;padding:5px 8px;width:150px" value="${v != null && v !== '' ? esc(v) : ''}" placeholder="${ph}">` : '';
   $('#page').innerHTML = `<div class="grid kpis">
-      <div class="card kpi"><div class="lbl">Gəlir</div><div class="val">${man(cem('gelir'))}</div><div class="cmp">gedən qaimələr (ƏDV-siz) + digər gəlir</div></div>
-      <div class="card kpi"><div class="lbl">Xərclər</div><div class="val">${man(cem('alis') + cem('emek') + cem('gomr') + cem('bank'))}</div><div class="cmp">alış, əmək haqqı, gömrük, bank</div></div>
+      <div class="card kpi"><div class="lbl">Gəlir</div><div class="val">${man(cem('gelir'))}</div><div class="cmp">satış (ƏDV-siz) + digər gəlir</div></div>
+      <div class="card kpi"><div class="lbl">Xərclər</div><div class="val">${man(xerc)}</div><div class="cmp">satılmış malın dəyəri, xidmət, əmək haqqı, gömrük, bank</div></div>
       <div class="card kpi"><div class="lbl">${mf >= 0 ? 'Mənfəət' : 'Zərər'}</div><div class="val ${mf >= 0 ? 'pos' : 'neg'}">${man(Math.abs(mf))}</div><div class="cmp">${il}</div></div>
       <div class="card kpi"><div class="lbl">Təxmini mənfəət vergisi (20%)</div><div class="val">${man(Math.max(0, mf) * 0.2)}</div><div class="cmp">ilin nəticəsinə görə</div></div></div>
-    ${cem('tey') > 0.005 ? `<div class="banner b-amber-bg" style="margin-top:16px">${man(cem('tey'))} məbləğində gələn qaimənin növü (mal / xidmət) təyin olunmayıb — <a href="#/kontragent?t=nov&f=yox">Kontragentlər → Mal / Xidmət</a> bölməsində təchizatçıların növünü seçin.</div>` : ''}
-    ${malQaligiHtml}
-    <div class="tbl-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>Ay</th><th class="n">Gəlir</th><th class="n">Mal alışı</th><th class="n">Xidmətlər</th>${cem('tey') ? '<th class="n">Növü təyin olunmayan</th>' : ''}<th class="n">Əmək haqqı + sığorta</th><th class="n">Gömrük</th><th class="n">Bank / digər xərc</th><th class="n">Mənfəət / zərər</th></tr></thead>
-      <tbody>${setir.map(x => `<tr><td>${ayAdi(x.f)}</td><td class="n">${fmt(x.gelir, 2)}</td><td class="n">${fmt(x.mal, 2)}</td><td class="n">${fmt(x.xid, 2)}</td>${cem('tey') ? `<td class="n neg">${fmt(x.tey, 2)}</td>` : ''}<td class="n">${fmt(x.emek, 2)}</td><td class="n">${fmt(x.gomr, 2)}</td><td class="n">${fmt(x.bank, 2)}</td>
+    ${cem('tey') > 0.005 ? `<div class="banner b-amber-bg" style="margin-top:16px">${man(cem('tey'))} məbləğində gələn qaimənin növü (mal / xidmət) təyin olunmayıb — <a href="#/kontragent?t=nov">Kontragentlər → Mal / Xidmət</a> bölməsində seçin.</div>` : ''}
+    <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Mal qalığı · ${il}</h3>
+      <table class="t" data-flt="0" style="max-width:680px"><tbody>
+        <tr><td>Keçən ildən qalıq (01.01.${il})</td><td class="n">${w ? inp('mqev', A['mal_qaliq_' + il], fmt(evvel, 2)) : fmt(evvel, 2)}${evvelMenbe ? `<div class="cell-sub">${evvelMenbe}</div>` : ''}</td></tr>
+        <tr><td>+ Bu il mal alışı <span class="muted">(gələn qaimələr, mal, ƏDV-siz)</span></td><td class="n">${fmt(MQ.alis, 2)}</td></tr>
+        <tr><td>Bu il satış <span class="muted">(ƏDV-siz: aylıq satış + gedən qaimələr)</span></td><td class="n">${fmt(MQ.satis, 2)}</td></tr>
+        <tr><td>− Satılmış malın maya dəyəri <span class="muted">(satış × ${fmt(100 - MQ.r, 2)}%)</span></td><td class="n">${fmt(MQ.maya, 2)}</td></tr>
+        <tr><td><b>Növbəti ilə mal qalığı (31.12.${il})</b>${MQ.faktiki ? ' <span class="badge b-blue">faktiki</span>' : ''}</td><td class="n">${w ? inp('mqson', A['mal_qaliq_son_' + il], fmt(MQ.son, 2)) : `<b>${fmt(MQ.son, 2)}</b>`}</td></tr>
+        <tr><td>Rentabellik${MQ.faktiki ? ' <span class="muted">(faktiki qalığa görə hesablanıb)</span>' : ' <span class="muted">(Ayarlar → Vergi və ödənişlər)</span>'}</td><td class="n"><b>${fmt(MQ.r, 2)}%</b></td></tr></tbody></table>
+      <div class="muted" style="font-size:12.5px;margin-top:6px">İlin sonuna qalığı boş saxlasanız, rentabelliyə görə hesablanır. Faktiki qalığı yazsanız, maya dəyəri və rentabellik ona görə hesablanır.${MQ.son < 0 ? ' <b class="neg">Qalıq mənfidir — alışları, satışları və əvvəlki qalığı yoxlayın.</b>' : ''}</div></div>
+    <div class="tbl-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>Ay</th><th class="n">Gəlir</th><th class="n">Satılmış malın dəyəri</th><th class="n">Mal alışı <span class="muted" style="font-weight:400">(məlumat)</span></th><th class="n">Xidmətlər</th>${cem('tey') ? '<th class="n">Növü təyin olunmayan</th>' : ''}<th class="n">Əmək haqqı + sığorta</th><th class="n">Gömrük</th><th class="n">Bank / digər xərc</th><th class="n">Mənfəət / zərər</th></tr></thead>
+      <tbody>${setir.map(x => `<tr><td>${ayAdi(x.f)}</td><td class="n">${fmt(x.gelir, 2)}</td><td class="n">${fmt(x.maya, 2)}</td><td class="n muted">${fmt(x.mal, 2)}</td><td class="n">${fmt(x.xid, 2)}</td>${cem('tey') ? `<td class="n neg">${fmt(x.tey, 2)}</td>` : ''}<td class="n">${fmt(x.emek, 2)}</td><td class="n">${fmt(x.gomr, 2)}</td><td class="n">${fmt(x.bank, 2)}</td>
         <td class="n"><b class="${x.menfeet < 0 ? 'neg' : x.menfeet > 0 ? 'pos' : ''}">${fmt(x.menfeet, 2)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Cəmi ${il}</td><td class="n">${fmt(cem('gelir'), 2)}</td><td class="n">${fmt(cem('mal'), 2)}</td><td class="n">${fmt(cem('xid'), 2)}</td>${cem('tey') ? `<td class="n">${fmt(cem('tey'), 2)}</td>` : ''}<td class="n">${fmt(cem('emek'), 2)}</td><td class="n">${fmt(cem('gomr'), 2)}</td><td class="n">${fmt(cem('bank'), 2)}</td><td class="n">${fmt(mf, 2)}</td></tr></tfoot></table></div>
-    <p class="muted" style="font-size:12.5px">Mal qalığında satış "Əmək haqqı → Aylıq satış" bölməsindən götürülür. Sadələşdirilmiş hesablama: gəlir — gedən qaimələrin ƏDV-siz məbləği; alış xərci — gələn qaimələrin ƏDV-siz məbləği, mal və xidmət ayrıca (növ təchizatçıya və ya qaimənin özünə görə; anbar qalığı nəzərə alınmır). Bank əməliyyatlarında "Bank xərci" və "Digər xərc" kateqoriyaları xərcə, "Digər gəlir" gəlirə daxil olur.</p>`;
-  if ($('#mqev')) $('#mqev').onchange = async ev => { try { const v = ev.target.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
-    await ayarYaz(A, 'mal_qaliq_' + il, v); S.cache.ayar = null; toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } };
+      <tfoot><tr><td>Cəmi ${il}</td><td class="n">${fmt(cem('gelir'), 2)}</td><td class="n">${fmt(cem('maya'), 2)}</td><td class="n">${fmt(cem('mal'), 2)}</td><td class="n">${fmt(cem('xid'), 2)}</td>${cem('tey') ? `<td class="n">${fmt(cem('tey'), 2)}</td>` : ''}<td class="n">${fmt(cem('emek'), 2)}</td><td class="n">${fmt(cem('gomr'), 2)}</td><td class="n">${fmt(cem('bank'), 2)}</td><td class="n">${fmt(mf, 2)}</td></tr></tfoot></table></div>
+    <p class="muted" style="font-size:12.5px">Gəlir: gedən qaimələr və "Aylıq satış" (ƏDV-siz) + bankda "Digər gəlir". Mal xərci kimi alış yox, satılmış malın maya dəyəri çıxılır; qalan mal "Mal qalığı"nda növbəti ilə keçir. Bank əməliyyatlarında "Bank xərci" və "Digər xərc" xərcə daxil olur.</p>`;
+  const saxla = (id, k) => { if ($(id)) $(id).onchange = async ev => { try { const v = ev.target.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
+    await ayarYaz(A, k, v); S.cache.ayar = null; toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } }; };
+  saxla('#mqev', 'mal_qaliq_' + il); saxla('#mqson', 'mal_qaliq_son_' + il);
 }
 
 /* ---------- Kontragentlər ---------- */
