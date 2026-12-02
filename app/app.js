@@ -482,12 +482,19 @@ function lgUst() {
     <button class="lg-user" id="lguser" type="button"><span class="lg-ini">${esc(basHerf(S.ad))}</span><div><b>${esc(S.ad)}</b><small>${S.admin && !S.magaza ? 'Sayt admini' : VEZIFE_AD[S.rol] || ''}</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
 }
 function lgMenyu(btn, html) {
-  $$('.lg-dd').forEach(x => x.remove());
-  const d = document.createElement('div'); d.className = 'lg-dd'; d.innerHTML = html; document.body.appendChild(d);
+  // eyni düyməyə təkrar basanda menyu bağlanır
+  const acan = lgMenyu.acan; $$('.lg-dd').forEach(x => x.remove()); lgMenyu.acan = null;
+  if (acan === btn) return null;
+  const d = document.createElement('div'); lgMenyu.acan = btn; d.className = 'lg-dd'; d.innerHTML = html; document.body.appendChild(d);
   const r = btn.getBoundingClientRect(); d.style.top = (r.bottom + 6 + window.scrollY) + 'px';
   d.style.minWidth = Math.min(Math.max(r.width, 220), window.innerWidth - 16) + 'px';
   d.style.left = Math.max(8, Math.min(r.left, window.innerWidth - d.offsetWidth - 8)) + 'px';
-  setTimeout(() => document.addEventListener('click', function z(e) { if (!d.contains(e.target)) { d.remove(); document.removeEventListener('click', z); } }), 0);
+  setTimeout(() => document.addEventListener('click', function z(e) {
+    if (!d.isConnected) return document.removeEventListener('click', z);
+    if (!d.contains(e.target) && !btn.contains(e.target)) { d.remove(); if (lgMenyu.acan === btn) lgMenyu.acan = null; document.removeEventListener('click', z); }
+  }), 0);
+  const kec = () => { d.remove(); if (lgMenyu.acan === btn) lgMenyu.acan = null; };
+  d.addEventListener('click', e => { if (e.target.closest('a,button')) setTimeout(kec, 0); });
   return d;
 }
 function lgBagla() {
@@ -497,6 +504,7 @@ function lgBagla() {
   const sirMenyu = btn => {
     const d = lgMenyu(btn, `${(S.firmalar.length ? S.firmalar : [S.magaza]).map(x => `<button data-fs="${x.id}" class="${x.id === S.magaza.id ? 'on' : ''}"><span class="lg-ini sm">${esc(basHerf(x.ad))}</span>${esc(x.ad)}</button>`).join('')}
       <hr><a href="#/firmalar">Bütün şirkətlər</a><button data-fyeni>+ Yeni şirkət</button>`);
+    if (!d) return;
     $$('[data-fs]', d).forEach(b => b.onclick = () => { d.remove(); firmaSec(+b.dataset.fs); });
     $('[data-fyeni]', d).onclick = () => { d.remove(); firmaYeniModal(); };
     $$('a', d).forEach(a => a.addEventListener('click', () => d.remove()));
@@ -510,6 +518,7 @@ function lgBagla() {
     const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
     const d = lgMenyu(btn, `<div class="lg-dd-bas"><b>${esc(S.ad)}</b><small>${esc(girisAd(S.user.email))}</small></div>
       ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${S.magaza && navGorunur('heyet') ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><hr><button data-cix>Çıxış</button>`);
+    if (!d) return;
     $$('a', d).forEach(a => a.addEventListener('click', () => d.remove()));
     $('[data-cix]', d).onclick = () => { d.remove(); $('#out').click(); };
   }
