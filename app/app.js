@@ -2673,20 +2673,25 @@ async function pageEvez(params) {
   ]);
   const sum = (l, k) => l.reduce((a, x) => a + num(x[k]), 0);
   const hes = sum(gd, 'edv'), ev1 = sum(od, 'edv'), ev2 = sum(gm, 'edv'), net = r2(hes - ev1 - ev2);
+  const kicik = x => num(x.mebleg) <= 0.05 || /yuvarlaq/i.test(x.qeyd || ''), kicikOd = od.filter(kicik);
   $('#page').innerHTML = `<div class="grid kpis">
       <div class="card kpi"><div class="lbl">Hesablanmış ƏDV (gedən qaimələr)</div><div class="val">${man(hes)}</div><div class="cmp">${gd.length} qaimə</div></div>
       <div class="card kpi"><div class="lbl">Əvəzləşən: ödənilmiş gələn qaimələr</div><div class="val">${man(ev1)}</div><div class="cmp">${od.length} ödəniş</div></div>
       <div class="card kpi"><div class="lbl">Əvəzləşən: idxalda ödənilmiş ƏDV</div><div class="val">${man(ev2)}</div><div class="cmp">${gm.length} bəyannamə</div></div>
       <div class="card kpi"><div class="lbl">${net >= 0 ? 'Büdcəyə ödəniləcək ƏDV' : 'Artıq ödənilmiş ƏDV'}</div><div class="val ${net > 0 ? 'neg' : 'pos'}">${man(Math.abs(net))}</div><div class="cmp">${ayAdi(ay)}</div></div></div>
-    <div class="card" style="padding:0;margin-top:16px"><h3 style="padding:18px 20px 0">Əvəzləşməyə daxil olan ödənişlər (gələn qaimələr)</h3>
+    <div class="card" style="padding:0;margin-top:16px"><div style="display:flex;align-items:center;gap:10px;padding:18px 20px 0;flex-wrap:wrap"><h3 style="margin:0;flex:1">Əvəzləşməyə daxil olan ödənişlər (gələn qaimələr)</h3>
+      ${canWrite() && kicikOd.length ? `<button class="btn danger" id="kosil">Yuvarlaqlaşdırma ödənişlərini sil (${kicikOd.length})</button>` : ''}</div>
     ${od.length ? `<table class="t"><thead><tr><th>VÖEN</th><th>Təchizatçı</th><th>Seriya</th><th>Nömrə</th><th>Qaimə tarixi</th><th>Ödəniş tarixi</th><th class="n">Qaimə ƏDV-si</th><th class="n">Ödənilən məbləğ</th><th class="n">o cümlədən ƏDV</th></tr></thead>
-      <tbody>${od.map(x => `<tr><td>${esc(x.voen || '')}</td><td>${esc(qisaAd(x.kontragent))}</td><td>${esc(x.seriya || '')}</td><td>${esc(x.nomre || '')}</td><td>${fd(x.qaime_tarix)}</td><td>${fd(x.tarix)}</td>
-        <td class="n">${fmt(x.qaime_edv, 2)}</td><td class="n">${fmt(x.mebleg, 2)}</td><td class="n"><b>${fmt(x.edv, 2)}</b></td></tr>`).join('')}</tbody>
+      <tbody>${od.map(x => `<tr${kicik(x) ? ' style="background:#fff7ed"' : ''}><td>${esc(x.voen || '')}</td><td>${esc(qisaAd(x.kontragent))}</td><td>${esc(x.seriya || '')}</td><td>${esc(x.nomre || '')}</td><td>${fd(x.qaime_tarix)}</td><td>${fd(x.tarix)}</td>
+        <td class="n">${fmt(x.qaime_edv, 2)}</td><td class="n">${fmt(x.mebleg, 2)}${kicik(x) && canWrite() ? ` <button class="btn sm" data-kos="${x.id}" title="Bu ödənişi sil">✕</button>` : ''}${/yuvarlaq/i.test(x.qeyd || '') ? '<div class="cell-sub">yuvarlaqlaşdırma</div>' : ''}</td><td class="n"><b>${fmt(x.edv, 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${od.length}</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(od, 'mebleg'), 2)}</td><td class="n">${fmt(ev1, 2)}</td></tr></tfoot></table>`
       : '<div class="empty muted" style="padding:24px">Bu ay gələn qaimələrə ödəniş yazılmayıb</div>'}</div>
     <div id="yuvq"></div>
     <p class="muted" style="font-size:12.5px">Hesablanmış ƏDV gedən qaimələrin tarixinə, əvəzləşən ƏDV isə ödənişin tarixinə görə götürülür. Faylın sütunlarını e-taxes-in tələb etdiyi şablona uyğunlaşdırmaq lazım olsa, nümunə göndərin.</p>`;
   yuvarlaqQaimeler();
+  const odSil = async ids => { try { await q(sb.from('qaime_odenisleri').delete().in('id', ids)); toast(`${ids.length} ödəniş silindi`); route(); } catch (er) { fail(er); } };
+  if ($('#kosil')) $('#kosil').onclick = async () => { if (await tesdiq(`${kicikOd.length} yuvarlaqlaşdırma ödənişi (cəmi ${fmt(sum(kicikOd, 'mebleg'), 2)} ₼) silinsin? Qaimələrin özü qalır, sadəcə bu kiçik ödənişlər əvəzləşmədən çıxır.`)) odSil(kicikOd.map(x => x.id)); };
+  $$('[data-kos]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu kiçik ödəniş silinsin? Qaimə qalır.')) odSil([+b.dataset.kos]); });
   $('#exls').onclick = () => xlsxEndir(`Əvəzləşmə ${ayAdi(ay)} — ${firmaAdi()}`, [
     { ad: 'Əvəzləşmə', rows: [['VÖEN', 'Təchizatçı', 'Seriya', 'Nömrə', 'Qaimə tarixi', 'Ödəniş tarixi', 'Qaimənin əsas məbləği', 'Qaimənin ƏDV-si', 'Ödənilən məbləğ', 'o cümlədən ƏDV'],
       ...od.map(x => [x.voen || '', x.kontragent || '', x.seriya || '', x.nomre || '', fd(x.qaime_tarix), fd(x.tarix), num(x.qaime_esas), num(x.qaime_edv), num(x.mebleg), num(x.edv)])] },
