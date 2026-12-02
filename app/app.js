@@ -448,6 +448,7 @@ function shell(active, title, sub, tools, body) {
   brendSec();
   const mbSec = (BREND && S.magaza && !S.adminBaxir) || (S.coxFirma && !(S.magaza && muhFirma()));   // mühasibatda şirkət seçimi yuxarı paneldədir
   document.body.classList.toggle('nohes', !!S.magaza && !icaze('hesabat'));
+  const navSt = ($('.side nav') || {}).scrollTop || 0;   // menyu yerində qalsın
   const navA = (S.rol === 'kuryer' ? NAV.filter(n => n[0] === 'yigim') : NAV).map(([k, t, i]) => `<a href="#/${k}" class="${active === k ? 'active' : ''}">${ico(i)}${t}</a>`).join('');
   app.innerHTML = `<div class="shell">
    <aside class="side"><div class="logo">${LOGO}<div><span>${esc(CFG.FIRMA_ADI)}</span>${BREND ? '' : `<small>${S.magaza ? esc(S.magaza.ad) : S.admin ? 'Admin' : ''}</small>`}</div></div>
@@ -469,6 +470,9 @@ function shell(active, title, sub, tools, body) {
   if ($('#fsec')) $('#fsec').onchange = e => firmaSec(+e.target.value);
   if ($('#mbfirma') && !BREND) $('#mbfirma').onclick = () => { location.hash = '#/firmalar'; };
   if (BREND) lgBagla();
+  const nv = $('.side nav');
+  if (nv) { nv.scrollTop = navSt; const ac = $('a.active', nv);
+    if (ac) { const r = ac.getBoundingClientRect(), q = nv.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) ac.scrollIntoView({ block: 'nearest' }); } }
 }
 // ---------- Ledgera: yuxarı panel (axtarış, xəbərdarlıq, istifadəçi) və şirkət seçimi ----------
 const basHerf = t => String(t || '').replace(/["«»“”']/g, '').split(/\s+/).filter(w => w && !/^(MMC|ASC|QSC|MTK|FS)$/i.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '•';
