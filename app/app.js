@@ -455,7 +455,7 @@ function shell(active, title, sub, tools, body) {
     ${BREND && S.magaza && !S.adminBaxir ? `<button class="lg-sirket" id="lgsir" type="button"><span class="lg-ini">${esc(basHerf(S.magaza.ad))}</span><div><b>${esc(S.magaza.ad)}</b><small>Aktiv şirkət</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
     ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && muhFirma()) ? `<div class="firma-sec"><select id="fsec" title="Firmanı dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
     <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) && !(BREND && S.magaza) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza && !BREND ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Dükan'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
-    <div class="who"><b>${esc(S.ad)}</b>${esc((S.user.email || '').replace(ISCI_DOMEN, ''))}<br><span style="font-size:11.5px;opacity:.8">${S.admin && !S.magaza ? 'Sayt admini' : VEZIFE_AD[S.rol] || ''}</span><br><button id="out">Çıxış</button></div></aside>
+    <div class="who"><b>${esc(S.ad)}</b>${esc((S.user.email || '').replace(ISCI_DOMEN, ''))}<br><span style="font-size:11.5px;opacity:.8">${S.admin && !S.magaza ? 'Super admin' : S.magaza && S.magaza.sahib_id === S.user.id ? 'Şirkət sahibi' : VEZIFE_AD[S.rol] || ''}</span><br><button id="out">Çıxış</button></div></aside>
    <div class="mobile-bar"><button id="geri" class="mb-geri" ${active === 'menyu' || (S.rol === 'kuryer' && active === 'yigim') ? 'style="visibility:hidden"' : ''}>‹ Geri</button><b ${mbSec ? 'id="mbfirma" style="cursor:pointer"' : ''}>${LOGO}${esc(firmaAdi())}${mbSec ? ' ▾' : ''}</b><button id="out2">Çıxış</button></div>
    <main class="main">${BREND ? lgUst() : ''}${S.adminBaxir ? `<div class="admin-bar no-print"><span>Admin rejimi: <b>${esc(S.magaza.ad)}</b> şirkətinə baxırsınız — hər şeyi görə və düzəldə bilərsiniz</span><button class="btn sm" id="admgeri">← Admin panelə qayıt</button></div>` : ''}${S.magaza && muhFirma() && S.rol !== 'kuryer' ? mUstPanel(active) : ''}${abuneBanner()}<div class="topbar"><div><h2>${title}</h2><div class="sub">${sub || ''}</div></div><div class="tools">${tools || ''}</div></div>
    <div id="page">${body || '<div class="empty"><div class="spinner" style="margin:auto"></div></div>'}</div></main>
@@ -483,7 +483,7 @@ function lgUst() {
   return `<div class="lg-ust no-print"><div class="lg-axtar">${AXTAR}<input id="lgax" placeholder="Bölmə axtar…" autocomplete="off"><div class="lg-pop" id="lgaxn" hidden></div></div><span style="flex:1"></span>
     ${S.magaza ? `<span class="mpill ${S.aktiv ? 'ok' : 'xeta'}">${S.magaza.dayandirilib ? 'Dayandırılıb' : S.aktiv ? `Abunə: ${S.qalan} gün` : 'Abunə bitib'}</span>${muhFirma() ? '<button class="btn sm" id="lgkart">Şirkət kartı</button>' : ''}` : ''}
     ${S.magaza && muhFirma() ? `<a class="lg-zeng" href="#/xeber" title="Xəbərdarlıqlar">${ZENG}<i id="lgzs" ${say ? '' : 'hidden'}>${say}</i></a>` : ''}
-    <button class="lg-user" id="lguser" type="button"><span class="lg-ini">${esc(basHerf(S.ad))}</span><div><b>${esc(S.ad)}</b><small>${S.admin && !S.magaza ? 'Sayt admini' : VEZIFE_AD[S.rol] || ''}</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
+    <button class="lg-user" id="lguser" type="button"><span class="lg-ini">${esc(basHerf(S.ad))}</span><div><b>${esc(S.ad)}</b><small>${S.admin && !S.magaza ? 'Super admin' : S.magaza && S.magaza.sahib_id === S.user.id ? 'Şirkət sahibi' : VEZIFE_AD[S.rol] || ''}</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
 }
 function lgMenyu(btn, html) {
   // eyni düyməyə təkrar basanda menyu bağlanır
@@ -521,7 +521,7 @@ function lgBagla() {
   function userMenyu(btn) {
     const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
     const d = lgMenyu(btn, `<div class="lg-dd-bas"><b>${esc(S.ad)}</b><small>${esc(girisAd(S.user.email))}</small></div>
-      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${S.magaza && navGorunur('heyet') ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><hr><button data-cix>Çıxış</button>`);
+      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><hr><button data-cix>Çıxış</button>`);
     if (!d) return;
     $$('a', d).forEach(a => a.addEventListener('click', () => d.remove()));
     $('[data-cix]', d).onclick = () => { d.remove(); $('#out').click(); };
@@ -559,7 +559,7 @@ function route() {
     kassa: () => pageKassa(), sifarisler: () => pageSifarisler(params), hesabat: () => pageHesabat(params),
     teqvim: () => pageTeqvim(params), menfeet: () => pageMenfeet(), jurnal: () => pageJurnal(params), ayarlar: () => pageAyarlar(params),
     qebz: () => pageQebz(id), muqavile: () => pageMuqavile(id), admin: () => pageAdmin(params) }[p] || pagePanel;
-  if (!S.magaza && !['admin', 'firmalar'].includes(p)) { location.hash = S.admin && !S.muhasibHesab ? '#/admin' : '#/firmalar'; return; }
+  if (!S.magaza && !['admin', 'firmalar', ...(S.admin ? ['heyet'] : [])].includes(p)) { location.hash = S.admin && !S.muhasibHesab ? '#/admin' : '#/firmalar'; return; }
   if (S.rol === 'kuryer' && !['yigim', 'qebz', 'menyu', 'firmalar'].includes(p)) { location.hash = '#/yigim'; return; }
   if (S.magaza && muhFirma() && !MUH_SEHIFE.includes(p) && !['jurnal', 'ayarlar', 'menyu', 'firmalar', 'admin', 'heyet'].includes(p)) { location.hash = '#/cedvel'; return; }
   if (S.magaza && muhFirma()) mTabQeyd(p, location.hash || '#/cedvel');
@@ -599,8 +599,10 @@ const ICAZE_AD = [['elave', 'Əlavə etmək'], ['duzelis', 'Düzəliş etmək'],
 const icazeDef = (r, k) => r === 'admin' ? true : r === 'muhasib' ? ['elave', 'duzelis', 'sil', 'hesabat', 'ayarlar'].includes(k) : r === 'operator' ? ['elave', 'duzelis'].includes(k) : r === 'sahibkar' ? k === 'hesabat' : false;
 const ISCI_DOMEN = '@isci.simplepos.az';
 const girisAd = e => String(e || '').replace(ISCI_DOMEN, '');
-const rolBadge = r => `<span class="badge ${r === 'admin' ? 'b-amber' : r === 'bloklu' || r === 'gozleyir' ? 'b-red' : 'b-blue'}">${VEZIFE_AD[r] || esc(r)}</span>`;
-const rolSecim = (v, at, bloklu) => `<select class="in" ${at} style="padding:5px 8px;font-size:13px;width:auto">${[...VEZIFELER, ...(bloklu ? ['bloklu'] : [])].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${VEZIFE_AD[k]}</option>`).join('')}</select>`;
+const rolBadge = (r, sahib) => sahib ? '<span class="badge b-sahib">Şirkət sahibi</span>' : `<span class="badge ${r === 'admin' ? 'b-amber' : r === 'bloklu' || r === 'gozleyir' ? 'b-red' : 'b-blue'}">${VEZIFE_AD[r] || esc(r)}</span>`;
+// vəzifə seçimi: "Şirkət admini" yalnız şirkət sahibinə (və super admin-ə) açıqdır
+const vezifeler = sahib => sahib ? VEZIFELER : VEZIFELER.filter(k => k !== 'admin');
+const rolSecim = (v, at, bloklu, sahib = true) => `<select class="in" ${at} style="padding:5px 8px;font-size:13px;width:auto">${[...vezifeler(sahib || v === 'admin'), ...(bloklu ? ['bloklu'] : [])].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${VEZIFE_AD[k]}</option>`).join('')}</select>`;
 async function pageHeyet() {
   shell('heyet', 'İstifadəçilər', '', `<button class="btn primary" id="isyeni">${ico('plus')}Yeni işçi</button>`);
   const [fl, il] = await Promise.all([q(sb.rpc('idare_firmalarim')), q(sb.rpc('isci_siyahi'))]);
@@ -610,13 +612,16 @@ async function pageHeyet() {
   il.forEach(x => (x.uzvluk || []).forEach(u => { if (u.rol === 'gozleyir') gozl.push({ x, u }); }));
   const siyahi = il.filter(x => !(x.uzvluk || []).length || x.uzvluk.some(u => u.rol !== 'gozleyir'));
   const kodVarMi = S.magaza && S.magaza.devet_kodu && fl.some(f => f.id === S.magaza.id);
-  $('#page').innerHTML = `
+  const fS = id => (fl.find(f => f.id === id) || {}).sahib;
+  $('#page').innerHTML = `<div class="iyer"><span class="badge b-red">Super admin</span><i>→</i><span class="badge b-sahib">Şirkət sahibi</span><i>→</i><span class="badge b-amber">Şirkət admini</span><i>→</i><span class="badge b-blue">Mühasib · Operator · Direktor · Kuryer</span>
+      <span class="muted">${S.admin ? 'Super admin kimi bütün şirkətləri görürsünüz.' : fl.some(f => f.sahib) ? 'Adminləri yalnız şirkət sahibi təyin edir.' : 'Admin və şirkət sahibini yalnız şirkət sahibi dəyişə bilər.'}</span></div>
+    
     ${gozl.length ? `<div class="card" style="padding:0;margin-bottom:16px"><h3 style="padding:16px 20px 4px">Qoşulma sorğuları <span class="badge b-red">${gozl.length}</span></h3>
       <table class="t" data-flt="0"><tbody>${gozl.map(({ x, u }, i) => `<tr><td><b>${esc(x.ad || '')}</b><div class="cell-sub">${esc(girisAd(x.login || x.email))}</div></td><td>${esc(u.ad)}</td>
-        <td style="text-align:right;white-space:nowrap">${rolSecim('muhasib', `data-gr="${i}"`)} <button class="btn sm primary" data-gt="${i}">Təsdiqlə</button> <button class="btn sm" data-gx="${i}">Rədd et</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+        <td style="text-align:right;white-space:nowrap">${rolSecim('muhasib', `data-gr="${i}"`, false, fS(u.m))} <button class="btn sm primary" data-gt="${i}">Təsdiqlə</button> <button class="btn sm" data-gx="${i}">Rədd et</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     ${siyahi.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Ad</th><th>Giriş</th><th>Şirkət və vəzifə</th><th class="hide-m">Son giriş</th><th></th></tr></thead>
     <tbody>${siyahi.map(x => `<tr><td><b>${esc(x.ad || '')}</b>${x.isci ? '' : '<div class="cell-sub">öz e-poçtu ilə</div>'}</td><td>${esc(girisAd(x.login || x.email))}</td>
-      <td>${(x.uzvluk || []).filter(u => u.rol !== 'gozleyir').map(u => `<div style="margin:2px 0">${esc(u.ad)} — ${rolBadge(u.rol)}${u.icazeler ? ' <span class="muted" style="font-size:12px">· xüsusi icazələr</span>' : ''}</div>`).join('') || '<span class="muted">bağlı şirkət yoxdur</span>'}</td>
+      <td>${(x.uzvluk || []).filter(u => u.rol !== 'gozleyir').map(u => `<div style="margin:2px 0">${esc(u.ad)} — ${rolBadge(u.rol, u.sahib)}${u.icazeler ? ' <span class="muted" style="font-size:12px">· xüsusi icazələr</span>' : ''}</div>`).join('') || '<span class="muted">bağlı şirkət yoxdur</span>'}</td>
       <td class="hide-m">${x.son_giris ? fd(String(x.son_giris).slice(0, 10)) : '—'}</td><td style="text-align:right"><button class="btn sm" data-hd="${x.user_id}">Düzəlt</button></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="card empty">Hələ işçi yoxdur.</div>'}
     ${kodVarMi ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:4px">Dəvət kodu — ${esc(S.magaza.ad)}</h3>
@@ -646,14 +651,17 @@ function hesabForm(x, fl) {
   const icU = uzl.find(u => u.icazeler);
   const ic0 = k => icU && k in icU.icazeler ? !!icU.icazeler[k] : icazeDef(sonRol, k);
   const isci = !x || x.isci;
-  const aktivVar = uzl.some(u => u.rol !== 'bloklu' && fl.some(f => f.id === u.m));
+  // kilidli üzvlük: şirkət sahibi (yalnız super admin dəyişir) və ya admin (yalnız şirkət sahibi dəyişir)
+  const kilid = u => !!u && !S.admin && (u.sahib || (u.rol === 'admin' && !(fl.find(f => f.id === u.m) || {}).sahib));
+  const aktivVar = uzl.some(u => u.rol !== 'bloklu' && fl.some(f => f.id === u.m) && !kilid(u));
   const m = modal(x ? esc(x.ad || girisAd(x.login || x.email)) : 'Yeni işçi', `<form id="hf">
     <div class="row2"><div class="field"><label class="f">Ad Soyad</label><input class="in" name="ad" value="${esc((x && x.ad) || '')}" ${x ? 'disabled' : 'required'}></div>
       <div class="field"><label class="f">${isci ? 'İstifadəçi adı' : 'E-poçt'}</label><input class="in" name="login" value="${esc(x ? girisAd(x.login || x.email) : '')}" ${x ? 'disabled' : 'required'} placeholder="məs. elvin" autocapitalize="off"></div></div>
     ${isci ? `<div class="field"><label class="f">${x ? 'Yeni parol' : 'Müvəqqəti parol'}</label><input class="in" type="password" name="p" ${x ? 'placeholder="dəyişmirsə boş saxlayın"' : 'required'} minlength="6" autocomplete="new-password">
       <div class="muted" style="font-size:12px;margin-top:4px">İşçi ilk girişdə öz parolunu təyin edəcək.</div></div>` : ''}
-    <div class="field"><label class="f">Şirkətlər və vəzifə</label><div style="display:flex;flex-direction:column;gap:6px;font-size:14px;max-height:240px;overflow:auto">${fl.map(f => { const u = uz.get(f.id), r = u && u.rol !== 'gozleyir' ? u.rol : sonRol;
-      return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0"><input type="checkbox" data-fm="${f.id}" ${u ? 'checked' : ''}><span>${esc(f.ad)}</span></label>${rolSecim(r, `data-fr="${f.id}" ${u ? '' : 'disabled'}`, true)}</div>`; }).join('')}</div></div>
+    <div class="field"><label class="f">Şirkətlər və vəzifə</label><div style="display:flex;flex-direction:column;gap:6px;font-size:14px;max-height:240px;overflow:auto">${fl.map(f => { const u = uz.get(f.id), r = u && u.rol !== 'gozleyir' ? u.rol : (sonRol === 'admin' && !f.sahib ? 'muhasib' : sonRol), kl = kilid(u) || (u && u.sahib);
+      return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0"><input type="checkbox" data-fm="${f.id}" ${u ? 'checked' : ''} ${kl ? 'disabled' : ''}><span>${esc(f.ad)}</span></label>${
+        kl ? rolBadge(u.rol, u.sahib) : rolSecim(r, `data-fr="${f.id}" ${u ? '' : 'disabled'}`, true, f.sahib)}${f.sahib && u && !u.sahib && u.rol !== 'bloklu' && u.rol !== 'gozleyir' ? ` <button type="button" class="btn sm" data-sv="${f.id}" title="Şirkətin sahibliyini bu şəxsə ver">Sahib et</button>` : ''}</div>`; }).join('')}</div></div>
     <div class="field"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="hxus" ${icU ? 'checked' : ''}>Xüsusi icazələr</label>
       <div id="hic" style="display:${icU ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:6px 14px;font-size:14px;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px">${ICAZE_AD.map(([k, t]) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ic="${k}" ${ic0(k) ? 'checked' : ''}>${t}</label>`).join('')}</div>
       <div class="muted" id="hicy" style="font-size:12px;margin-top:4px;display:${icU ? 'none' : ''}">İcazələr vəzifəyə görə verilir.</div></div>
@@ -661,17 +669,22 @@ function hesabForm(x, fl) {
   const f = $('#hf', m);
   $$('[data-fm]', m).forEach(c => c.onchange = () => { const s = $(`[data-fr="${c.dataset.fm}"]`, m); s.disabled = !c.checked; if (c.checked && !uz.has(+c.dataset.fm)) s.value = sonRol; });
   $$('[data-fr]', m).forEach(s => s.addEventListener('change', () => { if (s.value !== 'bloklu') sonRol = s.value; }));
+  $$('[data-sv]', m).forEach(b => b.onclick = async () => {
+    const fa = (fl.find(z => z.id === +b.dataset.sv) || {}).ad;
+    if (!await tesdiq(`"${fa}" şirkətinin sahibi ${x.ad || girisAd(x.email)} olsun? Sahiblik ona keçir.`)) return;
+    try { await q(sb.rpc('sahib_ver', { m: +b.dataset.sv, u: x.user_id })); closeModal(); toast('Şirkət sahibi dəyişdi'); pageHeyet(); } catch (er) { fail(er); }
+  });
   $('#hxus', m).onchange = e => { $('#hic', m).style.display = e.target.checked ? 'grid' : 'none'; $('#hicy', m).style.display = e.target.checked ? 'none' : ''; };
   if ($('#hblok', m)) $('#hblok', m).onclick = async () => {
     if (!await tesdiq(`${x.ad || girisAd(x.email)} bütün şirkətlərinizdə bloklansın? Heç nəyə baxa bilməyəcək.`)) return;
-    try { for (const u of uzl) if (fl.some(z => z.id === u.m) && u.rol !== 'bloklu') await q(sb.rpc('isci_uzvluk', { u: x.user_id, m: u.m, r: 'bloklu', ic: null }));
+    try { for (const u of uzl) if (fl.some(z => z.id === u.m) && u.rol !== 'bloklu' && !kilid(u) && !u.sahib) await q(sb.rpc('isci_uzvluk', { u: x.user_id, m: u.m, r: 'bloklu', ic: null }));
       closeModal(); toast('Bloklandı'); pageHeyet(); } catch (er) { fail(er); }
   };
   $('#hok', m).onclick = async () => {
     if (!f.reportValidity()) return;
     let ic = null;
     if ($('#hxus', m).checked) { ic = {}; $$('[data-ic]', m).forEach(c => { ic[c.dataset.ic] = c.checked; }); }
-    const sec = $$('[data-fm]', m).filter(c => c.checked).map(c => +c.dataset.fm);
+    const sec = $$('[data-fm]', m).filter(c => c.checked && !c.disabled).map(c => +c.dataset.fm);
     if (!sec.length && !await tesdiq('Heç bir şirkət seçilməyib — işçi heç nə görməyəcək. Davam edilsin?')) return;
     $('#hok', m).disabled = true;
     try {
@@ -682,7 +695,7 @@ function hesabForm(x, fl) {
         const r = $(`[data-fr="${id}"]`, m).value, o = uz.get(id), yIc = r === 'bloklu' ? null : ic;
         if (!o || o.rol !== r || JSON.stringify(o.icazeler || null) !== JSON.stringify(yIc)) await q(sb.rpc('isci_uzvluk', { u, m: id, r, ic: yIc }));
       }
-      for (const id of fl.map(z => z.id)) if (!sec.includes(id) && uz.has(id)) await q(sb.rpc('isci_uzvluk_sil', { u, m: id }));
+      for (const id of fl.map(z => z.id)) { const c = $(`[data-fm="${id}"]`, m); if (c && !c.checked && !c.disabled && uz.has(id)) await q(sb.rpc('isci_uzvluk_sil', { u, m: id })); }
       closeModal(); toast(x ? 'Yadda saxlanıldı' : `İşçi yaradıldı. Giriş: ${f.login.value.trim().toLowerCase()}`, 6000); pageHeyet();
     } catch (er) { $('#hok', m).disabled = false; fail(er); }
   };
@@ -5419,7 +5432,7 @@ async function telegramKart() {
 async function adminPaneleQayit() {
   try { await q(sb.rpc('admin_cix')); S.cache = {}; S.pos = null; YOL.length = 0; history.replaceState(null, '', SAYT() + '#/admin'); await start(); } catch (er) { fail(er); }
 }
-const ADM_TAB = a => `<div class="seg" id="admtab">${[['', 'Şirkətlər'], ['ist', 'İstifadəçilər']].map(([k, t]) => `<button data-t="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const ADM_TAB = a => `<div class="seg" id="admtab">${[['', 'Şirkətlər'], ['ist', 'Hesablar']].map(([k, t]) => `<button data-t="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const admTabBagla = () => $$('#admtab button').forEach(b => b.onclick = () => { location.hash = '#/admin' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
 async function adminFirmaAc(id, ad) {
   try { await q(sb.rpc('admin_firmaya_gir', { m: id })); S.cache = {}; S.pos = null; YOL.length = 0; history.replaceState(null, '', SAYT()); await start(); toast(`${ad} açıldı`, 3000); } catch (er) { fail(er); }
@@ -5436,9 +5449,9 @@ async function pageAdminIst() {
     $('#page').innerHTML = `<div class="grid kpis"><div class="card kpi"><div class="lbl">İstifadəçilər</div><div class="val">${rows.length}</div></div>
         <div class="card kpi"><div class="lbl">Son 7 gündə girən</div><div class="val">${rows.filter(r => r.son_giris && gunFerqi(String(r.son_giris).slice(0, 10)) >= -7).length}</div></div>
         <div class="card kpi"><div class="lbl">Şirkəti olmayan</div><div class="val">${rows.filter(r => !(r.firmalar || []).length && !r.admin).length}</div></div></div>
-      <div style="display:flex;align-items:center;gap:10px;margin-top:16px"><button class="btn danger" id="toplusil" ${sec.size ? '' : 'disabled'}>Seçilənləri sil${sec.size ? ` (${sec.size})` : ''}</button><span class="muted" style="font-size:12.5px">Öz hesabınız seçilmir.</span></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:16px"><button class="btn danger" id="toplusil" ${sec.size ? '' : 'disabled'}>Seçilənləri sil${sec.size ? ` (${sec.size})` : ''}</button><span class="muted" style="font-size:12.5px">Öz hesabınız seçilmir. Vəzifələri dəyişmək üçün: <a href="#/heyet">İstifadəçilər</a></span></div>
       <div class="tbl-wrap" style="margin-top:10px"><table class="t"><thead><tr><th style="width:34px"><input type="checkbox" id="hamisec" ${l.filter(silinir).length && l.filter(silinir).every(r => sec.has(r.user_id)) ? 'checked' : ''}></th><th>İstifadəçi</th><th class="hide-m">Telefon</th><th class="hide-m">Məqsəd</th><th class="hide-m">Qeydiyyat</th><th class="hide-m">Son giriş</th><th>Şirkətləri</th><th class="hide-m"></th></tr></thead>
-      <tbody>${l.map(r => `<tr><td>${silinir(r) ? `<input type="checkbox" data-sec="${r.user_id}" ${sec.has(r.user_id) ? 'checked' : ''}>` : ''}</td><td><div class="cell-main">${esc(r.ad || r.email)}${r.admin ? ' <span class="badge b-amber">Admin</span>' : ''}</div><div class="cell-sub">${esc(r.email)}</div>${r.user_id !== S.user.id ? `<button class="btn sm danger only-m" data-isil="${r.user_id}" style="margin-top:6px">Sil</button>` : ''}</td>
+      <tbody>${l.map(r => `<tr><td>${silinir(r) ? `<input type="checkbox" data-sec="${r.user_id}" ${sec.has(r.user_id) ? 'checked' : ''}>` : ''}</td><td><div class="cell-main">${esc(r.ad || r.email)}${r.admin ? ' <span class="badge b-red">Super admin</span>' : ''}</div><div class="cell-sub">${esc(r.email)}</div>${r.user_id !== S.user.id ? `<button class="btn sm danger only-m" data-isil="${r.user_id}" style="margin-top:6px">Sil</button>` : ''}</td>
         <td class="hide-m">${esc(r.telefon || '')}</td><td class="hide-m">${esc(r.meqsed ? saheAd(r.meqsed) : '')}</td><td class="hide-m">${fd(String(r.qeydiyyat).slice(0, 10))}</td>
         <td class="hide-m">${r.son_giris ? fd(String(r.son_giris).slice(0, 10)) : '—'}</td>
         <td>${(r.firmalar || []).map(f => `<div style="display:flex;gap:8px;align-items:center;margin:2px 0"><button class="btn sm primary" data-ac="${f.id}" data-ad="${esc(f.ad)}">Aç →</button><span>${esc(f.ad)}</span><span class="muted" style="font-size:12px">${rolA[f.rol] || f.rol}</span></div>`).join('') || '<span class="muted">—</span>'}</td>

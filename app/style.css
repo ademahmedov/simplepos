@@ -834,3 +834,6 @@ body.br-ledgera .xb{color:var(--ink);font-size:14px}
 @media (max-width:760px){.only-m{display:inline-flex!important}}
 @media (max-width:760px){.overlay.dlg-ov{align-items:center;padding:16px}.modal.dlg{min-height:0;border-radius:14px}}
 @media (max-width:760px){.bars{gap:3px}.bars .lbl{font-size:10px;white-space:nowrap}.bars .col:nth-child(even) .lbl{visibility:hidden}}
+.badge.b-sahib{background:#ede7fb;color:#5b3cc4}
+.iyer{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px;font-size:12.5px}
+.iyer i{font-style:normal;color:var(--muted)}.iyer .muted{margin-left:8px}
