@@ -5321,7 +5321,7 @@ async function pageJurnal(params) {
 async function pageAyarlar(params) {
   params = params || new URLSearchParams();
   const w = canWrite() && icaze('ayarlar'), yaz = icaze('istifadeciler'), muh = muhFirma();
-  const BOL = [['umumi', muh ? 'Abunə və şirkət' : 'Abunə və dükan'], ['rekv', 'Rekvizitlər'], ...(muh ? [['vergi', 'Vergi və ödənişlər']] : [['satis', 'Satış ayarları']]), ...(yaz && !muh ? [['bild', 'Telegram']] : []), ['ehtiyat', 'Ehtiyat nüsxə']];
+  const BOL = [['umumi', muh ? 'Abunə və şirkət' : 'Abunə və dükan'], ['rekv', 'Rekvizitlər'], ...(muh ? [['vergi', 'Vergi və ödənişlər']] : [['satis', 'Satış ayarları']]), ...(yaz ? [['bild', 'Telegram']] : []), ['ehtiyat', 'Ehtiyat nüsxə']];
   if (params.get('t') === 'ist') { location.hash = '#/heyet'; return; }
   const t = BOL.some(x => x[0] === params.get('t')) ? params.get('t') : 'umumi';
   shell('ayarlar', 'Ayarlar', '', '');
@@ -5425,7 +5425,7 @@ async function telegramKart() {
   const saat = T ? T.saat : 20;
   const qosulub = T && T.token;
   box.innerHTML = `<h3>Telegram xülasəsi</h3>
-    <p class="muted" style="margin-top:-6px;font-size:13px">Hər gün seçdiyiniz saatda Telegram-a günün satışları, kassa, xərclər, borclar və sabah ödəniş edəcək müştərilər göndərilir.</p>
+    <p class="muted" style="margin-top:-6px;font-size:13px">${muhFirma() ? 'Hər gün seçdiyiniz saatda Telegram-a günün və ayın qaimələri, ödənişlər, ƏDV, borclar, bank qalığı və növbəti bəyannamə müddəti göndərilir.' : 'Hər gün seçdiyiniz saatda Telegram-a günün satışları, kassa, xərclər, borclar və sabah ödəniş edəcək müştərilər göndərilir.'}</p>
     ${qosulub ? `<div class="info" style="margin-bottom:12px"><div><small style="display:block">Bot</small><b>${T.bot ? `<a href="https://t.me/${esc(T.bot)}" target="_blank">@${esc(T.bot)}</a>` : 'qoşulub'}</b></div>
        <div><small style="display:block">Göndərmə saatı (Bakı)</small><b><select class="in" id="tgsaat" style="padding:4px 8px;width:auto">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === saat ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select></b></div></div>` :
       `<ol style="font-size:13.5px;padding-left:18px;margin:0 0 12px;line-height:1.7">
@@ -5440,7 +5440,7 @@ async function telegramKart() {
         : '<div class="muted" style="font-size:13px">Hələ heç kim yoxdur.</div>'}
       <p class="muted" style="font-size:13px;margin:10px 0 8px">Mesaj almaq istəyən hər kəs Telegram-da ${T.bot ? `<a href="https://t.me/${esc(T.bot)}" target="_blank">@${esc(T.bot)}</a>` : 'bota'} yazıb <b>Start</b> bassın, sonra buradan “Alıcıları tap” düyməsini basın.</p>
       <button class="btn" id="tgtap">Alıcıları tap</button> <span id="tgyeni"></span></div>
-      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tgbax">Önizləmə</button><button class="btn green" id="tggon">İndi göndər</button></div>
+      <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="tgbax">Önizləmə</button><button class="btn green" id="tggon">İndi göndər</button><button class="btn danger" id="tgayir" style="margin-left:auto">Botu ayır</button></div>
       <pre id="tgpre" style="display:none;white-space:pre-wrap;font-family:inherit;font-size:13px;background:#faf4ea;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px"></pre>` : ''}`;
 
   $('#tgf').onsubmit = async e => {
@@ -5457,6 +5457,10 @@ async function telegramKart() {
     } catch (er) { fail(er); }
   };
   if (!qosulub) return;
+  $('#tgayir').onclick = async () => {
+    if (!await tesdiq('Bot ayrılsın? Gündəlik mesajlar dayanacaq. Sonra yeni bot tokeni yapışdıra bilərsiniz.')) return;
+    try { await q(sb.from('telegram').update({ token: null, bot: null }).eq('magaza_id', S.magaza.id)); toast('Bot ayrıldı'); telegramKart(); } catch (er) { fail(er); }
+  };
   $('#tgsaat').onchange = async e => { try { await q(sb.rpc('telegram_saat_qur', { h: +e.target.value })); toast('Hər gün ' + e.target.selectedOptions[0].text + '-da göndəriləcək'); } catch (er) { fail(er); } };
   $$('[data-tgsil]').forEach(b => b.onclick = async () => { try { await q(sb.from('telegram_alicilar').delete().eq('magaza_id', S.magaza.id).eq('chat_id', b.dataset.tgsil)); telegramKart(); } catch (er) { fail(er); } });
   $('#tgtap').onclick = async () => {
@@ -5480,7 +5484,7 @@ async function telegramKart() {
     } catch (er) { fail(er); }
   };
   $('#tgbax').onclick = async () => {
-    try { const t = await q(sb.rpc('telegram_metn')); const pre = $('#tgpre'); pre.style.display = 'block'; pre.innerHTML = String(t).replace(/<(?!\/?b>)/g, '&lt;'); } catch (er) { fail(er); }
+    try { const t = await q(sb.rpc(muhFirma() ? 'telegram_metn_muh' : 'telegram_metn')); const pre = $('#tgpre'); pre.style.display = 'block'; pre.innerHTML = String(t).replace(/<(?!\/?b>)/g, '&lt;'); } catch (er) { fail(er); }
   };
   $('#tggon').onclick = async () => {
     try { const n = await q(sb.rpc('telegram_gonder')); toast(n ? n + ' alıcıya göndərildi' : 'Əvvəlcə alıcı əlavə edin'); } catch (er) { fail(er); }
