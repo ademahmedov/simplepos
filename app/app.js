@@ -2644,6 +2644,24 @@ function bankIdxal(hesabId, bh) {
 }
 
 /* ---------- Əvəzləşmə (ƏDV) ---------- */
+// Yuvarlaqlaşdırma qaimələri: e-taxes-in yaratdığı 0,01–0,05 ₼-lıq qaimələr — siyahı və silmə
+async function yuvarlaqQaimeler() {
+  const yer = $('#yuvq'); if (!yer) return;
+  const L = await all(() => sb.from('v_qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,cem,odenilib').eq('ilkin', false).gte('cem', -0.05).lte('cem', 0.05).order('tarix')).catch(() => []);
+  if (!L.length) { yer.innerHTML = ''; return; }
+  const w = canWrite();
+  yer.innerHTML = `<div class="card" style="padding:0;margin-top:16px"><div style="display:flex;align-items:center;gap:10px;padding:16px 20px 6px;flex-wrap:wrap">
+      <h3 style="margin:0;flex:1">Yuvarlaqlaşdırma qaimələri (${L.length})</h3>${w ? '<button class="btn danger" id="yqsil">Hamısını sil</button>' : ''}</div>
+    <p class="muted" style="font-size:12.5px;margin:0 20px 10px">Məbləği 0,05 ₼-dan az olan qaimələr (bütün aylar üzrə). Silinəndə onlara bağlı ödənişlər də silinir.</p>
+    <table class="t" data-flt="0"><thead><tr><th>Növ</th><th>VÖEN</th><th>Kontragent</th><th>Seriya / nömrə</th><th>Tarix</th><th class="n">Məbləğ</th><th class="n">Ödənilib</th>${w ? '<th></th>' : ''}</tr></thead>
+    <tbody>${L.map(x => `<tr><td>${x.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</td><td>${esc(x.voen || '')}</td><td>${esc(qisaAd(x.kontragent || ''))}</td><td>${esc([x.seriya, x.nomre].filter(Boolean).join(' '))}</td>
+      <td>${fd(x.tarix)}</td><td class="n">${fmt(x.cem, 2)}</td><td class="n">${fmt(x.odenilib, 2)}</td>${w ? `<td style="width:50px"><button class="btn sm" data-yqs="${x.id}" title="Sil">✕</button></td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+  const sil = async ids => {
+    try { for (let i = 0; i < ids.length; i += 100) await q(sb.from('qaimeler').delete().in('id', ids.slice(i, i + 100)));
+      toast(`${ids.length} qaimə silindi`); route(); } catch (er) { fail(er); } };
+  if ($('#yqsil')) $('#yqsil').onclick = async () => { if (await tesdiq(`${L.length} yuvarlaqlaşdırma qaiməsi (cəmi ${fmt(L.reduce((t, x) => t + num(x.cem), 0), 2)} ₼) və onlara bağlı ödənişlər silinsin?`)) sil(L.map(x => x.id)); };
+  $$('[data-yqs]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu qaimə və ona bağlı ödənişlər silinsin?')) sil([+b.dataset.yqs]); });
+}
 async function pageEvez(params) {
   const ay = params.get('ay') || kecenAy(), son = ayinSonu(ay);
   shell('evez', 'Əvəzləşmə (ƏDV)', ayAdi(ay), `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select><button class="btn primary" id="exls">${ico('down')}İxrac</button>`);
@@ -2666,7 +2684,9 @@ async function pageEvez(params) {
         <td class="n">${fmt(x.qaime_edv, 2)}</td><td class="n">${fmt(x.mebleg, 2)}</td><td class="n"><b>${fmt(x.edv, 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${od.length}</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(od, 'mebleg'), 2)}</td><td class="n">${fmt(ev1, 2)}</td></tr></tfoot></table>`
       : '<div class="empty muted" style="padding:24px">Bu ay gələn qaimələrə ödəniş yazılmayıb</div>'}</div>
+    <div id="yuvq"></div>
     <p class="muted" style="font-size:12.5px">Hesablanmış ƏDV gedən qaimələrin tarixinə, əvəzləşən ƏDV isə ödənişin tarixinə görə götürülür. Faylın sütunlarını e-taxes-in tələb etdiyi şablona uyğunlaşdırmaq lazım olsa, nümunə göndərin.</p>`;
+  yuvarlaqQaimeler();
   $('#exls').onclick = () => xlsxEndir(`Əvəzləşmə ${ayAdi(ay)} — ${firmaAdi()}`, [
     { ad: 'Əvəzləşmə', rows: [['VÖEN', 'Təchizatçı', 'Seriya', 'Nömrə', 'Qaimə tarixi', 'Ödəniş tarixi', 'Qaimənin əsas məbləği', 'Qaimənin ƏDV-si', 'Ödənilən məbləğ', 'o cümlədən ƏDV'],
       ...od.map(x => [x.voen || '', x.kontragent || '', x.seriya || '', x.nomre || '', fd(x.qaime_tarix), fd(x.tarix), num(x.qaime_esas), num(x.qaime_edv), num(x.mebleg), num(x.edv)])] },
