@@ -846,3 +846,5 @@ body.br-ledgera .xb{color:var(--ink);font-size:14px}
 .gk-sat:first-child{border-top:0}.gk-sat span{color:var(--muted)}.gk-sat b{text-align:right;word-break:break-all}
 .sk-kart{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 .lg-card .err,.login-card .err{color:var(--red)}
+table.beyan tr.bh td{background:#eef3fa;font-weight:700;color:#0f2c56}
+table.beyan tr.cem td{font-weight:600;background:#fafbfd}
