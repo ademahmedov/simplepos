@@ -3038,29 +3038,108 @@ const BEYAN_XERC = [['1226.5.1.1', 'İcarə haqqı (hüquqi şəxslər)', /icar[
   ['1233', 'Nəqliyyat', /nəqliyyat|neqliyyat|daşıma|dasima|logist|kuryer|yük/], ['1234', 'Sığorta', /sığorta|sigorta|insurance/], ['1236', 'Digər xərclər', null]];
 const xercTexmin = ad => { const t = azLow(ad || ''); const x = BEYAN_XERC.find(z => z[2] && z[2].test(t)); return x ? x[0] : '1236'; };
 // [kod, ad, növ: a — avtomatik/əl ilə, c — cəm (hesablanır), e — yalnız əl ilə]
+// Gəlir vergisi bəyannaməsi (fərdi sahibkar) — formanın bütün sətirləri, sahibkarlıq fəaliyyəti sütunu
 const BEYAN_SETIR = [
   ['h1', 'Hissə 1. Hesabat dövrünün gəlirləri (ƏDV-siz və aksizsiz)'],
-  ['1200', 'Malların təqdim edilməsindən (işlərin görülməsindən, xidmətlərin göstərilməsindən) gəlir', 'c'],
-  ['1200.1', 'Malların təqdim edilməsindən gəlir', 'c'], ['1200.1.1', 'Pərakəndə satışdan gəlir', 'a'], ['1200.1.2', 'Topdan satışdan gəlir', 'a'],
-  ['1200.2', 'İşlərin görülməsindən və xidmətlərin göstərilməsindən gəlir', 'a'], ['1222', 'Digər gəlirlər', 'a'],
-  ['1223', 'ÜMUMİ GƏLİRLƏR', 'c'], ['1224', 'ÜMUMİ GƏLİRDƏN ÇIXILMALAR', 'e'], ['1225', 'ÇIXILMALARDAN SONRA ÜMUMİ GƏLİR (1223 − 1224)', 'c'],
-  ['h2', 'Hissə 2. Hesabat dövründə gəlirlərin əldə edilməsi ilə bağlı xərclər'],
+  ['1200', 'Malların təqdim edilməsindən (işlərin görülməsindən, xidmətlərin göstərilməsindən) gəlir', 'c'], ['1200.1', 'Malların təqdim edilməsindən gəlir', 'c'],
+  ['1200.1.1', 'Pərakəndə satışdan gəlir', 'a'], ['1200.1.1.1', 'O cümlədən elektron ticarətdən', 'i'],
+  ['1200.1.1.2', 'Vergi orqanında uçotda olmayan şəxslər (istehlakçılar) tərəfindən POS-terminal vasitəsilə aparılan ödənişlərin məbləği', 'i'],
+  ['1200.1.2', 'Topdan satışdan gəlir', 'a'], ['1200.1.2.1', 'O cümlədən elektron ticarətdən', 'i'],
+  ['1200.2', 'İşlərin görülməsindən və xidmətlərin göstərilməsindən gəlir', 'a'], ['1200.2.1', 'O cümlədən elektron ticarətdən', 'i'],
+  ['1200.2.2', 'Vergi orqanında uçotda olmayan şəxslər tərəfindən POS-terminal vasitəsilə aparılan ödənişlərin məbləği', 'i'],
+  ['1201', 'Amortizasiya olunan əsas vəsaitlərin təqdim edilməsindən gəlir', 'e'], ['1201.1', 'Sahibkarlıq fəaliyyəti məqsədləri üçün istifadə olunmayan əsas vəsaitlərin təqdim edilməsindən gəlir', 'i'],
+  ['1202', 'Amortizasiya olunmayan aktivlərin təqdim edilməsindən gəlir', 'e'], ['1202.1', 'Sahibkarlıq fəaliyyəti məqsədləri üçün istifadə olunmayan aktivlərin təqdim edilməsindən gəlir', 'i'],
+  ['1203', 'Daşınan və daşınmaz əmlakın icarəyə verilməsindən gəlir', 'e'],
+  ['1204', 'Birgə fəaliyyətdən əldə edilmiş gəlir', 'e'], ['1204.1', 'Ümumi gəlir', 'i'], ['1204.2', 'Ümumi xərc', 'i'], ['1204.3', 'Fərq', 'i'], ['1204.4', 'İştirak faizi', 'i'],
+  ['1205', 'Əvəzsiz əsasla təqdim edilmiş aktivlərin dəyəri', 'e'],
+  ['1206', 'Səhmlər, istiqrazlar və digər qiymətli kağızların, iştirak paylarının, borc öhdəliklərinin və tələblərinin satışından əldə edilmiş gəlirlər', 'c'],
+  ['1206.1', 'Səhmlərin satışından əldə edilmiş gəlir (1206.1.1 + 1206.1.2)', 'c'],
+  ['1206.1.1', 'Səhmlər xalis aktivlərə mütənasib dəyərindən yuxarı qiymətə təqdim edildikdə gəlir (1206.1.1.3 − 1206.1.1.1)', 'e'],
+  ['1206.1.1.1', 'Təqdim edilən səhmlərin nominal dəyəri', 'i'], ['1206.1.1.2', 'Təqdim edilən səhmlər üzrə xalis aktivlərin nizamnamə kapitalındakı səhmlərə mütənasib dəyəri', 'i'],
+  ['1206.1.1.3', 'Təqdim edilən səhmlərin faktiki təqdim olunma dəyəri', 'i'],
+  ['1206.1.2', 'Səhmlər mütənasib dəyərindən aşağı (güzəştli) qiymətə təqdim edildikdə gəlir (1206.1.2.2 − 1206.1.2.1)', 'e'],
+  ['1206.1.2.1', 'Təqdim edilən səhmlərin nominal dəyəri', 'i'], ['1206.1.2.2', 'Təqdim edilən səhmlər üzrə xalis aktivlərin nizamnamə kapitalındakı səhmlərə mütənasib dəyəri', 'i'],
+  ['1206.1.2.3', 'Təqdim edilən səhmlərin faktiki təqdim olunma dəyəri', 'i'],
+  ['1206.2', 'İstiqrazların satışından əldə edilmiş gəlir', 'e'], ['1206.3', 'Digər qiymətli kağızların satışından əldə edilmiş gəlir', 'e'],
+  ['1206.4', 'İştirak paylarının satışından əldə edilmiş gəlir', 'c'],
+  ['1206.4.1', 'İştirak payları mütənasib dəyərindən yuxarı qiymətə təqdim edildikdə gəlir (1206.4.1.3 − 1206.4.1.1)', 'e'],
+  ['1206.4.1.1', 'Təqdim edilən iştirak paylarının nominal dəyəri', 'i'], ['1206.4.1.2', 'Təqdim edilən iştirak payları üzrə xalis aktivlərin nizamnamə kapitalındakı paylara mütənasib dəyəri', 'i'],
+  ['1206.4.1.3', 'Təqdim edilən iştirak paylarının faktiki təqdim olunma dəyəri', 'i'],
+  ['1206.4.2', 'İştirak payları mütənasib dəyərindən aşağı (güzəştli) qiymətə təqdim edildikdə gəlir (1206.4.2.2 − 1206.4.2.1)', 'e'],
+  ['1206.4.2.1', 'Təqdim edilən iştirak paylarının nominal dəyəri', 'i'], ['1206.4.2.2', 'Təqdim edilən iştirak payları üzrə xalis aktivlərin nizamnamə kapitalındakı paylara mütənasib dəyəri', 'i'],
+  ['1206.4.2.3', 'Təqdim edilən iştirak paylarının faktiki təqdim olunma dəyəri', 'i'],
+  ['1206.5', 'Borc öhdəliklərinin satışından əldə edilmiş gəlir', 'e'], ['1206.6', 'Borc tələblərinin satışından əldə edilmiş gəlir', 'e'],
+  ['1207', 'İddia müddəti ötmüş və ya bağışlanmış borcların silinməsindən gəlir', 'e'],
+  ['1208', 'Sahibkarlıq fəaliyyətinin məhdudlaşdırılmasına və ya müəssisənin bağlanmasına razılıq verilməsinə görə alınan gəlir', 'e'],
+  ['1209', 'Royalti', 'c'], ['1209.1', 'Azərbaycan Respublikasında alınmış royalti', 'e'], ['1209.2', 'Azərbaycan Respublikasının hüdudlarından kənarda alınmış royalti', 'e'],
+  ['1210', 'Dividendlər', 'c'], ['1210.1', 'Azərbaycan Respublikasında alınmış dividendlər', 'e'], ['1210.2', 'Azərbaycan Respublikasının hüdudlarından kənarda alınmış dividendlər', 'e'],
+  ['1211', 'Faizlər', 'c'], ['1211.1', 'Azərbaycan Respublikasında alınmış faizlər', 'e'], ['1211.2', 'Azərbaycan Respublikasının hüdudlarından kənarda alınmış faizlər', 'e'],
+  ['1212', 'Xarici valyutaların manata nisbətən müsbət məzənnə fərqi', 'e'], ['1213', 'Muzdlu işlə əlaqədar olmayan bağışlanılmış borcun məbləği', 'e'],
+  ['1214', 'Əvvəllər gəlirdən çıxılmış xərcin, zərərin və ya ümidsiz borcun ödənilməsindən gəlir', 'e'],
+  ['1215', 'Hesabat ilində muzdlu işlə əlaqədar olmayan alınan hədiyyələrin məbləği', 'e'], ['1216', 'Hesabat ilində muzdlu işlə əlaqədar olmayan alınan mirasların məbləği', 'e'],
+  ['1217', 'Aktivlərin ilkin qiymətinin artdığını göstərən hər hansı digər gəlir (əmək haqqından başqa)', 'e'],
+  ['1218', 'Həyatın yığım sığortası üzrə ödənilən sığorta haqları ilə sığorta ödənişləri arasındakı fərq', 'e'],
+  ['1219', 'Vəkillik fəaliyyəti ilə məşğul olan şəxslərin bu fəaliyyətlə bağlı göstərilən xidmətə görə aldığı haqq', 'e'],
+  ['1220', 'Ödəmə mənbəyində tutulmayan muzdlu işdən əldə edilən gəlir', 'e'], ['1221', 'Yeni uçot metodunun tətbiq edilməsindən yaranmış gəlirlər', 'e'],
+  ['1222', 'Yuxarıdakı bəndlərdə nəzərdə tutulmayan digər gəlirlər (o cümlədən gəlir vergisindən azad edilən gəlirlər)', 'a'],
+  ['1222.1', 'Azərbaycan Respublikasının hüdudlarından kənarda əldə edilmiş gəlirlər', 'i'], ['1222.2', 'Transfer qiymətlərinin tətbiq edilməsindən əldə edilmiş gəlirlər', 'i'],
+  ['1222.3', 'O cümlədən yuxarıdakı bəndlərdə nəzərdə tutulmayan qeyri-sahibkarlıq fəaliyyəti üzrə digər gəlirlər', 'i'],
+  ['1223', 'ÜMUMİ GƏLİRLƏR (1200 + 1201 + … + 1222)', 'f'], ['1223.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyəti üzrə ümumi gəlirlər', 'i'],
+  ['1224', 'ÜMUMİ GƏLİRDƏN ÇIXILMALAR', 'c'], ['1224.1', 'Rezident tərəfindən ödənilən dividend', 'e'], ['1224.2', 'Faizlər', 'e'], ['1224.3', 'Royalti', 'e'],
+  ['1224.4', 'Təqdim olunmuş (amortizasiya olunmayan) aktivlərin qalıq dəyəri', 'e'], ['1224.4.1', 'O cümlədən sahibkarlıq məqsədləri üçün istifadə olunmayan aktivlərin qalıq dəyəri', 'i'],
+  ['1224.5', 'Xarici valyutaların manata nisbətən məzənnəsinin dəyişməsindən ilin sonuna yaranan mənfi fərq', 'e'],
+  ['1224.6', 'Daşınan və daşınmaz əmlakı icarəyə verilməsindən ödəmə mənbəyində vergi tutulmuş gəlir', 'e'],
+  ['1224.7', 'Həyatın yığım sığortası üzrə ödənilən sığorta haqları ilə sığorta ödənişləri arasındakı fərq', 'e'],
+  ['1224.8', 'Vergilərdən azad edilən gəlirlər (Əlavə 3)', 'a'], ['1224.8.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyəti üzrə vergilərdən azad edilən gəlirlər', 'i'],
+  ['1225', 'ÇIXILMALARDAN SONRA ÜMUMİ GƏLİR (1223 − 1224)', 'f'], ['1225.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyətindən ümumi gəlir', 'i'],
+  ['h2', 'Hissə 2. Hesabat dövründə gəlirlərin əldə edilməsi ilə bağlı XƏRCLƏR'],
   ['1226', 'Malların təqdim edilməsi, iş görülməsi və xidmət göstərilməsi üzrə xərclər', 'c'],
-  ['1226.1', 'Əmək haqqı və ona bərabər tutulan ödəmələr (yerli işçilər)', 'a'], ['1226.2', 'Sosial sığorta haqları', 'a'], ['1226.4', 'Malın dəyəri', 'a'],
-  ['1226.5', 'İcarə haqqı', 'c'], ['1226.5.1.1', '— hüquqi şəxslər üzrə', 'a'], ['1226.5.1.2', '— fiziki şəxslər üzrə', 'a'],
-  ['1226.7', 'Enerji xərcləri', 'a'], ['1226.8', 'Qaz xərcləri', 'a'], ['1226.9', 'Yanacaq xərcləri', 'a'], ['1226.10', 'Su və kanalizasiya xərcləri', 'a'],
-  ['1226.11', 'Rabitə xərcləri', 'a'], ['1226.12', 'Mühafizə xərcləri', 'a'], ['1226.13', 'Bank xidməti üzrə xərclər', 'a'], ['1226.14', 'Reklam xərcləri', 'a'],
-  ['1226.15', 'Bilavasitə malların təqdim edilməsi ilə bağlı sair xərclər', 'a'],
-  ['1227', 'Borca görə faizlər və onunla bağlı olan xərclər', 'a'], ['1231', 'Amortizasiya ayırmaları', 'e'], ['1232', 'Təmir xərcləri', 'a'],
-  ['1233', 'Nəqliyyat xərcləri', 'a'], ['1234', 'Ödənilmiş sığorta haqları', 'a'], ['1236', 'Digər xərclər', 'a'], ['1237', 'Gəlirdən çıxılan vergilər və ödəmələr', 'e'],
-  ['1238', 'CƏMİ XƏRCLƏR', 'c'], ['1239', 'Ümumi gəlirdən çıxılmayan xərclər', 'e'], ['1240', 'ÜMUMİ GƏLİRDƏN ÇIXILAN XƏRCLƏR (1238 − 1239)', 'c'],
+  ['1226.1', 'Əmək haqqı və ona bərabər tutulan ödəmələr', 'c'], ['1226.1.1', 'Əcnəbi işçilər üzrə', 'e'], ['1226.1.2', 'Yerli işçilər üzrə', 'a'],
+  ['1226.2', 'Sosial sığorta haqları', 'a'], ['1226.3', 'Xammal və materiallar', 'e'], ['1226.4', 'Malın dəyəri', 'a'],
+  ['1226.5', 'İcarə haqqı', 'c'], ['1226.5.1', 'Rezident şəxslər üzrə icarə haqqı', 'c'], ['1226.5.1.1', 'Hüquqi şəxslər üzrə', 'a'], ['1226.5.1.2', 'Fiziki şəxslər üzrə', 'a'],
+  ['1226.5.2', 'Qeyri-rezident şəxslər üzrə icarə haqqı', 'e'], ['1226.6', 'Müvafiq icra hakimiyyəti orqanının qərarı ilə müəyyən edilmiş ezamiyyə xərclərinin məbləğləri', 'e'],
+  ['1226.7', 'Enerji xərcləri', 'a'], ['1226.8', 'Qaz xərcləri', 'a'], ['1226.9', 'Yanacaq xərcləri', 'a'], ['1226.10', 'Su və kanalizasiya xərcləri', 'a'], ['1226.11', 'Rabitə xərcləri', 'a'],
+  ['1226.12', 'Mühafizə xərcləri', 'a'], ['1226.13', 'Bank xidməti üzrə xərclər', 'a'], ['1226.14', 'Reklam xərcləri', 'a'],
+  ['1226.15', 'Bilavasitə malların təqdim edilməsi (işlərin görülməsi, xidmətlərin göstərilməsi) ilə bağlı sair xərclər', 'a'],
+  ['1227', 'Borca görə faizlər və onunla bağlı olan xərclər', 'c'], ['1227.1', 'Rezident üzrə faizlər', 'a'], ['1227.2', 'Qeyri-rezident üzrə faizlər', 'e'],
+  ['1228', 'Royalti', 'c'], ['1228.1', 'Rezident üzrə royalti', 'e'], ['1228.2', 'Qeyri-rezident üzrə royalti', 'e'],
+  ['1229', 'Ümidsiz borclar', 'e'], ['1230', 'Elmi tədqiqat, layihə axtarış və təcrübə konstruktor işlərinə çəkilən xərclər', 'e'],
+  ['1231', 'Amortizasiya ayırmaları, əsas vəsaitlərin təqdim edilməsi və ləğvi üzrə gəlirdən çıxılan xərclər', 'c'],
+  ['1231.1', 'Binalar, tikililər və qurğular üzrə hesablanmış amortizasiya', 'e'], ['1231.2', 'Maşınlar və avadanlıq üzrə hesablanmış amortizasiya', 'e'],
+  ['1231.3', 'Nəqliyyat vasitələri üzrə hesablanmış amortizasiya', 'e'], ['1231.4', 'İş heyvanları üzrə hesablanmış amortizasiya', 'e'],
+  ['1231.5', 'Geoloji kəşfiyyat işlərinə və təbii ehtiyatların hasilatına hazırlıq işlərinə çəkilən xərclər üzrə amortizasiya', 'e'],
+  ['1231.6', 'Qeyri-maddi aktivlər üzrə hesablanmış amortizasiya', 'c'], ['1231.6.1', 'İstifadə müddəti məlum olmayan qeyri-maddi aktivlər üzrə', 'e'],
+  ['1231.6.2', 'İstifadə müddəti məlum olan qeyri-maddi aktivlər üzrə', 'e'], ['1231.7', 'Digər əsas vəsaitlər üzrə hesablanmış amortizasiya', 'e'],
+  ['1231.8', 'VM-nin 114.6-cı maddəsinə əsasən çıxılan əsas vəsaitlərin qalıq dəyərinin məbləği', 'e'], ['1231.9', 'Təqdim edilmiş əsas vəsaitlərin qalıq dəyəri', 'e'],
+  ['1231.10', 'Yüksək texnologiyalar məhsulu olan hesablama texnikası üzrə hesablanmış amortizasiya', 'e'],
+  ['1232', 'Təmir xərcləri', 'c'], ['1232.1', 'Binalar, tikililər və qurğular üzrə təmir xərcləri', 'e'], ['1232.2', 'Maşınlar və avadanlıq üzrə təmir xərcləri', 'e'],
+  ['1232.3', 'Nəqliyyat vasitələri üzrə təmir xərcləri', 'e'], ['1232.4', 'Digər əsas vəsaitlər üzrə təmir xərcləri', 'a'], ['1232.5', 'İcarəyə götürülmüş əsas vəsaitlərin təmir xərcləri', 'e'],
+  ['1233', 'Nəqliyyat xərcləri', 'c'], ['1233.1', 'Rezident üzrə nəqliyyat xərcləri', 'a'], ['1233.2', 'Qeyri-rezident üzrə nəqliyyat xərcləri', 'e'],
+  ['1234', 'Ödənilmiş sığorta haqları', 'a'],
+  ['1235', 'Səhmlər, istiqrazlar və digər qiymətli kağızların, iştirak paylarının, borc öhdəliklərinin və tələblərinin alınması ilə bağlı xərclər', 'c'],
+  ['1235.1', 'Səhmlərin alınması ilə bağlı xərclər (faktiki satınalma qiymətinin nominaldan yuxarı məbləği)', 'e'], ['1235.2', 'İstiqrazların alınması ilə bağlı xərclər', 'e'],
+  ['1235.3', 'Digər qiymətli kağızların alınması ilə bağlı xərclər', 'e'], ['1235.4', 'İştirak paylarının alınması ilə bağlı xərclər (faktiki satınalma qiymətinin nominaldan yuxarı məbləği)', 'e'],
+  ['1235.5', 'Borc öhdəliklərinin alınması ilə bağlı xərclər', 'e'], ['1235.6', 'Borc tələblərinin alınması ilə bağlı xərclər', 'e'],
+  ['1236', 'Digər xərclər', 'a'], ['1236.1', 'Azərbaycan Respublikasının hüdudlarından kənarda gəlirlərin əldə edilməsi ilə bağlı xərclər', 'i'], ['1236.2', 'O cümlədən qeyri-rezident üzrə digər xərclər', 'i'],
+  ['1237', 'Gəlirdən çıxılan vergilər və ödəmələr', 'c'], ['1237.1', 'Mədən vergisi', 'e'],
+  ['1237.1.1', 'O cümlədən yerli əhəmiyyətli tikinti materialları üzrə mədən vergisi (bələdiyyənin arayışı əlavə olunmalıdır)', 'i'],
+  ['1237.2', 'Xərcə aid edilən digər büdcə ödəmələri', 'e'], ['1237.3', 'VM-nin 220.12-ci maddəsi üzrə nağd qaydada bank hesablarından çıxarılmış pul vəsaiti üzrə tutulmuş sadələşdirilmiş vergi', 'e'],
+  ['1238', 'CƏMİ XƏRCLƏR (1226 + … + 1237)', 'f'], ['1238.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyəti üzrə cəmi xərclər', 'i'],
+  ['1239', 'Ümumi gəlirdən çıxılmayan xərclər', 'c'], ['1239.1', 'Vergidən azad olunan fəaliyyət ilə bağlı olan xərclərin cəmi', 'e'], ['1239.2', 'Transfer qiymətlərinin tətbiq edilməsi nəticəsində azaldılan xərclər', 'e'],
+  ['1240', 'ÜMUMİ GƏLİRdən çıxılan XƏRCLƏR (1238 − 1239)', 'f'], ['1240.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyəti üzrə ümumi gəlirdən çıxılan xərclər', 'i'],
   ['h3', 'Hissə 3. Hesabat dövrü üçün verginin hesablanması'],
-  ['1241', 'Vergiyə cəlb olunan gəlir (1225 − 1240)', 'c'], ['1242', 'Azadolmalar və güzəştlər', 'e'], ['1243', 'Zərər (1240 − 1225)', 'c'], ['1244', 'Keçmiş illərin çıxılası zərəri', 'e'],
-  ['1245', 'Azadolma, güzəşt və keçmiş illərin zərəri çıxılmaqla vergiyə cəlb olunan gəlir', 'c'], ['1246', 'VERGİ (20%)', 'c'],
-  ['1247', 'Ödəmə mənbəyində tutulmuş vergi', 'e'], ['1248', 'Xarici ölkələrdə ödənilmiş vergi', 'e'], ['1249', 'VM 102.1.24 üzrə azaldılmalı vergi', 'e'],
-  ['1250', 'ÖDƏNİLMƏLİ VERGİ', 'c']];
-// Mənfəət vergisi bəyannaməsi (hüquqi şəxs) — formanın bütün sətirləri: [sətir, ad, növ]
-// növ: a — proqramdan dolur (əl ilə dəyişmək olar), e — əl ilə, c — alt sətirlərin cəmi, f — düsturla, i — "o cümlədən" (cəmə düşmür), r — dərəcə
+  ['1241', 'Vergiyə cəlb olunan gəlir (1225 − 1240)', 'f'], ['1241.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyəti üzrə vergiyə cəlb olunan gəlir', 'i'],
+  ['1242', 'Vergiyə cəlb olunan gəlir üzrə azadolmalar və güzəştlər (Əlavə 3)', 'a'], ['1242.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyətindən gəlir üzrə azadolmalar və güzəştlər', 'i'],
+  ['1243', 'Zərər (1240 − 1225)', 'f'], ['1243.1', 'O cümlədən qeyri-sahibkarlıq fəaliyyətindən zərər', 'i'], ['1244', 'Keçmiş illərin çıxılası zərəri', 'e'],
+  ['1245', 'Azadolma, güzəşt və keçmiş illərin zərəri çıxılmaqla vergiyə cəlb olunan gəlir (1241 − (1242 + 1244))', 'f'], ['1246', 'GƏLİR VERGİSİ (20%)', 'f'],
+  ['1247', 'Muzdlu işlə əlaqədar olan və əmlakın icarəyə verilməsindən gəlir istisna olmaqla ödəmə mənbəyində tutulmuş verginin məbləği', 'e'],
+  ['1248', 'Xarici ölkələrdə ödənilmiş və nəzərə alınan gəlir vergisinin məbləği', 'e'], ['1249', 'VM-nin 102.1.24-cü maddəsinə əsasən azaldılmalı verginin məbləği', 'e'],
+  ['1250', 'ÖDƏNİLMƏLİ GƏLİR VERGİSİ', 'f'],
+  ['h4', 'Məlumat üçün'],
+  ['1251', 'VM-nin 114.4-cü maddəsi ilə hesablanmış, növbəti illərdə nəzərə alınacaq amortizasiya məbləği', 'i'],
+  ['1252', 'VM-nin 115-ci maddəsi ilə hesablanmış, növbəti illərdə nəzərə alınacaq təmir xərclərinin məbləği', 'i'],
+  ['1253', 'VM-nə əsasən gəlirdən çıxılmayan xərclər', 'c'], ['1253.1', 'VM-nin 109.2-ci maddəsinə əsasən gəlirdən çıxılmayan xərclər', 'e'],
+  ['1253.2', 'VM-nin 109.3-cü maddəsinə əsasən gəlirdən çıxılmayan xərclər', 'e'], ['1253.3', 'Gəlirdən çıxılmayan xərclər', 'e']];
 const BEYAN_SETIR_M = [
   ['h1', 'Hesabat dövrünün GƏLİRLƏRİ (ƏDV-siz və aksizsiz)'],
   ['200', 'Malların təqdim edilməsindən (işlərin görülməsindən, xidmətlərin göstərilməsindən) gəlir', 'c'], ['200.1', 'Malların təqdim edilməsindən gəlir', 'c'],
@@ -3099,7 +3178,7 @@ const BEYAN_SETIR_M = [
   ['218', 'Ü M U M İ  G Ə L İ R L Ə R', 'f'],
   ['219', 'Ümumi gəlirdən çıxılmalar', 'c'], ['219.1', 'Rezident tərəfindən ödəmə mənbəyində vergiyə cəlb olunan dividend gəlirləri', 'e'],
   ['219.2', 'Təqdim olunmuş (amortizasiya olunmayan) aktivlərin qalıq dəyəri', 'e'], ['219.3', 'Xarici valyutaların manata nisbətən məzənnəsinin dəyişməsindən yaranan mənfi fərq', 'e'],
-  ['219.4', 'Gəlirlər üzrə azadolmalar və güzəştlər (Əlavə 5)', 'e'], ['219.5', 'Bina tikintisi fəaliyyəti üzrə dövlətə ayrılan yaşayış və qeyri-yaşayış sahələrinin təqdim edilməsi üzrə gəlir', 'e'],
+  ['219.4', 'Gəlirlər üzrə azadolmalar və güzəştlər (Əlavə 5)', 'a'], ['219.5', 'Bina tikintisi fəaliyyəti üzrə dövlətə ayrılan yaşayış və qeyri-yaşayış sahələrinin təqdim edilməsi üzrə gəlir', 'e'],
   ['219.6', 'Dəqiqləşdirilən əməliyyatlar hesabına azaldılan gəlir', 'e'], ['219.7', 'Vəkil qurumlarının vəkillərə və mediasiya təşkilatlarının mediatorlara ödənilən hissəsi', 'e'],
   ['220', 'Çıxılmalardan sonra Ü M U M İ  G Ə L İ R (218 − 219)', 'f'],
   ['h2', 'Hesabat dövründə gəlirlərin əldə edilməsi ilə bağlı XƏRCLƏR'],
@@ -3117,7 +3196,7 @@ const BEYAN_SETIR_M = [
   ['222.2.1', 'Aktivlər üzrə mümkün zərərlərin ödənilməsi üçün xüsusi ehtiyatın yaradılmasına ayırmalar', 'e'], ['222.2.2', 'Faizlərlə bağlı digər xərclər', 'e'], ['222.3', 'Qeyri-rezident üzrə faizlər', 'e'],
   ['223', 'Royalti', 'c'], ['223.1', 'Rezident üzrə royalti', 'e'], ['223.2', 'Qeyri-rezident üzrə royalti', 'e'],
   ['224', 'Xarici hüquqi şəxsin baş (əsas) ofisi tərəfindən çəkilmiş və Azərbaycan Respublikası ilə birbaşa bağlı xərclər', 'e'],
-  ['225', 'Ümidsiz borclar (Əlavə 3)', 'e'], ['226', 'Elmi tədqiqat, layihə axtarış və təcrübə konstruktor işlərinə çəkilən xərclər', 'e'],
+  ['225', 'Ümidsiz borclar (Əlavə 3)', 'a'], ['226', 'Elmi tədqiqat, layihə axtarış və təcrübə konstruktor işlərinə çəkilən xərclər', 'e'],
   ['227', 'Amortizasiya ayırmaları, əsas vəsaitlərin təqdim edilməsi və ləğvi üzrə gəlirdən çıxılan xərclər', 'c'],
   ['227.1', 'Torpaqların yaxşılaşdırılması üzrə kapitallaşdırılmış xərclər, binalar, tikililər və qurğular üzrə amortizasiya', 'e'],
   ['227.2', 'Maşınlar və avadanlıq üzrə hesablanmış amortizasiya', 'e'], ['227.3', 'Nəqliyyat vasitələri üzrə hesablanmış amortizasiya', 'e'],
@@ -3147,10 +3226,10 @@ const BEYAN_SETIR_M = [
   ['235.2', 'Transfer qiymətlərinin tətbiqi nəticəsində azaldılan xərclər', 'e'], ['235.3', 'Dəqiqləşdirilən əməliyyatlar hesabına azaldılan xərc', 'e'],
   ['236', 'Ümumi gəlirlərdən çıxılan xərclər (234 − 235)', 'f'],
   ['h3', 'Hesabat dövrü üçün verginin hesablanması'],
-  ['237', 'Vergitutma məqsədləri üçün mənfəət (220 − 236)', 'f'], ['238', 'Mənfəət üzrə azadolmalar və güzəştlər (Əlavə 5)', 'e'], ['239', 'Zərər (236 − 220)', 'f'],
+  ['237', 'Vergitutma məqsədləri üçün mənfəət (220 − 236)', 'f'], ['238', 'Mənfəət üzrə azadolmalar və güzəştlər (Əlavə 5)', 'a'], ['239', 'Zərər (236 − 220)', 'f'],
   ['240', 'Mənfəət hesabına kompensasiya edilən keçmiş illərin zərəri', 'e'], ['241', 'Vergiyə cəlb olunan mənfəət (237 − (238 + 240))', 'f'], ['242', 'Mənfəət vergisinin dərəcəsi', 'r'],
   ['243', 'Mənfəət vergisi (241 × 242 : 100)', 'f'], ['244', 'Azaldılmalı verginin məbləği', 'c'], ['244.1', 'VM-nin 106.2-ci maddəsinə əsasən azaldılmalı verginin məbləği', 'e'],
-  ['244.2', 'Xarici ölkələrdə ödənilmiş və nəzərə alınan mənfəət vergisinin məbləği', 'e'], ['244.2.1', 'O cümlədən nəzarət olunan xarici müəssisədən əldə edilən mənfəət üzrə', 'i'],
+  ['244.2', 'Xarici ölkələrdə ödənilmiş və nəzərə alınan mənfəət vergisinin məbləği (Əlavə 7)', 'a'], ['244.2.1', 'O cümlədən nəzarət olunan xarici müəssisədən əldə edilən mənfəət üzrə', 'i'],
   ['244.3', 'VM-nin 227.1-ci maddəsinə əsasən azaldılmalı verginin məbləği', 'e'], ['244.4', 'VM-nin 106.1.20-ci maddəsinə əsasən (əvvəlki 3 il üzrə vergisinin 75%-i həcmində) azaldılmalı vergi', 'e'],
   ['245', 'Ödənilməli mənfəət vergisinin məbləği (243 − 244)', 'f'],
   ['h4', 'Məlumat üçün'],
@@ -3158,56 +3237,190 @@ const BEYAN_SETIR_M = [
   ['248', 'VM-nin 115.1-ci maddəsi ilə hesablanmış, növbəti illərdə nəzərə alınacaq təmir xərclərinin məbləği', 'i'],
   ['249', 'VM-nə əsasən gəlirdən çıxılmayan xərclər', 'c'], ['249.1', 'VM-nin 109.2-ci maddəsinə əsasən gəlirdən çıxılmayan xərclər', 'e'],
   ['249.2', 'VM-nin 109.3-cü maddəsinə əsasən gəlirdən çıxılmayan xərclər', 'e'], ['249.3', 'Gəlirdən çıxılmayan digər xərclər', 'e']];
-// proqramın avtomatik hesabladığı məbləğlər (gəlir forması açarları) → mənfəət sətri
+// Güzəşt əlavələri: gəlir vergisi — Əlavə 3, mənfəət vergisi — Əlavə 5
+const BEYAN_GUZ_G = [
+  ['h1', 'Gəlirlər üzrə azadolmalar və güzəştlər'],
+  ['4', 'VM 102.1.2 — qeyri-rezident şəxsin Azərbaycandan kənarda (qeyri-rezident işəgötürən tərəfindən) ödənilən iş yerindən gəliri', 'e'],
+  ['5', 'VM 102.1.3 — təqvim ili ərzində alınan hədiyyə, maddi yardım, birdəfəlik müavinət və miraslar', 'c'],
+  ['5.1', 'VM 102.1.3.1 — hədiyyə, təhsil/müalicə yardımı, birdəfəlik müavinətin 1000 ₼-dək (xaricdə müalicə 2000 ₼-dək), mirasın 20 000 ₼-dək hissəsi', 'e'],
+  ['5.2', 'VM 102.1.3.2 — ailə üzvlərindən alınan hədiyyə, maddi yardım və miras (tam dəyəri)', 'e'],
+  ['6', 'VM 102.1.4 — əsasən əldə edilən gəlirlər', 'e'], ['7', 'VM 102.1.5 — alimentlər', 'e'], ['8', 'VM 102.1.6 — gəlir vergisindən azad olunan gəlirlər', 'e'],
+  ['9', 'VM 102.1.7 — qiymətli daş və metallar, zinət əşyaları, sənət əsərləri, antikvar və sahibkarlıqda istifadə edilməyən daşınar əmlakın satışından gəlir', 'e'],
+  ['10', 'VM 102.1.8 — gəlir vergisindən azad olunan gəlirlər', 'e'], ['11', 'VM 102.1.10 — dəymiş zərərlərin ödənilməsi ilə bağlı kompensasiya ödənişləri', 'e'],
+  ['12', 'VM 102.1.11 — bilavasitə kənd təsərrüfatı məhsullarının istehsalından gəlirlər', 'e'],
+  ['13', 'VM 102.1.12 — sənətkarlıq (misgərlik, xalçaçılıq, saxsı, keramika, bədii tikmə və s.) sahəsində fəaliyyət göstərən fiziki şəxslərin gəliri', 'e'],
+  ['14', 'VM 102.1.14.8 — təbii fəlakət və fövqəladə hallarla bağlı birdəfəlik yardımlar', 'e'], ['15', 'VM 102.1.14.9 — donorlara ödənilən kompensasiya', 'e'],
+  ['16', 'VM 102.1.14.10 — dalğıc işləri üçün pul mükafatı', 'e'], ['17', 'VM 102.1.14.13 — ictimai təşkilatlar, xeyriyyə cəmiyyətləri və fondların maddi yardımları', 'e'],
+  ['18', 'VM 102.1.15 — yarışlarda və müsabiqələrdə alınan mükafatlar (qanunla müəyyən hədlərdə)', 'e'],
+  ['19', 'VM 102.1.18 — torpaqların dövlət ehtiyacları üçün alınmasına görə ödənilən kompensasiya', 'e'],
+  ['20', 'VM 102.1.20 — keçmiş Prezidentə və ailə üzvlərinə ödənilən pensiya, müavinət və digər ödənişlər', 'e'],
+  ['21', 'VM 102.1.21 — sənaye və ya texnologiyalar parkının rezidenti olan fiziki şəxslərin parkdakı fəaliyyətdən gəliri', 'e'],
+  ['22', 'VM 102.1.22 — bank əmanətləri üzrə faiz, investisiya qiymətli kağızları üzrə dividend, diskont və faiz gəlirləri', 'e'],
+  ['23', 'VM 102.1.22-1 — dövriyyəsi 200 000 ₼-dək rezident müəssisənin təsisçisi olan fiziki şəxslərin dividend gəlirləri', 'e'],
+  ['24', 'VM 102.1.25 — dövlət büdcəsinə olan vergi borclarının silinməsindən əldə olunan gəlir', 'e'],
+  ['25', 'VM 102.1.28 — icra hakimiyyəti orqanının müəyyən etdiyi qurumun maddi yardımı (dəstəyi)', 'e'],
+  ['26', 'VM 102.1.29 — zəmanət verilmiş kredit üzrə borcların ödənilməsi nəticəsində əldə edilən gəlirlər', 'e'],
+  ['27', 'VM 102.1.34 — UEFA 2019 və UEFA 2020 oyunları ilə bağlı malların, işlərin və xidmətlərin təqdimindən gəlirlər', 'e'],
+  ['28', 'Gəlirlər üzrə azadolmalar və güzəştlər barədə CƏMİ məlumat → 1224.8', 'f'], ['28.1', 'O cümlədən qeyri-sahibkarlıqdan gəlirlər üzrə', 'i'],
+  ['h2', 'Vergiyə cəlb olunan gəlirlər üzrə azadolmalar və güzəştlər'],
+  ['29', 'VM 102.1.27 — azı 3 il mülkiyyətdə olan iştirak payının və ya səhmin satışından gəlirin 50%-i', 'e'],
+  ['30', 'VM 102.1.23 — investisiya təşviqi sənədi alınan tarixdən gəlirin 50%-i', 'e'],
+  ['31', 'VM 102.1.30 — mikro sahibkarlıq subyekti olan fərdi sahibkarın sahibkarlıq fəaliyyətindən gəlirinin 75%-i', 'a'],
+  ['32', 'VM 102.1.31 — startap şəhadətnaməsi alınan tarixdən innovasiya fəaliyyətindən gəlir', 'e'],
+  ['33', 'VM 102.1.32 — KOB klaster iştirakçısının kapital xərclərinə yönəldilən gəliri', 'e'],
+  ['34', 'Vergiyə cəlb olunan gəlirlər üzrə azadolmalar və güzəştlər barədə CƏMİ məlumat → 1242', 'f']];
+const BEYAN_GUZ_M = [
+  ['h1', 'Gəlirlər üzrə azadolmalar və güzəştlər'],
+  ['3', 'VM 106.1.1 — xeyriyyə təşkilatlarının gəliri (sahibkarlıq fəaliyyətindən gəlirlərdən başqa)', 'e'],
+  ['4', 'VM 106.1.2 — qeyri-kommersiya təşkilatlarının əvəzsiz köçürmələri, üzvlük haqları və ianələri', 'e'],
+  ['5', 'VM 106.1.3 — beynəlxalq, dövlətlərarası və hökumətlərarası təşkilatların gəlirləri', 'e'],
+  ['6', 'VM 106.1.4 — dövlət orqanlarının, büdcə təşkilatlarının, bələdiyyələrin və publik hüquqi şəxslərin gəlirləri', 'e'],
+  ['7', 'VM 106.1.5 — Mərkəzi Bank, Dövlət Neft Fondu, Əmanətlərin Sığortalanması Fondu və digər qurumların gəlirləri', 'e'],
+  ['8', 'VM 106.1.6 — alınmış sığorta ödənişləri (zərərə aid edilən məbləğlərdən başqa)', 'e'],
+  ['9', 'VM 106.1.8 — dövlət büdcəsinə olan vergi borclarının silinməsindən əldə olunan gəlir', 'e'],
+  ['10', 'VM 106.1.9 — Prezidentin müəyyən etdiyi hallarda törəmə müəssisələr arasında əvəzsiz verilən aktivlərin dəyəri', 'e'],
+  ['11', 'VM 106.1.10 — Prezidentin qərarı ilə əvəzsiz verilmiş əsas vəsaitlərin dəyəri', 'e'],
+  ['12', 'VM 106.1.11 — neft-qaz sazişləri üzrə aktivlərin təqdim edilməsi üzrə əməliyyatlar', 'e'],
+  ['13', 'VM 106.1.13 — sənaye və ya texnologiyalar parkındakı fəaliyyətdən gəlir', 'e'],
+  ['14', 'VM 106.1.15 — məktəbəqədər təhsil müəssisələrinin və uşaq evlərinin bu fəaliyyətdən gəlirləri', 'e'],
+  ['15', 'VM 106.1.16 — torpaqların dövlət ehtiyacları üçün alınmasına görə ödənilən kompensasiya', 'e'],
+  ['16', 'VM 106.1.19 — azı 3 il mülkiyyətdə olan iştirak payının və ya səhmin satışından gəlirin 50%-i', 'e'],
+  ['17', 'VM 106.10 — dövriyyəsi 200 000 ₼-dək rezident müəssisənin təsisçisi olan hüquqi şəxslərin dividend gəlirləri', 'e'],
+  ['18', 'VM 106.1.24 — haqqı ödənilən ictimai işlərin təşkili ilə bağlı fəaliyyətdən gəlir', 'e'],
+  ['19', 'VM 106.1.25 — UEFA 2019 Avropa Liqası finalı ilə bağlı gəlirlər', 'e'], ['20', 'VM 106.1.26 — UEFA 2020 Futbol çempionatı ilə bağlı gəlirlər', 'e'],
+  ['21', 'VM 106.1.28 — Formula 1 və Formula 2 yarışları ilə bağlı royalti gəlirləri', 'e'],
+  ['22', 'VM 106.1.29 — lotereya biletlərinin satışı üzrə agent xidmətlərindən gəlirlər', 'e'],
+  ['23', 'VM 106.1.14-1 — kənd təsərrüfatı istehsalçılarının satışdankənar gəlirləri, subsidiyalar və bu sahə üzrə dividendlər', 'e'],
+  ['24', 'VM 106.1.30 — vəkillərin order markası üçün Vəkillər Kollegiyasına ödənişləri', 'e'],
+  ['25', 'VM 227.3 — işğaldan azad edilmiş ərazinin rezidenti olan hüquqi şəxslərin səhmdarlarının dividend gəlirləri', 'e'],
+  ['26', 'VM 106.1.32 — media subyektlərinin gəlirləri və maddi yardımlar', 'e'],
+  ['27', 'VM 106.1.34 — tibb müəssisələrinin ƏDV məbləğinin azaldılmasından əldə etdiyi gəlirlər', 'e'],
+  ['28', 'Əsas boru kəməri və bu qəbildən olan sazişlər çərçivəsində fəaliyyətdən gəlir', 'e'],
+  ['29', 'Gəlirlər üzrə azadolmalar barədə CƏMİ məlumat → 219.4', 'f'],
+  ['h2', 'Mənfəət üzrə azadolmalar və güzəştlər'],
+  ['30', 'VM 106.1.14 — kənd təsərrüfatı məhsullarının istehsalçısı olan hüquqi şəxslərin bu fəaliyyətdən mənfəəti', 'e'],
+  ['31', 'VM 106.1.7 — təhsil müəssisələrinin mənfəəti', 'e'],
+  ['32', 'VM 106.1.12 — sənaye/texnologiyalar parkının idarəedici təşkilatının infrastruktura yönəldilmiş mənfəəti', 'e'],
+  ['33', 'VM 106.1.17 — investisiya təşviqi sənədi alınan tarixdən mənfəətin 50%-i', 'e'],
+  ['34', 'VM 106.1.18 — elm, təhsil, səhiyyə, idman və mədəniyyət təşkilatlarına köçürülən hissə (mənfəətin 15%-dək)', 'e'],
+  ['35', 'VM 106.1.20 — orta aylıq işçi sayı azı 3 olan və DSMF borcu olmayan mikro sahibkarlıq subyektinin mənfəətinin 75%-i', 'a'],
+  ['36', 'VM 106.1.21 — KOB klaster şirkətinin mənfəəti', 'e'], ['37', 'VM 106.1.22 — KOB klaster iştirakçısının kapital xərclərinə yönəldilən mənfəəti', 'e'],
+  ['38', 'VM 106.1.23 — startap şəhadətnaməsi alınan tarixdən innovasiya fəaliyyətindən mənfəət', 'e'],
+  ['39', 'VM 106.1.31 — idxalı əvəz edən qida məhsulları istehsalçılarının mənfəətinin 50%-i', 'e'],
+  ['40', 'VM 106.1.33 — kinematoqrafiya müəssisəsinin film istehsalı və dublyajdan mənfəətinin 75%-i', 'e'],
+  ['41', 'Mənfəət üzrə güzəştlər barədə CƏMİ məlumat → 238', 'f']];
+// Əlavə 1 — aktivlər, öhdəliklər və kapital. növ: c — alt sətirlərin cəmi, e — yazılır, i — o cümlədən, p — balansı bağlayan qalıq
+const BEYAN_E1_G = [
+  ['1', 'C Ə M İ  A K T İ V L Ə R', 'c'],
+  ['1.1', 'Əsas vəsaitlərin dəyəri', 'c'], ['1.1.1', 'Binalar, tikililər və qurğular', 'e'], ['1.1.2', 'Maşınlar və avadanlıq', 'e'], ['1.1.3', 'Nəqliyyat vasitələri', 'e'],
+  ['1.1.4', 'İş heyvanları', 'e'], ['1.1.5', 'Digər əsas vəsaitlər', 'e'], ['1.1.6', 'Yüksək texnologiyalar məhsulu olan hesablama texnikası', 'e'],
+  ['1.2', 'Qeyri-maddi aktivlərin dəyəri', 'c'], ['1.2.1', 'İstifadə müddəti məlum olmayan qeyri-maddi aktivlər', 'e'], ['1.2.2', 'İstifadə müddəti məlum olan qeyri-maddi aktivlər', 'e'],
+  ['1.3', 'Ehtiyatlar', 'c'], ['1.3.1', 'Hazır məhsul', 'e'], ['1.3.2', 'Mallar', 'e'], ['1.3.3', 'Bitməmiş istehsal', 'e'], ['1.3.4', 'Sair ehtiyatlar', 'e'],
+  ['1.4', 'Debitor borcları', 'c'], ['1.4.1', 'Dövlət büdcəsinə (vergilər üzrə)', 'e'], ['1.4.2', 'Sair debitor borcları', 'e'], ['1.4.2.1', 'O cümlədən xarici borclar', 'i'],
+  ['1.5', 'Pul vəsaitləri', 'e'], ['1.6', 'Səhmlər və iştirak payları üzrə maliyyə qoyuluşları', 'e'], ['1.7', 'Dövlət qiymətli kağızları', 'e'],
+  ['1.8', 'Kapitallaşdırma üçün aktivlər', 'e'], ['1.9', 'Gələcək dövrün xərcləri', 'e'], ['1.10', 'Digər aktivlər', 'e'],
+  ['2', 'C Ə M İ  K A P İ T A L  V Ə  Ö H D Ə L İ K L Ə R', 'c'],
+  ['2.1', 'Sahibkarlıq fəaliyyəti ilə əlaqədar əmlakın əldə edilməsinə yönəldilmiş kapital', 'e'], ['2.2', 'Gəlir', 'e'],
+  ['2.3', 'Kreditor borcları', 'c'], ['2.3.1', 'Bank kreditləri', 'e'], ['2.3.1.1', 'O cümlədən xarici borclar', 'i'], ['2.3.2', 'Alınmış avanslar', 'e'],
+  ['2.3.3', 'Dövlət büdcəsinə vergi öhdəlikləri', 'e'], ['2.3.4', 'Sair kreditor borcları', 'e'], ['2.3.4.1', 'O cümlədən xarici borclar', 'i'],
+  ['2.4', 'Gələcək dövrün gəlirləri', 'e'], ['2.5', 'Digər öhdəliklər', 'p']];
+const BEYAN_E1_DOV = 'o cümlədən dövlət büdcəsinin investisiya vəsaitləri hesabına alınan (quraşdırılan) aktivlər';
+const BEYAN_E1_M = [
+  ['1', 'C Ə M İ  A K T İ V L Ə R', 'c'],
+  ['1.1', 'Əsas vəsaitlərin dəyəri', 'c'], ['1.1.1', 'Torpaqların yaxşılaşdırılması üzrə kapitallaşdırılmış xərclər, binalar, tikililər və qurğular', 'e'], ['1.1.1.1', BEYAN_E1_DOV, 'i'],
+  ['1.1.2', 'Maşınlar və avadanlıq', 'e'], ['1.1.2.1', BEYAN_E1_DOV, 'i'], ['1.1.3', 'Nəqliyyat vasitələri (yük avtomobilləri istisna olmaqla)', 'e'], ['1.1.3.1', BEYAN_E1_DOV, 'i'],
+  ['1.1.4', 'İş heyvanları', 'e'], ['1.1.4.1', BEYAN_E1_DOV, 'i'], ['1.1.5', 'Digər əsas vəsaitlər', 'e'], ['1.1.5.1', BEYAN_E1_DOV, 'i'],
+  ['1.1.6', 'Yüksək texnologiyalar məhsulu olan hesablama texnikası', 'e'], ['1.1.6.1', BEYAN_E1_DOV, 'i'], ['1.1.7', 'Yük avtomobilləri', 'e'], ['1.1.7.1', BEYAN_E1_DOV, 'i'],
+  ['1.1.8', 'İcarəyə götürülmüş əsas vəsaitlərin təmirinə çəkilən kapitallaşdırılmış xərclər', 'e'],
+  ['1.2', 'Qeyri-maddi aktivlərin dəyəri', 'c'], ['1.2.1', 'İstifadə müddəti məlum olmayan qeyri-maddi aktivlər', 'e'], ['1.2.1.1', BEYAN_E1_DOV, 'i'],
+  ['1.2.2', 'İstifadə müddəti məlum olan qeyri-maddi aktivlər', 'e'], ['1.2.2.1', BEYAN_E1_DOV, 'i'],
+  ['1.3', 'Ehtiyatlar', 'c'], ['1.3.1', 'Hazır məhsul', 'e'], ['1.3.2', 'Mallar', 'e'], ['1.3.3', 'Bitməmiş istehsal', 'e'], ['1.3.4', 'Sair ehtiyatlar', 'e'],
+  ['1.4', 'Debitor borcları', 'c'], ['1.4.1', 'Dövlət büdcəsinə (vergilər üzrə)', 'e'], ['1.4.2', 'Sair debitor borcları', 'e'], ['1.4.2.1', 'O cümlədən xarici borclar', 'i'],
+  ['1.5', 'Pul vəsaitləri', 'e'], ['1.6', 'Səhmlər və iştirak payları üzrə maliyyə qoyuluşları', 'e'], ['1.7', 'Dövlət qiymətli kağızları', 'e'],
+  ['1.8', 'Kapitallaşdırma üçün aktivlər', 'e'], ['1.9', 'Gələcək dövrün xərcləri', 'e'], ['1.10', 'Digər aktivlər', 'e'],
+  ['2', 'C Ə M İ  K A P İ T A L  V Ə  Ö H D Ə L İ K L Ə R', 'c'],
+  ['2.1', 'Cəmi kapital', 'c'], ['2.1.1', 'Nizamnamə kapitalı', 'e'], ['2.1.2', 'Hesabat dövrünün xalis mənfəəti', 'e'], ['2.1.3', 'Əvvəlki illər üzrə bölüşdürülməmiş mənfəət', 'e'],
+  ['2.1.4', 'Emissiya gəliri', 'e'], ['2.1.5', 'Kapital ehtiyatları', 'e'],
+  ['2.2', 'Cəmi öhdəliklər', 'c'], ['2.2.1', 'Kreditor borcları', 'c'], ['2.2.1.1', 'Bank kreditləri', 'e'], ['2.2.1.1.1', 'O cümlədən xarici borclar', 'i'],
+  ['2.2.1.2', 'Alınmış avanslar', 'e'], ['2.2.1.3', 'Dövlət büdcəsinə vergi öhdəlikləri', 'e'], ['2.2.1.4', 'Törəmə (asılı) müəssisələrə kreditor borcları', 'e'],
+  ['2.2.1.5', 'Sair kreditor borcları', 'e'], ['2.2.1.5.1', 'O cümlədən xarici borclar', 'i'], ['2.2.2', 'Gələcək dövrün gəlirləri', 'e'], ['2.2.3', 'Digər öhdəliklər', 'p']];
+// proqramın avtomatik hesabladığı məbləğlər (L açarları) → formanın sətri; funksiya — başqa hesabdan (əlavələr)
+const BEYAN_AUTO_G = { '1200.1.1': '1200.1.1', '1200.1.2': '1200.1.2', '1200.2': '1200.2', '1222': '1222', '1226.1.2': '1226.1', '1226.2': '1226.2', '1226.4': '1226.4',
+  '1226.5.1.1': '1226.5.1.1', '1226.5.1.2': '1226.5.1.2', '1226.7': '1226.7', '1226.8': '1226.8', '1226.9': '1226.9', '1226.10': '1226.10', '1226.11': '1226.11',
+  '1226.12': '1226.12', '1226.13': '1226.13', '1226.14': '1226.14', '1226.15': '1226.15', '1227.1': '1227', '1232.4': '1232', '1233.1': '1233', '1234': '1234', '1236': '1236',
+  '1224.8': x => x.guz('28'), '1242': x => x.guz('34') };
 const BEYAN_AUTO_M = { '200.1.1': '1200.1.1', '200.1.2': '1200.1.2', '200.2': '1200.2', '217': '1222', '221.1.2': '1226.1', '221.2': '1226.2', '221.4': '1226.4',
   '221.5.1.1': '1226.5.1.1', '221.5.1.2': '1226.5.1.2', '221.7': '1226.7', '221.8': '1226.8', '221.9': '1226.9', '221.10': '1226.10', '221.11': '1226.11', '221.12': '1226.12',
-  '221.13': '1226.13', '221.14': '1226.14', '221.15': '1226.15', '222.1': '1227', '228.4': '1232', '229.1': '1233', '230.2': '1234', '232': '1236' };
-// əsas göstəricilər: gəlir formasının açarı → mənfəət sətri
+  '221.13': '1226.13', '221.14': '1226.14', '221.15': '1226.15', '222.1': '1227', '228.4': '1232', '229.1': '1233', '230.2': '1234', '232': '1236',
+  '219.4': x => x.guz('29'), '238': x => x.guz('41'), '225': x => num(x.O.m3_1), '244.2': x => num(x.O.m7_1) };
+// əsas göstəricilər (gəlir formasının açarı ilə) → mənfəət sətri
 const BEYAN_KOD_M = { '1225': '220', '1240': '236', '1243': '239', '1245': '241', '1250': '245', '1246': '243' };
-// həmişə görünən sətirlər (qalanları "Bütün sətirlər" düyməsi ilə və ya dolu olanda görünür)
-const BEYAN_ESAS_M = new Set(['200', '200.1', '200.1.1', '200.1.2', '200.2', '203', '217', '218', '219', '220', '221', '221.1', '221.1.2', '221.2', '221.4', '221.5', '221.5.1', '221.5.1.1', '221.5.1.2',
-  '221.7', '221.8', '221.9', '221.10', '221.11', '221.12', '221.13', '221.14', '221.15', '222', '222.1', '227', '228', '229', '229.1', '230', '230.2', '232', '233', '233.1', '233.2',
-  '234', '235', '236', '237', '238', '239', '240', '241', '242', '243', '244', '245']);
+const bMax0 = v => Math.max(0, r2(v));
+const BEYAN_CFG = {
+  g: { list: BEYAN_SETIR, pfx: '', auto: BEYAN_AUTO_G, kod: {},
+    formul: { '1223': (g, H) => H.S2(H.top(1200, 1222)), '1225': g => r2(g('1223') - g('1224')), '1238': (g, H) => H.S2(H.top(1226, 1237)), '1240': g => r2(g('1238') - g('1239')),
+      '1241': g => bMax0(g('1225') - g('1240')), '1243': g => bMax0(g('1240') - g('1225')), '1245': g => bMax0(g('1241') - g('1242') - g('1244')),
+      '1246': g => r2(g('1245') * 0.2), '1250': g => bMax0(g('1246') - g('1247') - g('1248') - g('1249')) },
+    esas: '1200 1200.1 1200.1.1 1200.1.2 1200.2 1222 1223 1224 1225 1226 1226.1 1226.1.2 1226.2 1226.4 1226.5 1226.5.1 1226.5.1.1 1226.5.1.2 1226.7 1226.8 1226.9 1226.10 1226.11 1226.12 1226.13 1226.14 1226.15 1227 1227.1 1231 1232 1233 1234 1236 1237 1238 1239 1240 1241 1242 1243 1244 1245 1246 1247 1248 1249 1250',
+    guz: { list: BEYAN_GUZ_G, pfx: 'g3_', no: 3, mikro: '31', auto: { '31': x => x.O.mikro === '1' ? r2(0.75 * x.main('1241')) : 0 },
+      formul: { '28': (g, H) => H.S2(H.top(4, 27)), '34': (g, H) => H.S2(H.top(29, 33)) } },
+    e1: BEYAN_E1_G, e1k: { mal: '1.3.2', deb: '1.4.2', pul: '1.5', bank: '2.3.1', budce: '2.3.3', kred: '2.3.4' },
+    e1esas: '1 1.1 1.3 1.3.2 1.4 1.4.2 1.5 2 2.1 2.2 2.3 2.3.1 2.3.3 2.3.4 2.5', obyNo: 2 },
+  m: { list: BEYAN_SETIR_M, pfx: 'm', auto: BEYAN_AUTO_M, kod: BEYAN_KOD_M,
+    formul: { '218': (g, H) => H.S2(H.top(200, 217)), '220': g => r2(g('218') - g('219')), '234': (g, H) => H.S2(H.top(221, 233)), '236': g => r2(g('234') - g('235')),
+      '237': g => bMax0(g('220') - g('236')), '239': g => bMax0(g('236') - g('220')), '241': g => bMax0(g('237') - g('238') - g('240')),
+      '243': g => r2(g('241') * g('242') / 100), '245': g => bMax0(g('243') - g('244')) },
+    esas: '200 200.1 200.1.1 200.1.2 200.2 203 217 218 219 220 221 221.1 221.1.2 221.2 221.4 221.5 221.5.1 221.5.1.1 221.5.1.2 221.7 221.8 221.9 221.10 221.11 221.12 221.13 221.14 221.15 222 222.1 225 227 228 229 229.1 230 230.2 232 233 233.1 233.2 234 235 236 237 238 239 240 241 242 243 244 245',
+    guz: { list: BEYAN_GUZ_M, pfx: 'm5_', no: 5, mikro: '35', auto: { '35': x => x.O.mikro === '1' ? r2(0.75 * x.main('237')) : 0 },
+      formul: { '29': (g, H) => H.S2(H.top(3, 28)), '41': (g, H) => H.S2(H.top(30, 40)) } },
+    e1: BEYAN_E1_M, e1k: { mal: '1.3.2', deb: '1.4.2', pul: '1.5', bank: '2.2.1.1', budce: '2.2.1.3', kred: '2.2.1.5', menfeet: '2.1.2' },
+    e1esas: '1 1.1 1.3 1.3.2 1.4 1.4.2 1.5 2 2.1 2.1.1 2.1.2 2.2 2.2.1 2.2.1.1 2.2.1.3 2.2.1.5 2.2.3', obyNo: 4 } };
 const beyanAna = k => k.includes('.') ? k.slice(0, k.lastIndexOf('.')) : null;
-function menfeetHesabla(L, O) {
-  const M = new Map(BEYAN_SETIR_M.filter(x => x[2]).map(x => [x[0], x[2]])), memo = new Map();
-  const usaq = k => BEYAN_SETIR_M.filter(x => x[2] && x[2] !== 'i' && beyanAna(x[0]) === k).map(x => x[0]);
-  const ust = (a, b) => BEYAN_SETIR_M.filter(x => x[2] && x[2] !== 'i' && !x[0].includes('.') && +x[0] >= a && +x[0] <= b).map(x => x[0]);
-  const el = k => O['m' + k] != null && O['m' + k] !== '' ? num(O['m' + k]) : null;
-  const S2 = l => r2(l.reduce((t, k) => t + g(k), 0));
+// Sətirlər üzrə hesab: a — avtomatik/əl ilə, e — əl ilə, i — o cümlədən, c — alt sətirlərin cəmi, f — düstur, r — dərəcə
+function beyanCalc(list, pfx, auto, formul, L, O, ext, kod) {
+  const M = new Map(list.filter(x => x[2]).map(x => [x[0], x[2]])), memo = new Map();
+  const usaq = k => list.filter(x => x[2] && x[2] !== 'i' && beyanAna(x[0]) === k).map(x => x[0]);
+  const top = (a, b) => list.filter(x => x[2] && x[2] !== 'i' && !x[0].includes('.') && +x[0] >= a && +x[0] <= b).map(x => x[0]);
+  const el = k => O[pfx + k] != null && O[pfx + k] !== '' ? num(O[pfx + k]) : null;
+  const avto = k => { const au = auto[k]; return au == null ? 0 : typeof au === 'function' ? num(au(ext)) : num(L[au]); };
+  const H = { S2: l => r2(l.reduce((t, k) => t + g(k), 0)), top };
   function g(k) {
-    if (BEYAN_KOD_M[k]) k = BEYAN_KOD_M[k];
+    if (kod && kod[k]) k = kod[k];
     if (memo.has(k)) return memo.get(k);
-    const n = M.get(k); let v = 0;
-    if (n === 'a') v = el(k) ?? num(L[BEYAN_AUTO_M[k]]);
+    memo.set(k, 0); const n = M.get(k); let v = 0;
+    if (n === 'a') v = el(k) ?? avto(k);
     else if (n === 'e' || n === 'i') v = el(k) ?? 0;
     else if (n === 'r') v = 20;
-    else if (n === 'c') v = S2(usaq(k));
-    else if (n === 'f') v = ({ '218': () => S2(ust(200, 217)), '220': () => r2(g('218') - g('219')), '234': () => S2(ust(221, 233)), '236': () => r2(g('234') - g('235')),
-      '237': () => Math.max(0, r2(g('220') - g('236'))), '239': () => Math.max(0, r2(g('236') - g('220'))), '241': () => Math.max(0, r2(g('237') - g('238') - g('240'))),
-      '243': () => r2(g('241') * g('242') / 100), '245': () => Math.max(0, r2(g('243') - g('244'))) })[k]();
+    else if (n === 'c') v = H.S2(usaq(k));
+    else if (n === 'f') v = formul[k](g, H);
     memo.set(k, v); return v;
   }
+  g.avto = avto;
   return g;
 }
-const beyanSet = fs => fs ? BEYAN_SETIR : BEYAN_SETIR_M;
-const beyanKod = (fs, k) => fs ? k : BEYAN_KOD_M[k] || k;
-function beyanHesabla(L, O) {
-  const v = k => O[k] != null && O[k] !== '' ? num(O[k]) : num(L[k]), d = {};
-  const g = k => d[k] != null ? d[k] : v(k);
-  d['1200.1'] = r2(v('1200.1.1') + v('1200.1.2')); d['1200'] = r2(d['1200.1'] + v('1200.2')); d['1223'] = r2(d['1200'] + v('1222') + v('x203')); d['1225'] = r2(d['1223'] - v('1224'));
-  d['1226.5'] = r2(v('1226.5.1.1') + v('1226.5.1.2'));
-  d['1226'] = r2(['1226.1', '1226.2', '1226.4', '1226.5', '1226.7', '1226.8', '1226.9', '1226.10', '1226.11', '1226.12', '1226.13', '1226.14', '1226.15'].reduce((t, k) => t + g(k), 0));
-  d['1238'] = r2(d['1226'] + ['1227', '1231', '1232', '1233', '1234', '1236', '1237'].reduce((t, k) => t + v(k), 0));
-  d['1240'] = r2(d['1238'] - v('1239'));
-  const net = r2(d['1225'] - d['1240']); d['1241'] = Math.max(0, net); d['1243'] = Math.max(0, -net);
-  d['1245'] = r2(Math.max(0, d['1241'] - v('1242') - v('1244'))); d['1246'] = r2(d['1245'] * 0.2);
-  d['1250'] = r2(Math.max(0, d['1246'] - v('1247') - v('1248') - v('1249')));
-  return k => g(k);
+// Əlavə 1: hər sətir — əvvəlinə (a), daxil olub (d), təqdim (t), silinib (s), ləğv (l), sonuna (son)
+const E1_SUT = ['a', 'd', 't', 's', 'l'];
+function beyanE1(list, O, AU) {
+  const M = new Map(list.map(x => [x[0], x[2]])), plug = (list.find(x => x[2] === 'p') || [])[0];
+  const usaq = k => list.filter(x => x[2] !== 'i' && beyanAna(x[0]) === k).map(x => x[0]);
+  let P = null, memo = new Map();
+  const leaf = k => { const o = {}; E1_SUT.forEach(c => { const v = O[`e1:${k}:${c}`]; o[c] = v != null && v !== '' ? num(v) : num((AU[k] || {})[c]); });
+    o.son = r2(o.a + o.d - o.t - o.s - o.l); return o; };
+  const v = k => {
+    if (memo.has(k)) return memo.get(k);
+    let o; const n = M.get(k);
+    if (n === 'p') o = P || { a: 0, d: 0, t: 0, s: 0, l: 0, son: 0 };
+    else if (n === 'c') { o = { a: 0, d: 0, t: 0, s: 0, l: 0, son: 0 }; usaq(k).forEach(u => { const x = v(u); ['son', ...E1_SUT].forEach(c => { o[c] = r2(o[c] + x[c]); }); }); }
+    else o = leaf(k);
+    memo.set(k, o); return o;
+  };
+  if (plug) { const a1 = v('1'), a2 = v('2'), pa = r2(a1.a - a2.a), ps = r2(a1.son - a2.son);
+    P = { a: pa, son: ps, d: Math.max(0, r2(ps - pa)), t: Math.max(0, r2(pa - ps)), s: 0, l: 0 }; memo = new Map(); }
+  return v;
 }
 async function pageBeyan(params) {
   const il = +(params.get('il') || new Date().getFullYear() - 1), w = canWrite();
-  const { A, setir, MQ, evvel } = await mzMelumat(il), fs = fsMi(A);
+  const { A, setir, MQ, evvel } = await mzMelumat(il), fs = fsMi(A), C = BEYAN_CFG[fs ? 'g' : 'm'];
   const basliq = fs ? 'Gəlir vergisinin bəyannaməsi' : 'Mənfəət vergisinin bəyannaməsi';
   shell('beyan', basliq, String(il), `<select class="in" id="bil" style="width:auto">${[0, 1, 2, 3].map(i => new Date().getFullYear() - i).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>
     <button class="btn primary" id="bpdf">${ico('print')}PDF</button>`);
@@ -3221,120 +3434,167 @@ async function pageBeyan(params) {
     bankHesablari(),
     all(() => sb.from('qaimeler').select('id,istiqamet,tarix,esas,edv,edvsiz,voen').lte('tarix', b).order('id')),
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,istiqamet,tarix,mebleg,hesab_id').lte('tarix', b).order('id'))]);
-  const dey = x => num(x.esas) + num(x.edvsiz), S_ = (l, f) => r2(l.reduce((t, x) => t + f(x), 0));
+  const dey = x => num(x.esas) + num(x.edvsiz), tam = x => num(x.esas) + num(x.edv) + num(x.edvsiz), S_ = (l, f) => r2(l.reduce((t, x) => t + f(x), 0));
   // gələn xidmət qaimələri — kontragent üzrə, xərc maddəsinə görə
   const XM = (() => { try { return JSON.parse(A.xerc_madde || '{}'); } catch (_) { return {}; } })();
   const xid = new Map();
   qm.filter(x => x.istiqamet === 'gelen' && !x.qaytarma).forEach(x => { const k = KN.get(x.voen), nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd));
     if (nv !== 'xidmet') return; const key = x.voen || x.kontragent || '—'; const o = xid.get(key) || { voen: x.voen, ad: x.kontragent || x.voen, m: 0 }; o.m += dey(x); xid.set(key, o); });
   const XL = [...xid.values()].map(o => ({ ...o, m: r2(o.m), kod: XM[o.voen] || xercTexmin(o.ad), texmin: !XM[o.voen] })).sort((p, q_) => q_.m - p.m);
-  const bkat = k => S_(be.filter(x => x.tarix >= a && x.nov === 'Məxaric' && x.kateqoriya === k), x => num(x.mebleg));
+  const ilde = x => x.tarix >= a, bkat = k => S_(be.filter(x => ilde(x) && x.nov === 'Məxaric' && x.kateqoriya === k), x => num(x.mebleg));
   const satisPer = r2(setir.reduce((t, x) => t + num(A['mdss_gelir_' + x.f.slice(0, 7)]) * 100 / 118 + num(A['satis_azad_' + x.f.slice(0, 7)]), 0));
   const ged = qm.filter(x => x.istiqamet === 'geden' && !x.qaytarma);
   const L = { '1200.1.1': satisPer, '1200.1.2': S_(ged.filter(x => x.nov !== 'xidmet'), dey), '1200.2': S_(ged.filter(x => x.nov === 'xidmet'), dey),
-    '1222': S_(be.filter(x => x.tarix >= a && x.nov === 'Mədaxil' && x.kateqoriya === 'Digər gəlir'), x => num(x.mebleg)),
+    '1222': S_(be.filter(x => ilde(x) && x.nov === 'Mədaxil' && x.kateqoriya === 'Digər gəlir'), x => num(x.mebleg)),
     '1226.1': S_(eh, x => num(x.hesablanan)), '1226.2': S_(eh, x => num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren)),
     '1226.4': MQ.maya, '1226.5.1.2': r2(num(A.icare_aylik) * 12), '1227': bkat('Kredit faizi') };
   BEYAN_XERC.forEach(([k]) => { L[k] = r2((L[k] || 0) + S_(XL.filter(x => x.kod === k), x => x.m)); });
   L['1226.13'] = r2(L['1226.13'] + bkat('Bank xərci')); L['1236'] = r2(L['1236'] + bkat('Digər xərc') + S_(setir, x => x.gomr));
   const MENBE = { '1200.1.1': 'Aylıq satış (ƏDV-siz)', '1200.1.2': 'gedən qaimələr', '1200.2': 'gedən qaimələr (xidmət)', '1222': 'bank: Digər gəlir', '1226.1': 'Əmək haqqı cədvəli',
     '1226.2': 'işəgötürənin DSMF, işsizlik, tibbi', '1226.4': `mal qalığı: ${fmt(num(evvel), 2)} + ${fmt(MQ.alis, 2)} − ${fmt(MQ.son, 2)}`, '1226.5.1.2': 'Ayarlar: aylıq icarə × 12',
-    '1227': 'bank: Kredit faizi', '1226.13': 'xidmət qaimələri + bank xərci', '1236': 'xidmət qaimələri, bank: Digər xərc, gömrük' };
+    '1227': 'bank: Kredit faizi', '1226.13': 'xidmət qaimələri + bank xərci', '1236': 'xidmət qaimələri, bank: Digər xərc, gömrük', '1232': 'xidmət qaimələri (təmir)', '1233': 'xidmət qaimələri (nəqliyyat)',
+    '1234': 'xidmət qaimələri (sığorta)' };
+  ['1226.5.1.1', '1226.7', '1226.8', '1226.9', '1226.10', '1226.11', '1226.12', '1226.14', '1226.15'].forEach(k => { MENBE[k] = MENBE[k] || 'xidmət qaimələri'; });
+  const menbe = k => { const au = C.auto[k]; return typeof au === 'function' ? ({ '1224.8': 'Əlavə 3, sətir 28', '1242': 'Əlavə 3, sətir 34', '219.4': 'Əlavə 5, sətir 29', '238': 'Əlavə 5, sətir 41',
+    '225': 'Əlavə 3 (aşağıda)', '244.2': 'Əlavə 7 (aşağıda)' })[k] || '' : MENBE[au] || ''; };
   const O = (() => { try { return JSON.parse(A['beyan_' + il] || '{}'); } catch (_) { return {}; } })();
-  // Əlavə 1: ilin əvvəlinə və sonuna qalıqlar
+  // Əlavə 1 üçün qalıqlar və dövriyyələr
   const qIst = new Map(qAll.map(x => [x.id, x.istiqamet]));
-  const borc = (ist, d) => { const M = new Map(); qAll.filter(x => x.istiqamet === ist && x.tarix <= d).forEach(x => M.set(x.voen || x.id, (M.get(x.voen || x.id) || 0) + num(x.esas) + num(x.edv) + num(x.edvsiz)));
+  const borc = (ist, d) => { const M = new Map(); qAll.filter(x => x.istiqamet === ist && x.tarix <= d).forEach(x => M.set(x.voen || x.id, (M.get(x.voen || x.id) || 0) + tam(x)));
     const vq = new Map(qAll.map(x => [x.id, x.voen || x.id])); oAll.filter(o => o.istiqamet === ist && o.tarix <= d).forEach(o => { const k = vq.get(o.qaime_id); M.set(k, (M.get(k) || 0) - num(o.mebleg)); });
     return r2([...M.values()].filter(v => v > 0.004).reduce((t, v) => t + v, 0)); };
-  const pul = d => r2(bh.filter(h => h.valyuta === 'AZN' && !h.edv_depozit).reduce((t, h) => t + num(h.ilkin_qaliq)
-    + be.filter(x => x.hesab_id === h.id && x.tarix <= d).reduce((s, x) => s + (x.nov === 'Mədaxil' ? num(x.mebleg) : -num(x.mebleg)), 0)
-    + oAll.filter(o => o.hesab_id === h.id && o.tarix <= d).reduce((s, o) => s + (qIst.get(o.qaime_id) === 'geden' ? num(o.mebleg) : -num(o.mebleg)), 0), 0));
-  const kec = `${il - 1}-12-31`;
-  const E1 = { esasA: num(O.e1_esas_a), esasS: num(O.e1_esas_s), kapA: num(O.e1_kap_a), kapS: num(O.e1_kap_s),
-    malA: num(evvel), malD: MQ.alis, malT: MQ.maya, malS: MQ.son, pulA: pul(kec), pulS: pul(b), debA: borc('geden', kec), debS: borc('geden', b), krA: borc('gelen', kec), krS: borc('gelen', b) };
+  const hes = bh.filter(h => h.valyuta === 'AZN' && !h.edv_depozit), hesId = new Set(hes.map(h => h.id));
+  const pul = d => r2(hes.reduce((t, h) => t + num(h.ilkin_qaliq), 0) + S_(be.filter(x => hesId.has(x.hesab_id) && x.tarix <= d), x => x.nov === 'Mədaxil' ? num(x.mebleg) : -num(x.mebleg))
+    + S_(oAll.filter(o => hesId.has(o.hesab_id) && o.tarix <= d), o => qIst.get(o.qaime_id) === 'geden' ? num(o.mebleg) : -num(o.mebleg)));
+  const pulD = r2(S_(be.filter(x => hesId.has(x.hesab_id) && ilde(x) && x.nov === 'Mədaxil'), x => num(x.mebleg)) + S_(oAll.filter(o => hesId.has(o.hesab_id) && ilde(o) && qIst.get(o.qaime_id) === 'geden'), o => num(o.mebleg)));
+  const kec = `${il - 1}-12-31`, kr = be.filter(x => x.kateqoriya === 'Kredit / borc');
+  const axin = (a0, d, s) => ({ a: a0, d, t: r2(a0 + d - s) });
+  const Q = { mal: { a: num(evvel), d: MQ.alis, t: MQ.maya }, pul: axin(pul(kec), pulD, pul(b)),
+    deb: axin(borc('geden', kec), S_(qm.filter(x => x.istiqamet === 'geden'), tam), borc('geden', b)),
+    kred: axin(borc('gelen', kec), S_(qm.filter(x => x.istiqamet === 'gelen'), tam), borc('gelen', b)),
+    bank: { a: S_(kr.filter(x => x.tarix <= kec), x => x.nov === 'Mədaxil' ? num(x.mebleg) : -num(x.mebleg)), d: S_(kr.filter(x => ilde(x) && x.nov === 'Mədaxil'), x => num(x.mebleg)),
+      t: S_(kr.filter(x => ilde(x) && x.nov === 'Məxaric'), x => num(x.mebleg)) } };
+  const E1MENBE = { mal: 'mal qalığı (Mənfəət / Zərər)', pul: 'bank və kassa', deb: 'gedən qaimələr və ödənişlər', kred: 'gələn qaimələr və ödənişlər', bank: 'bank: Kredit / borc',
+    budce: 'ödənilməli vergi', menfeet: 'ilin xalis mənfəəti' };
+  const e1Menbe = Object.fromEntries(Object.entries(C.e1k).map(([k, kod]) => [kod, E1MENBE[k]]));
+  const inp = (key, ph, wd = 150) => `<input class="in" data-bk="${key}" value="${O[key] != null && O[key] !== '' ? esc(O[key]) : ''}" placeholder="${ph}" style="text-align:right;padding:4px 8px;width:${wd}px${O[key] != null && O[key] !== '' ? ';border-color:#c96a0c' : ''}">`;
   const ciz = () => {
-    const g = fs ? beyanHesabla(L, O) : menfeetHesabla(L, O);
-    // hüquqi şəxsdə ilin sonuna kapital = əvvəl + ilin xalis mənfəəti (vergidən sonra), əl ilə yazılmayıbsa
-    const kapAvto = fs ? 0 : r2(E1.kapA + g('1225') - g('1240') - g('1250'));
-    E1.kapS = O.e1_kap_s != null && O.e1_kap_s !== '' ? num(O.e1_kap_s) : kapAvto;
-    const akA = r2(E1.esasA + E1.malA + E1.debA + E1.pulA), akS = r2(E1.esasS + E1.malS + E1.debS + E1.pulS), budS = g('1250');
-    const digA = r2(akA - E1.kapA - E1.krA), digS = r2(akS - E1.kapS - E1.krS - budS);
+    const ext = { O }, g = beyanCalc(C.list, C.pfx, C.auto, C.formul, L, O, ext, C.kod), gz = beyanCalc(C.guz.list, C.guz.pfx, C.guz.auto, C.guz.formul, L, O, ext);
+    ext.main = g; ext.guz = gz;
+    const vergi = g('1250'), np = r2(g('1225') - g('1240') - vergi), k1 = C.e1k;
+    const AU = { [k1.mal]: Q.mal, [k1.pul]: Q.pul, [k1.deb]: Q.deb, [k1.kred]: Q.kred, [k1.bank]: Q.bank, [k1.budce]: { d: vergi } };
+    if (k1.menfeet) AU[k1.menfeet] = { d: Math.max(0, np), s: Math.max(0, -np) };
+    const e1 = beyanE1(C.e1, O, AU);
     let hamisi = false; try { hamisi = localStorage.getItem('beyan_hamisi') === '1'; } catch (_) {}
-    const doluM = r => O[r.key] != null && O[r.key] !== '' || g(r.gk) !== 0;
-    const rows = beyanSet(fs).map(([k, ad, n]) => !n ? { h: ad } : fs ? { key: k, kod: k, gk: k, ad, n, der: 0, auto: num(L[k]), mb: MENBE[k] }
-      : { key: 'm' + k, kod: k, gk: k, ad, n, der: k.split('.').length - 1, auto: n === 'a' ? num(L[BEYAN_AUTO_M[k]]) : 0, mb: MENBE[BEYAN_AUTO_M[k]] });
-    if (!fs) rows.forEach(r => { if (!r.h) r.gizli = !hamisi && !BEYAN_ESAS_M.has(r.kod) && !doluM(r); });
-    const gizliSay = rows.filter(r => r.gizli).length;
+    const esas = new Set(C.esas.split(' ')), e1esas = new Set(C.e1esas.split(' '));
+    const doldu = key => O[key] != null && O[key] !== '';
+    let gizliSay = 0;
+    // bəyannamə və güzəşt əlavəsi sətirləri — eyni cədvəl
+    const setirler = (list, pfx, gg, es) => list.map(([k, ad, n]) => {
+      if (!n) return `<tr class="bh"><td colspan="4">${ad}</td></tr>`;
+      const key = pfx + k, gor = hamisi || es(k) || doldu(key) || gg(k) !== 0;
+      if (!gor) { gizliSay++; return ''; }
+      const hes_ = 'cfr'.includes(n), avt = n === 'a' ? gg.avto(k) : 0;
+      return `<tr class="${hes_ ? 'cem' : ''}"><td class="muted">${k}</td><td style="padding-left:${10 + (k.split('.').length - 1) * 16}px">${ad}</td>
+        <td class="n">${hes_ || !w ? `<b>${n === 'r' ? gg(k) : fmt(gg(k), 2)}</b>` : inp(key, fmt(avt, 2))}</td>
+        <td class="hide-m muted" style="font-size:12px">${n === 'e' ? 'əl ilə' : n === 'i' ? 'o cümlədən (cəmə düşmür)' : n !== 'a' ? '' : doldu(key) ? `əl ilə dəyişib · avtomatik ${fmt(avt, 2)} <a href="#" data-bsif="${key}">qaytar</a>` : (pfx === C.guz.pfx ? (O.mikro === '1' ? 'mikro: 75%' : 'mikro deyil') : menbe(k))}</td></tr>`; }).join('');
+    const esG = k => esas.has(k), esZ = k => C.guz.list.some(x => x[0] === k && x[2] === 'f') || k === C.guz.mikro;
+    const anaCed = setirler(C.list, C.pfx, g, esG), guzCed = setirler(C.guz.list, C.guz.pfx, gz, esZ);
+    const e1Ced = C.e1.map(([k, ad, n]) => {
+      const x = e1(k), sifir = ['son', ...E1_SUT].every(c => !x[c]), elle = E1_SUT.some(c => doldu(`e1:${k}:${c}`));
+      if (!hamisi && !e1esas.has(k) && sifir && !elle) { gizliSay++; return ''; }
+      const hes_ = n === 'c' || n === 'p', au = AU[k] || {};
+      const xana = c => hes_ || !w ? (hes_ ? `<b>${fmt(x[c], 2)}</b>` : fmt(x[c], 2)) : inp(`e1:${k}:${c}`, fmt(num(au[c]), 2), 105);
+      return `<tr class="${hes_ ? 'cem' : ''}"><td class="muted">${k}</td><td style="padding-left:${10 + (k.split('.').length - 1) * 14}px;min-width:220px">${ad}${n === 'p' ? '<div class="cell-sub">balansı bağlayan qalıq</div>' : e1Menbe[k] ? `<div class="cell-sub">${e1Menbe[k]}</div>` : n === 'i' ? '<div class="cell-sub">o cümlədən</div>' : ''}</td>
+        ${E1_SUT.map(c => `<td class="n">${xana(c)}</td>`).join('')}<td class="n"><b>${fmt(x.son, 2)}</b></td></tr>`; }).join('');
+    const oby = Array.isArray(O.obyekt) ? O.obyekt : [], xb = Array.isArray(O.xbank) ? O.xbank : [];
+    const sirali = (arr, sah, ad) => `<table class="t" data-flt="0"><thead><tr>${sah.map(s => `<th>${s[1]}</th>`).join('')}${w ? '<th></th>' : ''}</tr></thead><tbody>
+      ${arr.map((r, i) => `<tr>${sah.map(s => `<td>${w ? `<input class="in" data-sl="${ad}:${i}:${s[0]}" value="${esc(r[s[0]] || '')}" style="padding:4px 8px${s[2] ? ';text-align:right;width:130px' : ''}">` : esc(r[s[0]] || '')}</td>`).join('')}
+        ${w ? `<td style="width:40px"><button class="btn sm" data-slsil="${ad}:${i}" title="Sil">✕</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${sah.length + 1}" class="muted">Yoxdur</td></tr>`}</tbody></table>
+      ${w ? `<button class="btn sm" data-slyeni="${ad}" style="margin-top:8px">+ Sətir</button>` : ''}`;
+    const OBY = [['ad', 'Obyektin adı və ünvanı'], ['deyer', 'Təqdim edilmiş malların (işlərin, xidmətlərin) dəyəri', 1], ['hasilat', 'Əldə edilmiş hasilat', 1]];
+    const XB = [['bank', 'Bankın adı'], ['olke', 'Ölkə'], ['hesab', 'Hesab nömrəsi'], ['valyuta', 'Valyuta']];
     $('#page').innerHTML = `
-      ${fs ? '' : `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn" id="bham">${hamisi ? 'Yalnız əsas və dolu sətirlər' : `Bütün sətirlər (${gizliSay} gizli)`}</button></div>`}
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn" id="bham">${hamisi ? 'Yalnız əsas və dolu sətirlər' : 'Bütün sətirlər'}</button></div>
       <div class="grid kpis">
-        <div class="card kpi"><div class="lbl">Ümumi gəlir (${beyanKod(fs, '1225')})</div><div class="val">${man(g('1225'))}</div></div>
-        <div class="card kpi"><div class="lbl">Çıxılan xərclər (${beyanKod(fs, '1240')})</div><div class="val">${man(g('1240'))}</div></div>
-        <div class="card kpi"><div class="lbl">${g('1243') > 0 ? `Zərər (${beyanKod(fs, '1243')})` : `Vergiyə cəlb olunan ${fs ? 'gəlir' : 'mənfəət'} (${beyanKod(fs, '1245')})`}</div><div class="val ${g('1243') > 0 ? 'neg' : ''}">${man(g('1243') > 0 ? g('1243') : g('1245'))}</div></div>
-        <div class="card kpi"><div class="lbl">Ödənilməli vergi (${beyanKod(fs, '1250')})</div><div class="val">${man(g('1250'))}</div><div class="cmp">son tarix 31.03.${il + 1}</div></div></div>
+        <div class="card kpi"><div class="lbl">Ümumi gəlir (${C.kod['1225'] || '1225'})</div><div class="val">${man(g('1225'))}</div></div>
+        <div class="card kpi"><div class="lbl">Çıxılan xərclər (${C.kod['1240'] || '1240'})</div><div class="val">${man(g('1240'))}</div></div>
+        <div class="card kpi"><div class="lbl">${g('1243') > 0 ? `Zərər (${C.kod['1243'] || '1243'})` : `Vergiyə cəlb olunan ${fs ? 'gəlir' : 'mənfəət'} (${C.kod['1245'] || '1245'})`}</div><div class="val ${g('1243') > 0 ? 'neg' : ''}">${man(g('1243') > 0 ? g('1243') : g('1245'))}</div></div>
+        <div class="card kpi"><div class="lbl">Ödənilməli vergi (${C.kod['1250'] || '1250'})</div><div class="val">${man(vergi)}</div><div class="cmp">son tarix 31.03.${il + 1}</div></div></div>
       <div class="tbl-wrap" style="margin-top:16px"><table class="t beyan" data-flt="0"><thead><tr><th style="width:90px">Sətir</th><th>Göstərici</th><th class="n" style="width:170px">Məbləğ, ₼</th><th class="hide-m">Mənbə</th></tr></thead><tbody>
-        ${rows.map(r => r.h ? `<tr class="bh"><td colspan="4">${r.h}</td></tr>` : r.gizli ? '' : `<tr class="${'cfr'.includes(r.n) ? 'cem' : ''}"><td class="muted">${r.kod}</td><td style="padding-left:${10 + r.der * 16}px">${r.ad}</td>
-          <td class="n">${'cfr'.includes(r.n) || !w ? `<b>${r.n === 'r' ? g(r.gk) : fmt(g(r.gk), 2)}</b>` : `<input class="in" data-bk="${r.key}" value="${O[r.key] != null && O[r.key] !== '' ? esc(O[r.key]) : ''}" placeholder="${fmt(r.auto, 2)}" style="text-align:right;padding:4px 8px;width:150px${O[r.key] != null && O[r.key] !== '' ? ';border-color:#c96a0c' : ''}">`}</td>
-          <td class="hide-m muted" style="font-size:12px">${r.n === 'e' ? 'əl ilə' : r.n === 'i' ? 'o cümlədən (cəmə düşmür)' : r.n !== 'a' ? '' : O[r.key] != null && O[r.key] !== '' ? `əl ilə dəyişib · avtomatik ${fmt(r.auto, 2)} <a href="#" data-bsif="${r.key}">qaytar</a>` : r.mb || ''}</td></tr>`).join('')}
-      </tbody></table></div>
+        ${anaCed}</tbody></table></div>
       ${XL.length ? `<div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 4px">Xidmət xərclərinin maddələri</h3>
         <p class="muted" style="font-size:12.5px;margin:0 0 10px">Gələn xidmət qaimələri kontragent üzrə bəyannamənin sətirlərinə bölünür. Proqram adına görə təxmin edir — yoxlayın, lazım olsa dəyişin.</p>
         <table class="t" data-flt="0"><tbody>${XL.map((x, i) => `<tr><td>${esc(qisaAd(x.ad))}<div class="cell-sub">${esc(x.voen || '')}</div></td><td class="n">${fmt(x.m, 2)}</td>
-          <td style="width:280px">${w ? `<select class="in" data-xm="${i}" style="padding:4px 8px">${BEYAN_XERC.map(([kk, t]) => `<option value="${kk}" ${x.kod === kk ? 'selected' : ''}>${fs ? kk : (Object.entries(BEYAN_AUTO_M).find(z => z[1] === kk) || [kk])[0]} — ${t}</option>`).join('')}</select>` : x.kod}${x.texmin ? '<div class="cell-sub">təxmini</div>' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <td style="width:280px">${w ? `<select class="in" data-xm="${i}" style="padding:4px 8px">${BEYAN_XERC.map(([kk, t]) => `<option value="${kk}" ${x.kod === kk ? 'selected' : ''}>${(Object.entries(C.auto).find(z => z[1] === kk) || [kk])[0]} — ${t}</option>`).join('')}</select>` : x.kod}${x.texmin ? '<div class="cell-sub">təxmini</div>' : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 4px">Əlavə № 1 — aktivlər, öhdəliklər və kapital</h3>
-        <p class="muted" style="font-size:12.5px;margin:0 0 10px">Mal, pul, debitor və kreditor qalıqları proqramdan hesablanır; əsas vəsaitləri və kapitalı yazın. "Digər öhdəliklər" balansı bağlayan qalıqdır.</p>
-        <table class="t" data-flt="0"><thead><tr><th>Göstərici</th><th class="n">İlin əvvəlinə</th><th class="n">Daxil olub</th><th class="n">Təqdim edilib</th><th class="n">İlin sonuna</th></tr></thead><tbody>
-          <tr><td>1.1. Əsas vəsaitlər</td><td class="n">${w ? `<input class="in" data-bk="e1_esas_a" value="${esc(O.e1_esas_a || '')}" placeholder="0,00" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.esasA, 2)}</td><td></td><td></td><td class="n">${w ? `<input class="in" data-bk="e1_esas_s" value="${esc(O.e1_esas_s || '')}" placeholder="0,00" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.esasS, 2)}</td></tr>
-          <tr><td>1.3.2. Mallar</td><td class="n">${fmt(E1.malA, 2)}</td><td class="n">${fmt(E1.malD, 2)}</td><td class="n">${fmt(E1.malT, 2)}</td><td class="n">${fmt(E1.malS, 2)}</td></tr>
-          <tr><td>1.4. Debitor borcları</td><td class="n">${fmt(E1.debA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.debS, 2)}</td></tr>
-          <tr><td>1.5. Pul vəsaitləri</td><td class="n">${fmt(E1.pulA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.pulS, 2)}</td></tr>
-          <tr class="cem"><td><b>1. CƏMİ AKTİVLƏR</b></td><td class="n"><b>${fmt(akA, 2)}</b></td><td></td><td></td><td class="n"><b>${fmt(akS, 2)}</b></td></tr>
-          <tr><td>2.1. ${fs ? 'Kapital' : 'Cəmi kapital (nizamnamə kapitalı + bölüşdürülməmiş mənfəət)'}</td><td class="n">${w ? `<input class="in" data-bk="e1_kap_a" value="${esc(O.e1_kap_a || '')}" placeholder="0,00" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.kapA, 2)}</td><td></td><td></td><td class="n">${w ? `<input class="in" data-bk="e1_kap_s" value="${esc(O.e1_kap_s || '')}" placeholder="${fmt(kapAvto, 2)}" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.kapS, 2)}</td></tr>
-          <tr><td>${fs ? '2.3' : '2.2.1.5'}. ${fs ? 'Kreditor borcları (təchizatçılar)' : 'Sair kreditor borcları (təchizatçılar)'}</td><td class="n">${fmt(E1.krA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.krS, 2)}</td></tr>
-          <tr><td>${fs ? '2.3.3' : '2.2.1.3'}. Dövlət büdcəsinə vergi öhdəlikləri</td><td class="n">0,00</td><td></td><td></td><td class="n">${fmt(budS, 2)}</td></tr>
-          <tr><td>${fs ? '2.5' : '2.2.3'}. Digər öhdəliklər</td><td class="n">${fmt(digA, 2)}</td><td></td><td></td><td class="n">${fmt(digS, 2)}</td></tr>
-          <tr class="cem"><td><b>2. CƏMİ KAPİTAL VƏ ÖHDƏLİKLƏR</b></td><td class="n"><b>${fmt(akA, 2)}</b></td><td></td><td></td><td class="n"><b>${fmt(akS, 2)}</b></td></tr></tbody></table></div>
+        <p class="muted" style="font-size:12.5px;margin:0 0 10px">Mal, pul, debitor və kreditor borcları, bank kreditləri və büdcəyə vergi borcu proqramdan dolur; əsas vəsaitləri, kapitalı və digər sətirləri yazın. Sonuna qalıq özü hesablanır. "Digər öhdəliklər" balansı bağlayan qalıqdır.</p>
+        <div style="overflow-x:auto"><table class="t beyan" data-flt="0"><thead><tr><th>Sətir</th><th>Göstərici</th><th class="n">İlin əvvəlinə</th><th class="n">Daxil olub</th><th class="n">Təqdim edilib</th><th class="n">Silinib</th><th class="n">Ləğv edilib</th><th class="n">İlin sonuna</th></tr></thead><tbody>
+          ${e1Ced}</tbody></table></div></div>
+      <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 4px">Əlavə № ${C.guz.no} — azadolmalar və güzəştlər</h3>
+        <p class="muted" style="font-size:12.5px;margin:0 0 10px">Cəmlər bəyannaməyə özü keçir (${fs ? '1224.8 və 1242' : '219.4 və 238'}).</p>
+        <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;font-size:13.5px"><input type="checkbox" id="bmikro" ${O.mikro === '1' ? 'checked' : ''} ${w ? '' : 'disabled'}>
+          ${fs ? 'Mikro sahibkarlıq subyektiyəm — gəlirin 75%-i vergidən azaddır (VM 102.1.30)' : 'Mikro sahibkarlıq subyektiyik: orta aylıq işçi sayı azı 3, DSMF borcu yoxdur — mənfəətin 75%-i vergidən azaddır (VM 106.1.20)'}</label>
+        <table class="t beyan" data-flt="0"><thead><tr><th style="width:60px">Sətir</th><th>Göstərici</th><th class="n" style="width:170px">Məbləğ, ₼</th><th class="hide-m">Mənbə</th></tr></thead><tbody>${guzCed}</tbody></table></div>
+      <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 4px">Əlavə № ${C.obyNo} — obyektlər</h3>
+        <p class="muted" style="font-size:12.5px;margin:0 0 10px">Fəaliyyət göstərdiyiniz obyektlər (mağaza, anbar, sex). Yoxdursa, boş qalır.</p>${sirali(oby, OBY, 'obyekt')}</div>
+      ${fs ? '' : `<div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Digər əlavələr</h3>
+        <div class="row3"><div class="field"><label class="f">Əlavə № 3 — cəmi ümidsiz borc (→ 225)</label>${inp('m3_1', '0,00', 160)}</div>
+          <div class="field"><label class="f">Əlavə № 7 — xaricdə ödənilmiş vergi (→ 244.2)</label>${inp('m7_1', '0,00', 160)}</div>
+          <div class="field"><label class="f">Əlavə № 7 — xaricdə əldə edilmiş gəlir / xərc</label><div style="display:flex;gap:6px">${inp('m7_2', 'gəlir', 110)}${inp('m7_3', 'xərc', 110)}</div></div></div>
+        <h4 style="margin:14px 0 6px">Əlavə № 2 — xaricdə olan bank hesabları</h4>${sirali(xb, XB, 'xbank')}</div>`}
       <p class="muted" style="font-size:12.5px">Bu, bəyannaməni doldurmaq üçün hazırlıq hesabatıdır: rəqəmləri e-taxes-də "E-bəyannamə" bölməsindəki formaya köçürün. Mal xərci kimi alış yox, satılmış malın dəyəri çıxılır (<a href="#/mz?il=${il}">Mənfəət / Zərər → Mal qalığı</a>).</p>`;
-    $$('[data-bk]').forEach(inp => inp.onchange = async () => {
-      const v = inp.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
-      if (v) O[inp.dataset.bk] = v; else delete O[inp.dataset.bk];
-      if (inp.dataset.bk.startsWith('e1_')) { E1.esasA = num(O.e1_esas_a); E1.esasS = num(O.e1_esas_s); E1.kapA = num(O.e1_kap_a); E1.kapS = num(O.e1_kap_s); }
-      try { await ayarYaz(A, 'beyan_' + il, JSON.stringify(O)); S.cache.ayar = null; ciz(); } catch (er) { fail(er); } });
-    if ($('#bham')) $('#bham').onclick = () => { try { localStorage.setItem('beyan_hamisi', hamisi ? '0' : '1'); } catch (_) {} ciz(); };
-    $$('[data-bsif]').forEach(x => x.onclick = async e => { e.preventDefault(); delete O[x.dataset.bsif]; try { await ayarYaz(A, 'beyan_' + il, JSON.stringify(O)); S.cache.ayar = null; ciz(); } catch (er) { fail(er); } });
+    if (!hamisi && gizliSay) $('#bham').textContent = `Bütün sətirlər (${gizliSay} gizli)`;
+    const yaz = async () => { try { await ayarYaz(A, 'beyan_' + il, JSON.stringify(O)); S.cache.ayar = null; ciz(); } catch (er) { fail(er); } };
+    $$('[data-bk]').forEach(el => el.onchange = () => {
+      const v = el.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
+      if (v) O[el.dataset.bk] = v; else delete O[el.dataset.bk]; yaz(); });
+    $$('[data-sl]').forEach(el => el.onchange = () => { const [ad, i, s] = el.dataset.sl.split(':'); O[ad][+i][s] = el.value.trim(); yaz(); });
+    $$('[data-slyeni]').forEach(el => el.onclick = () => { const ad = el.dataset.slyeni; O[ad] = Array.isArray(O[ad]) ? O[ad] : []; O[ad].push({}); yaz(); });
+    $$('[data-slsil]').forEach(el => el.onclick = () => { const [ad, i] = el.dataset.slsil.split(':'); O[ad].splice(+i, 1); yaz(); });
+    $('#bmikro').onchange = e => { if (e.target.checked) O.mikro = '1'; else delete O.mikro; yaz(); };
+    $('#bham').onclick = () => { try { localStorage.setItem('beyan_hamisi', hamisi ? '0' : '1'); } catch (_) {} ciz(); };
+    $$('[data-bsif]').forEach(x => x.onclick = e => { e.preventDefault(); delete O[x.dataset.bsif]; yaz(); });
     $$('[data-xm]').forEach(sel => sel.onchange = async () => {
       const x = XL[+sel.dataset.xm]; if (!x.voen) return toast('VÖEN-siz kontragentin maddəsini saxlamaq olmur');
       XM[x.voen] = sel.value; try { await ayarYaz(A, 'xerc_madde', JSON.stringify(XM)); S.cache.ayar = null; route(); } catch (er) { fail(er); } });
-    $('#bpdf').onclick = () => beyanPdf({ A, il, fs, basliq, g, E1, akA, akS, digA, digS, budS });
+    $('#bpdf').onclick = () => beyanPdf({ A, il, fs, C, basliq, g, gz, e1, oby, xb, O });
   };
   ciz();
 }
 // Bəyannamə — rəsmi formaya bənzər çap (çap pəncərəsində "PDF kimi saxla")
-function beyanPdf({ A, il, fs, basliq, g, E1, akA, akS, digA, digS, budS }) {
+function beyanPdf({ A, il, fs, C, basliq, g, gz, e1, oby, xb, O }) {
   const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
-  const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad;
-  const set = beyanSet(fs).map(([k, t, n]) => !n ? `</tbody></table><div class="hs">${t}</div><table><thead><tr><th>Göstəricilər</th><th class="m">${fs ? 'Sahibkarlıq fəaliyyəti üzrə, məbləğ manatla' : 'Məbləğ, manatla'}</th></tr></thead><tbody>`
-    : `<tr class="${'cfr'.includes(n) && !k.includes('.') ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${g(k) ? (n === 'r' ? g(k) : f(g(k))) : ''}</td></tr>`).join('');
-  const e1 = (t, a, d, tq, s, b) => `<tr class="${b ? 'b' : ''}"><td>${t}</td><td class="m">${f(a)}</td><td class="m">${d == null ? '' : f(d)}</td><td class="m">${tq == null ? '' : f(tq)}</td><td class="m">${f(s)}</td></tr>`;
+  const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, el = basliq.replace('bəyannaməsi', 'bəyannaməsinə');
+  const sut = fs ? 'Sahibkarlıq fəaliyyəti üzrə, məbləğ manatla' : 'Məbləğ, manatla';
+  const set = (list, gg) => list.map(([k, t, n]) => !n ? `</tbody></table><div class="hs">${t}</div><table><thead><tr><th>Göstəricilər</th><th class="m">${sut}</th></tr></thead><tbody>`
+    : `<tr class="${'cfr'.includes(n) && !k.includes('.') ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${gg(k) ? (n === 'r' ? gg(k) : f(gg(k))) : ''}</td></tr>`).join('');
+  const bas = no => `<div class="pb"></div><h1 style="font-size:18px">${el} Əlavə № ${no}</h1>
+    <table class="info"><tr><td>VÖEN</td><td>${esc(A.firma_voen || '')}</td></tr><tr><td>Vergi dövrü</td><td>${il}</td></tr></table>`;
+  const e1s = C.e1.map(([k, t, n]) => { const x = e1(k); return `<tr class="${n === 'c' && !k.includes('.') ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${f(x.a)}</td><td class="m">${x.d ? f(x.d) : ''}</td>
+    <td class="tq">təqdim edilmişdir <span>${x.t ? f(x.t) : ''}</span><br>silinmişdir <span>${x.s ? f(x.s) : ''}</span><br>ləğv edilmişdir <span>${x.l ? f(x.l) : ''}</span></td><td class="m">${f(x.son)}</td></tr>`; }).join('');
+  const guzVar = C.guz.list.some(([k, , n]) => n && n !== 'f' && gz(k));
+  const cedvel = (arr, sah) => `<table><thead><tr>${sah.map(s => `<th>${s[1]}</th>`).join('')}</tr></thead><tbody>${arr.map(r => `<tr>${sah.map(s => `<td class="${s[2] ? 'm' : ''}">${esc(r[s[0]] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(ad)} — ${basliq} ${il}</title><style>
     body{font:12px/1.4 "Times New Roman",serif;color:#000;margin:28px}h1{text-align:center;font-size:22px;margin:0 0 18px}
     .bl{border:1px solid #000;background:#eee;text-align:center;font-weight:700;font-size:15px;padding:4px;margin:16px 0 8px}.hs{border:1px solid #000;background:#eee;text-align:center;font-weight:700;padding:3px;margin:14px 0 6px}
-    table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 6px;vertical-align:top}th{font-size:11px}.m{width:150px;text-align:right;white-space:nowrap}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 6px;vertical-align:top}th{font-size:11px}.m{width:120px;text-align:right;white-space:nowrap}
+    td.tq{width:190px;font-size:11px;line-height:1.5}td.tq span{float:right}
     tr.b td{font-weight:700}.info td{border:0;padding:2px 6px}.info td:first-child{font-weight:700;width:260px}.qeyd{margin-top:24px;font-size:11px;color:#444}
     @page{size:A4;margin:14mm}.pb{page-break-before:always}</style></head><body>
     <h1>${basliq}</h1>
     <div class="bl">Bölmə 1. Vergi ödəyicisi haqqında ümumi məlumat</div>
     <table class="info"><tr><td>Vergi dövrü</td><td>${il}</td></tr><tr><td>VÖEN</td><td>${esc(A.firma_voen || '')}</td></tr><tr><td>Vergi ödəyicisinin adı</td><td>${esc(ad)}</td></tr>
       ${A.firma_unvan ? `<tr><td>Ünvan</td><td>${esc(A.firma_unvan)}</td></tr>` : ''}<tr><td>Uçot metodu</td><td>hesablama metodu</td></tr></table>
-    <div class="bl">Bölmə 2. Verginin hesablanması</div><table><tbody>${set}</tbody></table>
-    <div class="pb"></div><h1 style="font-size:18px">${basliq.replace('bəyannaməsi', 'bəyannaməsinə')} Əlavə № 1</h1>
-    <table class="info"><tr><td>VÖEN</td><td>${esc(A.firma_voen || '')}</td></tr><tr><td>Vergi dövrü</td><td>${il}</td></tr></table>
-    <div class="bl">Bölmə 2. Vergi uçotunun məqsədləri üçün aktivlər, öhdəliklər və kapitallar barədə məlumat</div>
-    <table><thead><tr><th>Göstəricilər</th><th class="m">Hesabat dövrünün əvvəlinə</th><th class="m">Dövr ərzində daxil olmuşdur</th><th class="m">Təqdim edilmişdir</th><th class="m">Hesabat dövrünün sonuna</th></tr></thead><tbody>
-      ${e1('1. CƏMİ AKTİVLƏR', akA, null, null, akS, 1)}${e1('1.1. Əsas vəsaitlərin dəyəri', E1.esasA, null, null, E1.esasS)}${e1('1.3. Ehtiyatlar — 1.3.2. Mallar', E1.malA, E1.malD, E1.malT, E1.malS)}
-      ${e1('1.4. Debitor borcları', E1.debA, null, null, E1.debS)}${e1('1.5. Pul vəsaitləri', E1.pulA, null, null, E1.pulS)}
-      ${e1('2. CƏMİ KAPİTAL VƏ ÖHDƏLİKLƏR', akA, null, null, akS, 1)}${e1('2.1. ' + (fs ? 'Kapital' : 'Cəmi kapital'), E1.kapA, null, null, E1.kapS)}${e1(fs ? '2.3. Kreditor borcları' : '2.2.1. Kreditor borcları', E1.krA, null, null, r2(E1.krS + budS))}
-      ${e1((fs ? '2.3.3' : '2.2.1.3') + '. Dövlət büdcəsinə vergi öhdəlikləri', 0, null, null, budS)}${e1((fs ? '2.5' : '2.2.3') + '. Digər öhdəliklər', digA, null, null, digS)}</tbody></table>
+    <div class="bl">Bölmə 2. Verginin hesablanması</div><table><tbody>${set(C.list, g)}</tbody></table>
+    ${bas(1)}<div class="bl">Bölmə 2. Vergi uçotunun məqsədləri üçün aktivlər, öhdəliklər və kapitallar barədə məlumat</div>
+    <table><thead><tr><th>Göstəricilər</th><th class="m">Hesabat dövrünün əvvəlinə, manatla</th><th class="m">Dövr ərzində daxil olmuşdur, manatla</th><th>Təqdim edilmişdir, silinmiş, ləğv edilmişdir, manatla</th><th class="m">Hesabat dövrünün sonuna, manatla</th></tr></thead><tbody>${e1s}</tbody></table>
+    ${!fs && xb.length ? `${bas(2)}<div class="bl">Bölmə 2. Vergi ödəyicisinin xaricdə olan bank hesabları barədə məlumat</div>${cedvel(xb, [['bank', 'Bankın adı'], ['olke', 'Ölkə'], ['hesab', 'Hesab nömrəsi'], ['valyuta', 'Valyuta']])}` : ''}
+    ${!fs && num(O.m3_1) ? `${bas(3)}<div class="bl">Bölmə 2. Vergi ödəyicisinin ümidsiz borcları barədə məlumat</div><table><tr class="b"><td>CƏMİ ÜMİDSİZ BORC MƏBLƏĞİ</td><td class="m">${f(num(O.m3_1))}</td></tr></table>` : ''}
+    ${oby.length ? `${bas(C.obyNo)}<div class="bl">Bölmə 2. Obyektlər barədə məlumat</div>${cedvel(oby, [['ad', 'Obyektin adı və ünvanı'], ['deyer', 'Təqdim edilmiş malların (işlərin, xidmətlərin) dəyəri', 1], ['hasilat', 'Əldə edilmiş hasilat', 1]])}` : ''}
+    ${guzVar ? `${bas(C.guz.no)}<div class="bl">Bölmə 2. Azadolmalar və güzəştlər barədə məlumat</div><table><tbody>${set(C.guz.list, gz)}</tbody></table>` : ''}
+    ${!fs && (num(O.m7_1) || num(O.m7_2) || num(O.m7_3)) ? `${bas(7)}<div class="bl">Bölmə 2. Xarici ölkələrdə əldə edilmiş gəlirlər üzrə ödənilmiş və nəzərə alınan vergi</div>
+      <table><tr><td>Cəmi vergi məbləği</td><td class="m">${f(num(O.m7_1))}</td><td>Cəmi gəlir məbləği</td><td class="m">${f(num(O.m7_2))}</td><td>Cəmi xərc məbləği</td><td class="m">${f(num(O.m7_3))}</td></tr></table>` : ''}
     <p class="qeyd">${esc(CFG.FIRMA_ADI)} proqramında hazırlanıb, ${fd(today())}. Hazırlıq sənədidir: rəsmi bəyannamə e-taxes.gov.az portalında təqdim edilir.</p>
     <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
