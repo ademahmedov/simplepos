@@ -224,7 +224,7 @@ function loginView(msg, rejim) {
   if (rejim === 'giris') form = `
     <div class="seg" id="gnov" style="display:flex;margin:0 0 16px"><button type="button" data-gn="" class="${isciRej ? '' : 'on'}" style="flex:1">Şəxsi hesab</button><button type="button" data-gn="isci" class="${isciRej ? 'on' : ''}" style="flex:1">İşçi girişi</button></div>
     <div class="field" id="kodsah" ${isciRej ? '' : 'hidden'}><label class="f">Şirkət kodu</label><input class="in" name="sk" inputmode="numeric" maxlength="6" value="${esc(kod0)}" placeholder="6 rəqəm" style="letter-spacing:4px;font-weight:600;font-size:16px">
-      <div class="sk-ad" id="skad"></div></div>
+      <div class="cell-sub" style="margin-top:4px">Kodu şirkətin adminindən alın</div></div>
     <div class="field"><label class="f" id="elbl">${isciRej ? 'İstifadəçi adı' : 'E-poçt'}</label><input class="in" type="text" name="e" autocomplete="username" autocapitalize="off" required></div>
     <div class="field"><label class="f">Şifrə</label><input class="in" type="password" name="p" autocomplete="current-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Daxil ol</button>
@@ -303,7 +303,7 @@ function loginView(msg, rejim) {
       const k = f.kod.value.trim().toUpperCase(); kodAd = null;
       if (k.length < 6) { $('#kodinfo').textContent = 'Kodu şirkətin adminindən alın.'; return; }
       try { kodAd = await q(sb.rpc('devet_yoxla', { kod: k })); } catch (_) {}
-      $('#kodinfo').innerHTML = kodAd ? `${BREND ? 'Şirkət' : 'Dükan'}: <b>${esc(kodAd)}</b>` : '<span class="neg">Bu kod tapılmadı</span>';
+      $('#kodinfo').innerHTML = kodAd ? '<span class="pos">✓ Kod düzgündür</span>' : '<span class="neg">Bu kod tapılmadı</span>';
     };
     f.onsubmit = async e => {
       e.preventDefault();
@@ -344,20 +344,15 @@ function loginView(msg, rejim) {
     };
   } else {
     const isci = () => $('[data-gn="isci"]', f).classList.contains('on');
-    let skAd = '';
-    const skYoxla = async () => { const k = f.sk.value.replace(/\D/g, ''); f.sk.value = k; const box = $('#skad');
-      if (k.length < 6) { skAd = ''; box.className = 'sk-ad'; box.textContent = k ? '' : 'Kodu şirkətin adminindən alın'; return; }
-      box.className = 'sk-ad'; box.textContent = 'Yoxlanılır…';
-      try { skAd = await q(sb.rpc('sirket_kodla', { k })) || ''; } catch (_) { skAd = ''; }
-      if (f.sk.value !== k) return;
-      box.className = 'sk-ad ' + (skAd ? 'ok' : 'xeta'); box.innerHTML = skAd ? `${ico('bina')}<b>${esc(skAd)}</b>` : 'Belə kodla şirkət tapılmadı'; };
-    f.sk.oninput = skYoxla; skYoxla();
+    // təhlükəsizlik: şirkətin adı yalnız uğurlu girişdən sonra görünür
+    const YANLIS = 'Şirkət kodu, istifadəçi adı və ya şifrə yanlışdır.';
+    f.sk.oninput = () => { f.sk.value = f.sk.value.replace(/\D/g, ''); };
     $$('[data-gn]', f).forEach(b => b.onclick = () => { $$('[data-gn]', f).forEach(x => x.classList.toggle('on', x === b));
       $('#kodsah').hidden = !isci(); $('#elbl').textContent = isci() ? 'İstifadəçi adı' : 'E-poçt'; try { localStorage.setItem('giris_nov', isci() ? 'isci' : ''); } catch (_) {}
       (isci() && f.sk.value.length < 6 ? f.sk : f.e).focus(); });
     f.onsubmit = async e => {
       e.preventDefault();
-      if (isci()) { if (f.sk.value.length !== 6) return err('Şirkət kodunu yazın (6 rəqəm).'); if (!skAd) return err('Belə kodla şirkət tapılmadı.'); }
+      if (isci() && f.sk.value.length !== 6) return err('Şirkət kodunu yazın (6 rəqəm).');
       btn().disabled = true;
       const gir = f.e.value.trim().toLowerCase(), email = gir.includes('@') ? gir : gir + ISCI_DOMEN;
       const { error } = await sb.auth.signInWithPassword({ email, password: f.p.value });
@@ -365,12 +360,13 @@ function loginView(msg, rejim) {
       if (error && /Email not confirmed/i.test(error.message || '')) { const em = f.e.value.trim(); await sb.auth.resend({ type: 'signup', email: em });
         if (KOD_TESDIQ) return kodView(em, '<div class="banner b-amber-bg">E-poçtunuz hələ təsdiqlənməyib — yeni kod göndərdik.</div>');
         return err('E-poçtunuz hələ təsdiqlənməyib. Yeni təsdiq linki göndərdik — məktubdakı linkə basıb sonra daxil olun.'); }
-      if (error) return err(isci() && /Invalid login/i.test(error.message || '') ? 'İstifadəçi adı və ya şifrə yanlışdır.' : authXeta(error));
+      if (error) return err(isci() && /Invalid login/i.test(error.message || '') ? YANLIS : authXeta(error));
       if (isci()) {
         try { await q(sb.rpc('magaza_sec_kodla', { k: f.sk.value })); try { localStorage.setItem('giris_kodu', f.sk.value); } catch (_) {} }
-        catch (er) { await sb.auth.signOut(); return err(sirketMetn((er && er.message) || er).replace(/^ERROR:\s*/, '') + ` (${skAd})`); }
+        catch (er) { await sb.auth.signOut(); return err(sirketMetn((er && er.message) || er).replace(/^ERROR:\s*/, '')); }
       } else try { await sb.rpc('admin_cix'); } catch (_) {}   // admin həmişə admin paneldən başlasın
-      history.replaceState(null, '', SAYT()); start();
+      history.replaceState(null, '', SAYT()); await start();
+      if (isci() && S.magaza) toast('Xoş gəldiniz — ' + S.magaza.ad);
     };
   }
 }
