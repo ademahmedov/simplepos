@@ -3059,10 +3059,34 @@ const BEYAN_SETIR = [
   ['1245', 'Azadolma, güzəşt və keçmiş illərin zərəri çıxılmaqla vergiyə cəlb olunan gəlir', 'c'], ['1246', 'VERGİ (20%)', 'c'],
   ['1247', 'Ödəmə mənbəyində tutulmuş vergi', 'e'], ['1248', 'Xarici ölkələrdə ödənilmiş vergi', 'e'], ['1249', 'VM 102.1.24 üzrə azaldılmalı vergi', 'e'],
   ['1250', 'ÖDƏNİLMƏLİ VERGİ', 'c']];
+// Mənfəət vergisi bəyannaməsi (hüquqi şəxs): eyni daxili açarlar, formanın öz sətir nömrələri — [açar, ad, növ, sətir]
+const BEYAN_SETIR_M = [
+  ['h1', 'Hesabat dövrünün GƏLİRLƏRİ (ƏDV-siz və aksizsiz)'],
+  ['1200', 'Malların təqdim edilməsindən (işlərin görülməsindən, xidmətlərin göstərilməsindən) gəlir', 'c', '200'],
+  ['1200.1', 'Malların təqdim edilməsindən gəlir', 'c', '200.1'], ['1200.1.1', 'Pərakəndə satışdan gəlir', 'a', '200.1.1'], ['1200.1.2', 'Topdan satışdan gəlir', 'a', '200.1.2'],
+  ['1200.2', 'İşlərin görülməsindən və xidmətlərin göstərilməsindən gəlir', 'a', '200.2'], ['x203', 'Əmlakın icarəyə verilməsindən gəlir', 'e', '203'],
+  ['1222', 'Digər gəlirlər', 'a', '217'], ['1223', 'ÜMUMİ GƏLİRLƏR', 'c', '218'], ['1224', 'Ümumi gəlirdən çıxılmalar', 'e', '219'], ['1225', 'Çıxılmalardan sonra ÜMUMİ GƏLİR', 'c', '220'],
+  ['h2', 'Hesabat dövründə gəlirlərin əldə edilməsi ilə bağlı XƏRCLƏR'],
+  ['1226', 'Malların təqdim edilməsi, iş görülməsi və xidmət göstərilməsi üzrə xərclər', 'c', '221'],
+  ['1226.1', 'Əmək haqqı və ona bərabər tutulan ödəmələr (221.1.2 — yerli işçilər)', 'a', '221.1'], ['1226.2', 'Sosial sığorta haqları', 'a', '221.2'], ['1226.4', 'Malın dəyəri', 'a', '221.4'],
+  ['1226.5', 'İcarə haqqı (rezident şəxslər)', 'c', '221.5'], ['1226.5.1.1', '— hüquqi şəxslər üzrə', 'a', '221.5.1.1'], ['1226.5.1.2', '— fiziki şəxslər üzrə', 'a', '221.5.1.2'],
+  ['1226.7', 'Enerji xərcləri', 'a', '221.7'], ['1226.8', 'Qaz xərcləri', 'a', '221.8'], ['1226.9', 'Yanacaq xərcləri', 'a', '221.9'], ['1226.10', 'Su və kanalizasiya xərcləri', 'a', '221.10'],
+  ['1226.11', 'Rabitə xərcləri', 'a', '221.11'], ['1226.12', 'Mühafizə xərcləri', 'a', '221.12'], ['1226.13', 'Bank xidməti üzrə xərclər', 'a', '221.13'], ['1226.14', 'Reklam xərcləri', 'a', '221.14'],
+  ['1226.15', 'Bilavasitə malların təqdim edilməsi ilə bağlı sair xərclər', 'a', '221.15'],
+  ['1227', 'Borca görə faizlər və onunla bağlı xərclər (222.1 — rezident üzrə faizlər)', 'a', '222'], ['1231', 'Amortizasiya ayırmaları', 'e', '227'], ['1232', 'Təmir xərcləri', 'a', '228'],
+  ['1233', 'Nəqliyyat xərcləri (229.1 — rezident üzrə)', 'a', '229'], ['1234', 'Ödənilmiş sığorta haqları', 'a', '230.2'], ['1236', 'Digər xərclər', 'a', '232'],
+  ['1237', 'Gəlirdən çıxılan vergilər və yığımlar (torpaq, əmlak vergisi)', 'e', '233'], ['1238', 'C Ə M İ  X Ə R C L Ə R', 'c', '234'], ['1239', 'Ümumi gəlirdən çıxılmayan xərclər', 'e', '235'],
+  ['1240', 'Ümumi gəlirlərdən çıxılan xərclər (234 − 235)', 'c', '236'],
+  ['h3', 'Hesabat dövrü üçün verginin hesablanması'],
+  ['1241', 'Vergitutma məqsədləri üçün mənfəət (220 − 236)', 'c', '237'], ['1242', 'Mənfəət üzrə azadolmalar və güzəştlər', 'e', '238'], ['1243', 'Zərər (236 − 220)', 'c', '239'],
+  ['1244', 'Mənfəət hesabına kompensasiya edilən keçmiş illərin zərəri', 'e', '240'], ['1245', 'Vergiyə cəlb olunan mənfəət (237 − (238 + 240))', 'c', '241'],
+  ['1246', 'Mənfəət vergisi (241 × 20%)', 'c', '243'], ['1247', 'Azaldılmalı verginin məbləği', 'e', '244'], ['1250', 'Ödənilməli mənfəət vergisinin məbləği (243 − 244)', 'c', '245']];
+const beyanSet = fs => fs ? BEYAN_SETIR : BEYAN_SETIR_M;
+const beyanKod = (fs, k) => fs ? k : (BEYAN_SETIR_M.find(x => x[0] === k) || [])[3] || k;
 function beyanHesabla(L, O) {
   const v = k => O[k] != null && O[k] !== '' ? num(O[k]) : num(L[k]), d = {};
   const g = k => d[k] != null ? d[k] : v(k);
-  d['1200.1'] = r2(v('1200.1.1') + v('1200.1.2')); d['1200'] = r2(d['1200.1'] + v('1200.2')); d['1223'] = r2(d['1200'] + v('1222')); d['1225'] = r2(d['1223'] - v('1224'));
+  d['1200.1'] = r2(v('1200.1.1') + v('1200.1.2')); d['1200'] = r2(d['1200.1'] + v('1200.2')); d['1223'] = r2(d['1200'] + v('1222') + v('x203')); d['1225'] = r2(d['1223'] - v('1224'));
   d['1226.5'] = r2(v('1226.5.1.1') + v('1226.5.1.2'));
   d['1226'] = r2(['1226.1', '1226.2', '1226.4', '1226.5', '1226.7', '1226.8', '1226.9', '1226.10', '1226.11', '1226.12', '1226.13', '1226.14', '1226.15'].reduce((t, k) => t + g(k), 0));
   d['1238'] = r2(d['1226'] + ['1227', '1231', '1232', '1233', '1234', '1236', '1237'].reduce((t, k) => t + v(k), 0));
@@ -3121,16 +3145,19 @@ async function pageBeyan(params) {
     malA: num(evvel), malD: MQ.alis, malT: MQ.maya, malS: MQ.son, pulA: pul(kec), pulS: pul(b), debA: borc('geden', kec), debS: borc('geden', b), krA: borc('gelen', kec), krS: borc('gelen', b) };
   const ciz = () => {
     const g = beyanHesabla(L, O);
+    // hüquqi şəxsdə ilin sonuna kapital = əvvəl + ilin xalis mənfəəti (vergidən sonra), əl ilə yazılmayıbsa
+    const kapAvto = fs ? 0 : r2(E1.kapA + g('1225') - g('1240') - g('1250'));
+    E1.kapS = O.e1_kap_s != null && O.e1_kap_s !== '' ? num(O.e1_kap_s) : kapAvto;
     const akA = r2(E1.esasA + E1.malA + E1.debA + E1.pulA), akS = r2(E1.esasS + E1.malS + E1.debS + E1.pulS), budS = g('1250');
     const digA = r2(akA - E1.kapA - E1.krA), digS = r2(akS - E1.kapS - E1.krS - budS);
-    $('#page').innerHTML = `${fs ? '' : '<div class="banner b-amber-bg" style="margin-bottom:14px">Sətir nömrələri göndərdiyiniz gəlir vergisi formasına görədir. Hüquqi şəxsin mənfəət vergisi forması üçün nümunə göndərsəniz, sətirləri ona uyğunlaşdıraram.</div>'}
+    $('#page').innerHTML = `
       <div class="grid kpis">
-        <div class="card kpi"><div class="lbl">Ümumi gəlir (1225)</div><div class="val">${man(g('1225'))}</div></div>
-        <div class="card kpi"><div class="lbl">Çıxılan xərclər (1240)</div><div class="val">${man(g('1240'))}</div></div>
-        <div class="card kpi"><div class="lbl">${g('1243') > 0 ? 'Zərər (1243)' : 'Vergiyə cəlb olunan gəlir (1245)'}</div><div class="val ${g('1243') > 0 ? 'neg' : ''}">${man(g('1243') > 0 ? g('1243') : g('1245'))}</div></div>
-        <div class="card kpi"><div class="lbl">Ödənilməli vergi (1250)</div><div class="val">${man(g('1250'))}</div><div class="cmp">son tarix 31.03.${il + 1}</div></div></div>
+        <div class="card kpi"><div class="lbl">Ümumi gəlir (${beyanKod(fs, '1225')})</div><div class="val">${man(g('1225'))}</div></div>
+        <div class="card kpi"><div class="lbl">Çıxılan xərclər (${beyanKod(fs, '1240')})</div><div class="val">${man(g('1240'))}</div></div>
+        <div class="card kpi"><div class="lbl">${g('1243') > 0 ? `Zərər (${beyanKod(fs, '1243')})` : `Vergiyə cəlb olunan ${fs ? 'gəlir' : 'mənfəət'} (${beyanKod(fs, '1245')})`}</div><div class="val ${g('1243') > 0 ? 'neg' : ''}">${man(g('1243') > 0 ? g('1243') : g('1245'))}</div></div>
+        <div class="card kpi"><div class="lbl">Ödənilməli vergi (${beyanKod(fs, '1250')})</div><div class="val">${man(g('1250'))}</div><div class="cmp">son tarix 31.03.${il + 1}</div></div></div>
       <div class="tbl-wrap" style="margin-top:16px"><table class="t beyan" data-flt="0"><thead><tr><th style="width:90px">Sətir</th><th>Göstərici</th><th class="n" style="width:170px">Məbləğ, ₼</th><th class="hide-m">Mənbə</th></tr></thead><tbody>
-        ${BEYAN_SETIR.map(([k, ad, n]) => !n ? `<tr class="bh"><td colspan="4">${ad}</td></tr>` : `<tr class="${n === 'c' ? 'cem' : ''}"><td class="muted">${k}</td><td>${ad}</td>
+        ${beyanSet(fs).map(([k, ad, n, sk]) => !n ? `<tr class="bh"><td colspan="4">${ad}</td></tr>` : `<tr class="${n === 'c' ? 'cem' : ''}"><td class="muted">${sk || k}</td><td>${ad}</td>
           <td class="n">${n === 'c' || !w ? `<b>${fmt(g(k), 2)}</b>` : `<input class="in" data-bk="${k}" value="${O[k] != null && O[k] !== '' ? esc(O[k]) : ''}" placeholder="${fmt(num(L[k]), 2)}" style="text-align:right;padding:4px 8px;width:150px${O[k] != null && O[k] !== '' ? ';border-color:#c96a0c' : ''}">`}</td>
           <td class="hide-m muted" style="font-size:12px">${n === 'e' ? 'əl ilə' : n === 'c' ? '' : O[k] != null && O[k] !== '' ? `əl ilə dəyişib · avtomatik ${fmt(num(L[k]), 2)} <a href="#" data-bsif="${k}">qaytar</a>` : MENBE[k] || ''}</td></tr>`).join('')}
       </tbody></table></div>
@@ -3146,10 +3173,10 @@ async function pageBeyan(params) {
           <tr><td>1.4. Debitor borcları</td><td class="n">${fmt(E1.debA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.debS, 2)}</td></tr>
           <tr><td>1.5. Pul vəsaitləri</td><td class="n">${fmt(E1.pulA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.pulS, 2)}</td></tr>
           <tr class="cem"><td><b>1. CƏMİ AKTİVLƏR</b></td><td class="n"><b>${fmt(akA, 2)}</b></td><td></td><td></td><td class="n"><b>${fmt(akS, 2)}</b></td></tr>
-          <tr><td>2.1. Kapital</td><td class="n">${w ? `<input class="in" data-bk="e1_kap_a" value="${esc(O.e1_kap_a || '')}" placeholder="0,00" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.kapA, 2)}</td><td></td><td></td><td class="n">${w ? `<input class="in" data-bk="e1_kap_s" value="${esc(O.e1_kap_s || '')}" placeholder="0,00" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.kapS, 2)}</td></tr>
-          <tr><td>2.3. Kreditor borcları (təchizatçılar)</td><td class="n">${fmt(E1.krA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.krS, 2)}</td></tr>
-          <tr><td>2.3.3. Dövlət büdcəsinə vergi öhdəlikləri</td><td class="n">0,00</td><td></td><td></td><td class="n">${fmt(budS, 2)}</td></tr>
-          <tr><td>2.5. Digər öhdəliklər</td><td class="n">${fmt(digA, 2)}</td><td></td><td></td><td class="n">${fmt(digS, 2)}</td></tr>
+          <tr><td>2.1. ${fs ? 'Kapital' : 'Cəmi kapital (nizamnamə kapitalı + bölüşdürülməmiş mənfəət)'}</td><td class="n">${w ? `<input class="in" data-bk="e1_kap_a" value="${esc(O.e1_kap_a || '')}" placeholder="0,00" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.kapA, 2)}</td><td></td><td></td><td class="n">${w ? `<input class="in" data-bk="e1_kap_s" value="${esc(O.e1_kap_s || '')}" placeholder="${fmt(kapAvto, 2)}" style="text-align:right;padding:4px 8px;width:120px">` : fmt(E1.kapS, 2)}</td></tr>
+          <tr><td>${fs ? '2.3' : '2.2.1.5'}. ${fs ? 'Kreditor borcları (təchizatçılar)' : 'Sair kreditor borcları (təchizatçılar)'}</td><td class="n">${fmt(E1.krA, 2)}</td><td></td><td></td><td class="n">${fmt(E1.krS, 2)}</td></tr>
+          <tr><td>${fs ? '2.3.3' : '2.2.1.3'}. Dövlət büdcəsinə vergi öhdəlikləri</td><td class="n">0,00</td><td></td><td></td><td class="n">${fmt(budS, 2)}</td></tr>
+          <tr><td>${fs ? '2.5' : '2.2.3'}. Digər öhdəliklər</td><td class="n">${fmt(digA, 2)}</td><td></td><td></td><td class="n">${fmt(digS, 2)}</td></tr>
           <tr class="cem"><td><b>2. CƏMİ KAPİTAL VƏ ÖHDƏLİKLƏR</b></td><td class="n"><b>${fmt(akA, 2)}</b></td><td></td><td></td><td class="n"><b>${fmt(akS, 2)}</b></td></tr></tbody></table></div>
       <p class="muted" style="font-size:12.5px">Bu, bəyannaməni doldurmaq üçün hazırlıq hesabatıdır: rəqəmləri e-taxes-də "E-bəyannamə" bölməsindəki formaya köçürün. Mal xərci kimi alış yox, satılmış malın dəyəri çıxılır (<a href="#/mz?il=${il}">Mənfəət / Zərər → Mal qalığı</a>).</p>`;
     $$('[data-bk]').forEach(inp => inp.onchange = async () => {
@@ -3169,8 +3196,8 @@ async function pageBeyan(params) {
 function beyanPdf({ A, il, fs, basliq, g, E1, akA, akS, digA, digS, budS }) {
   const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
   const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad;
-  const set = BEYAN_SETIR.map(([k, t, n]) => !n ? `</tbody></table><div class="hs">${t}</div><table><thead><tr><th>Göstəricilər</th><th class="m">Sahibkarlıq fəaliyyəti üzrə, məbləğ manatla</th></tr></thead><tbody>`
-    : `<tr class="${n === 'c' ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${g(k) ? f(g(k)) : ''}</td></tr>`).join('');
+  const set = beyanSet(fs).map(([k, t, n, sk]) => !n ? `</tbody></table><div class="hs">${t}</div><table><thead><tr><th>Göstəricilər</th><th class="m">${fs ? 'Sahibkarlıq fəaliyyəti üzrə, məbləğ manatla' : 'Məbləğ, manatla'}</th></tr></thead><tbody>`
+    : `<tr class="${n === 'c' ? 'b' : ''}"><td>${sk || k}. ${esc(t)}</td><td class="m">${g(k) ? f(g(k)) : ''}</td></tr>`).join('');
   const e1 = (t, a, d, tq, s, b) => `<tr class="${b ? 'b' : ''}"><td>${t}</td><td class="m">${f(a)}</td><td class="m">${d == null ? '' : f(d)}</td><td class="m">${tq == null ? '' : f(tq)}</td><td class="m">${f(s)}</td></tr>`;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(ad)} — ${basliq} ${il}</title><style>
     body{font:12px/1.4 "Times New Roman",serif;color:#000;margin:28px}h1{text-align:center;font-size:22px;margin:0 0 18px}
@@ -3189,8 +3216,8 @@ function beyanPdf({ A, il, fs, basliq, g, E1, akA, akS, digA, digS, budS }) {
     <table><thead><tr><th>Göstəricilər</th><th class="m">Hesabat dövrünün əvvəlinə</th><th class="m">Dövr ərzində daxil olmuşdur</th><th class="m">Təqdim edilmişdir</th><th class="m">Hesabat dövrünün sonuna</th></tr></thead><tbody>
       ${e1('1. CƏMİ AKTİVLƏR', akA, null, null, akS, 1)}${e1('1.1. Əsas vəsaitlərin dəyəri', E1.esasA, null, null, E1.esasS)}${e1('1.3. Ehtiyatlar — 1.3.2. Mallar', E1.malA, E1.malD, E1.malT, E1.malS)}
       ${e1('1.4. Debitor borcları', E1.debA, null, null, E1.debS)}${e1('1.5. Pul vəsaitləri', E1.pulA, null, null, E1.pulS)}
-      ${e1('2. CƏMİ KAPİTAL VƏ ÖHDƏLİKLƏR', akA, null, null, akS, 1)}${e1('2.1. Kapital', E1.kapA, null, null, E1.kapS)}${e1('2.3. Kreditor borcları', E1.krA, null, null, r2(E1.krS + budS))}
-      ${e1('2.3.3. Dövlət büdcəsinə vergi öhdəlikləri', 0, null, null, budS)}${e1('2.5. Digər öhdəliklər', digA, null, null, digS)}</tbody></table>
+      ${e1('2. CƏMİ KAPİTAL VƏ ÖHDƏLİKLƏR', akA, null, null, akS, 1)}${e1('2.1. ' + (fs ? 'Kapital' : 'Cəmi kapital'), E1.kapA, null, null, E1.kapS)}${e1(fs ? '2.3. Kreditor borcları' : '2.2.1. Kreditor borcları', E1.krA, null, null, r2(E1.krS + budS))}
+      ${e1((fs ? '2.3.3' : '2.2.1.3') + '. Dövlət büdcəsinə vergi öhdəlikləri', 0, null, null, budS)}${e1((fs ? '2.5' : '2.2.3') + '. Digər öhdəliklər', digA, null, null, digS)}</tbody></table>
     <p class="qeyd">${esc(CFG.FIRMA_ADI)} proqramında hazırlanıb, ${fd(today())}. Hazırlıq sənədidir: rəsmi bəyannamə e-taxes.gov.az portalında təqdim edilir.</p>
     <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
