@@ -837,3 +837,12 @@ body.br-ledgera .xb{color:var(--ink);font-size:14px}
 .badge.b-sahib{background:#ede7fb;color:#5b3cc4}
 .iyer{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px;font-size:12.5px}
 .iyer i{font-style:normal;color:var(--muted)}.iyer .muted{margin-left:8px}
+.sk-ad{font-size:12.5px;color:var(--muted);margin-top:6px;min-height:18px;display:flex;align-items:center;gap:6px}
+.sk-ad.ok{color:#1d6b3a;background:#e8f5ec;border-radius:8px;padding:7px 10px;font-size:13.5px}
+.sk-ad.ok .ico{width:16px;height:16px}
+.sk-ad.xeta{color:var(--red)}
+.gk{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.gk-sat{display:flex;justify-content:space-between;gap:14px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px}
+.gk-sat:first-child{border-top:0}.gk-sat span{color:var(--muted)}.gk-sat b{text-align:right;word-break:break-all}
+.sk-kart{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.lg-card .err,.login-card .err{color:var(--red)}
