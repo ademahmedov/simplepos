@@ -573,7 +573,7 @@ function route() {
   const params = new URLSearchParams(qs || '');
   const [p, id] = path.split('/');
   const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
-    bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
+    bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
     gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
     kassa: () => pageKassa(), sifarisler: () => pageSifarisler(params), hesabat: () => pageHesabat(params),
@@ -2033,11 +2033,11 @@ async function pageSat(params) {
 const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
-  ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
+  ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
   ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box']];
 const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'malk', 'akt', 'gomruk']],
-  ['Vergi və ödənişlər', ['odenis', 'budce', 'edv', 'edvbeyan', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+  ['Vergi və ödənişlər', ['odenis', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
+const MUH_SEHIFE = ['omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 const aylarSiyahi = (n = 24) => { const d = new Date(); d.setDate(1); const o = [];
   for (let i = 0; i < n; i++) { o.push(iso(d).slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); } return o; };
@@ -3721,7 +3721,9 @@ const EDV_E5_AD = ['VM 164.1.1 — özəlləşdirmə qaydasında dövlət müəs
   'Təqdim ediləcək malların (işlərin, xidmətlərin) hesabına əvvəlcədən alınmış ödənişlər', 'Azərbaycan Respublikasının tərəfdar çıxdığı beynəlxalq müqavilələr üzrə', 'Xüsusi iqtisadi zonalar haqqında qanunlar çərçivəsində aparılan əməliyyatlar üzrə'];
 const EDV_E5 = [['h1', 'Bölmə 2. Əlavə dəyər vergisindən azad olunan dövriyyə barədə məlumat', 'td'], ['303', 'ƏDV-dən azad olunan əməliyyatların məbləği CƏMİ', 'c', 'td'],
   ...EDV_E5_AD.map((t, i) => ['303.' + (i + 1), t, 'e', 'td'])];
-// sətirlər üzrə hesab, sütun-sütun
+// sətirlər üzrə hesab, sütun-sütun. Vergi (v) yazılmayıbsa: baza sütunu (o / d / g) × dərəcə (sətirdə verilməyibsə ƏDV üçün 18%, digərləri 0)
+const edvBaza = st => st.includes('o') ? 'o' : st.includes('d') ? 'd' : 'g';
+const edvDer = x => x[4] ?? (/[do]/.test(x[3]) ? 0.18 : 0);
 function edvCalc(list, pfx, O, auto, formul) {
   const M = new Map(list.filter(x => x[2] && x[0][0] !== 'h').map(x => [x[0], x])), memo = new Map();
   const usaq = k => list.filter(x => x[2] && x[2] !== 'i' && x[0][0] !== 'h' && beyanAna(x[0]) === k).map(x => x[0]);
@@ -3735,11 +3737,11 @@ function edvCalc(list, pfx, O, auto, formul) {
       if (n === 'f') v = formul[k](g, c);
       else if (n === 'c') v = r2(usaq(k).reduce((t, u) => t + g(u, c), 0));
       else { v = el(k, c) ?? avto(k, c);
-        if (v == null) v = c === 'v' && st.length > 1 ? r2(g(k, st.includes('o') ? 'o' : 'd') * (x[4] ?? 0.18)) : 0; }
+        if (v == null) v = c === 'v' && st.length > 1 ? r2(g(k, edvBaza(st)) * edvDer(x)) : 0; }
     }
     memo.set(key, v); return v;
   }
-  g.avto = (k, c) => { const x = M.get(k); const a = avto(k, c); if (a != null) return a; return x && c === 'v' && x[3].length > 1 ? r2(g(k, x[3].includes('o') ? 'o' : 'd') * (x[4] ?? 0.18)) : 0; };
+  g.avto = (k, c) => { const x = M.get(k); const a = avto(k, c); if (a != null) return a; return x && c === 'v' && x[3].length > 1 ? r2(g(k, edvBaza(x[3])) * edvDer(x)) : 0; };
   return g;
 }
 async function pageEdvBeyan(params) {
@@ -3905,6 +3907,146 @@ function edvPdf({ A, ay, g, e3, e4, e5, idx, DEB, O, LST, arr, SUT }) {
     ${arr('e8a').length || arr('e8b').length ? bas(8, 'Bölmə 2. "0" (sıfır) dərəcə ilə ƏDV-yə cəlb edilmə haqqında Sertifikatlar barədə məlumat') + siy('e8a', LST.e8a) + siy('e8b', LST.e8b) : ''}
     ${arr('e9').length ? bas(9, 'Bölmə 2. Obyektlər barədə məlumat') + siy('e9', LST.e9) : ''}
     ${arr('e10a').length || arr('e10b').length ? bas(10, 'Bölmə 2. Sənaye parkının rezidentinin qeydiyyat şəhadətnamələri barədə məlumat') + siy('e10a', LST.e10a) + siy('e10b', LST.e10b) : ''}
+    <p class="qeyd">${esc(CFG.FIRMA_ADI)} proqramında hazırlanıb, ${fd(today())}. Hazırlıq sənədidir: rəsmi bəyannamə e-taxes.gov.az portalında təqdim edilir.</p>
+    <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ---------- Ödəmə mənbəyində tutulan vergi bəyannaməsi (rüblük) ----------
+   Sütunlar: g — gəlir məbləği, v — vergi məbləği. Yarpaq sətirlər Əlavə 1/2-dəki siyahıdan (sətir koduna görə) dolur. */
+const OMV_ANA = [
+  ['h1', 'Bölmə 2. Verginin hesablanması', 'gv'],
+  ['1600', 'Dövlət sosial təminat sistemi vasitəsilə ödənilən pensiyalar istisna edilməklə, digər pensiyalar üzrə', 'a', 'gv'],
+  ['1601', 'Vəkil qurumlarının vəkillərinə vəkillik fəaliyyəti ilə bağlı və mediasiya təşkilatlarının mediatorlara mülki-hüquqi müqavilələr əsasında ödənilən xidmət haqları üzrə', 'a', 'gv'],
+  ['1602', 'Vergi ödəyicisi kimi uçotda olmayan, VÖEN təqdim etməyən fiziki şəxslərə xidmət (iş) haqları, habelə muzdlu işçi olmayan fiziki şəxslərə maddi yardım, mükafat və təqaüdlər üzrə', 'c', 'gv'],
+  ['1602.1', 'Vergi ödəyicisi kimi uçotda olmayan fiziki şəxslərin göstərdiyi xidmətlərə (işlərə) görə onlara ödənilən gəlirlər', 'a', 'gv'],
+  ['1602.2', 'Muzdlu işçi kimi cəlb edilməyən fiziki şəxslərə ödənilən maddi yardım, mükafat və təqaüdlər', 'a', 'gv'],
+  ['1603', 'Təsisçiyə ödənişlər üzrə', 'c', 'gv'], ['1603.1', 'Dividend gəlirləri', 'c', 'gv'], ['1603.1.1', 'Rezident şəxslərin müvafiq gəlirləri üzrə', 'a', 'gv'],
+  ['1603.1.2', 'Qeyri-rezidentin AR-da müvafiq gəlirləri üzrə', 'a', 'gv'],
+  ['1603.2', 'Cəmiyyətin fəaliyyəti zamanı əldə edilmiş aktivlərdən, o cümlədən pul vəsaitlərindən təsərrüfat fəaliyyətinin məqsədlərindən kənar məqsədlər üçün təsisçiyə verilən, habelə təsisçinin digər şəxslərə olan borclarının əvəzinə ödənilən məbləğ', 'a', 'gv'],
+  ['1604', 'Faiz gəlirləri üzrə', 'c', 'gv'], ['1604.1', 'Rezident fiziki şəxslərin və qeyri-rezident fiziki şəxsin AR-dakı daimi nümayəndəliyinin müvafiq gəlirləri üzrə (maliyyə lizinqi istisna olmaqla)', 'a', 'gv'],
+  ['1604.2', 'Qeyri-rezidentin AR-da müvafiq gəlirləri üzrə', 'a', 'gv'],
+  ['1605', 'Həyatın yığım sığortası üzrə müqavilə 3 il başa çatmadan xitam verildikdə ödənilən sığorta haqları ilə sığorta ödənişləri arasındakı fərq', 'a', 'gv'],
+  ['1606', 'Royaltilərdən gəlir üzrə', 'c', 'gv'], ['1606.1', 'Rezident şəxslərin və qeyri-rezidentin AR-dakı daimi nümayəndəliyinin müvafiq gəlirləri üzrə', 'c', 'gv'],
+  ['1606.1.1', 'Hüquqi şəxslər üzrə', 'a', 'gv'], ['1606.1.2', 'Fiziki şəxslər üzrə', 'a', 'gv'], ['1606.2', 'Qeyri-rezidentin AR-da müvafiq gəlirləri üzrə', 'a', 'gv'],
+  ['1607', 'Daşınan və daşınmaz əmlak üçün ödənilən icarə haqqı üzrə', 'c', 'gv'], ['1607.1', 'Rezident şəxslərin müvafiq gəlirləri üzrə', 'c', 'gv'],
+  ['1607.1.1', 'Hüquqi şəxslər üzrə', 'a', 'gv'], ['1607.1.2', 'Fiziki şəxslər üzrə (14%)', 'a', 'gv', 0.14], ['1607.2', 'Qeyri-rezidentin AR-da müvafiq gəlirləri üzrə', 'a', 'gv'],
+  ['1608', 'Qeyri-rezidentin Azərbaycan mənbəyindən əldə olunan və AR-dakı daimi nümayəndəliyinə aid olmayan ümumi gəlirləri', 'c', 'gv'],
+  ['1608.1', 'Riskin sığortası və təkrar sığortası ilə bağlı sığorta ödənişləri', 'a', 'gv'], ['1608.2', 'Beynəlxalq rabitə həyata keçirilərkən rabitə xidmətləri üçün ödəmələr', 'a', 'gv'],
+  ['1608.3', 'Beynəlxalq daşımalar həyata keçirilərkən nəqliyyat xidmətləri üçün ödəmələr', 'a', 'gv'],
+  ['1608.4', 'Muzdlu işlə əlaqədar alınan gəlirlər istisna olmaqla, işlərin görülməsindən və xidmətlərin göstərilməsindən əldə olunan gəlirlər', 'c', 'gv'],
+  ['1608.4.1', 'Azərbaycan Respublikasında iş görülməsindən və xidmət göstərilməsindən gəlir', 'a', 'gv'],
+  ['1608.4.2', 'VM 13.2.23 — Azərbaycanda saxlanılan və ya istifadə edilən əmlakın təqdim edilməsindən gəlir (royalti istisna olmaqla)', 'a', 'gv'],
+  ['1608.4.3', 'Azərbaycandakı daşınmaz əmlakdan əldə edilən gəlir, o cümlədən bu əmlakda iştirak payının təqdim edilməsindən gəlir (icarə istisna olmaqla)', 'a', 'gv'],
+  ['1608.4.4', 'Aktivlərinin 50%-dən çoxu Azərbaycandakı daşınmaz əmlakdan ibarət olan müəssisələrin səhmlərinin və ya iştirak payının təqdim edilməsindən gəlir', 'a', 'gv'],
+  ['1608.4.5', 'Azərbaycanda fəaliyyətlə bağlı və Azərbaycan mənbəyindən əldə edilən digər gəlirlər', 'a', 'gv'],
+  ['1608.5', 'VM 128 — güzəştli vergi tutulan ölkələrdə və ərazilərdə təsis edilmiş şəxslərə, onların filial və nümayəndəliklərinə, habelə oradakı bank hesablarına birbaşa və ya dolayısı ilə edilən ödənişlər', 'c', 'gv'],
+  ['1608.5.1', 'Alınmış mallara görə ödəmələr', 'a', 'gv'], ['1608.5.2', 'Göstərilmiş iş və xidmətlərə görə ödənişlər', 'a', 'gv'],
+  ['1608.6', 'Rezidentlər tərəfindən qeyri-rezident şəxslərə məxsus elektron pul kisəsində yaradılan hesaba pul köçürülərkən bankın köçürdüyü məbləğdən', 'a', 'gv'],
+  ['1609', 'Qeyri-rezidentin daimi nümayəndəliyinin xalis mənfəətindən həmin qeyri-rezidentə köçürülən (verilən) məbləğlər', 'a', 'gv'],
+  ['1610', 'Vergi ödəyicisi kimi uçotda olmayan fiziki şəxslərin "Nağdsız hesablaşmalar haqqında" Qanunun 3.5-ci maddəsində göstərilən malların təqdim edilməsindən əldə edilən gəlirləri (xərclər çıxılmadan)', 'a', 'gv'],
+  ['1611', 'CƏMİ', 'f', 'gv'],
+  ['1612', 'Güzəştlər və azadolmalar (1612.1 + … + 1612.7)', 'c', 'gv'],
+  ['1612.1', 'VM 102.1-ci maddəsinə əsasən ödənilən gəlirlər ("Muzdlu işçilərə ödənilən gəlirlər istisna olmaqla")', 'c', 'gv'],
+  ['1612.1.1', 'VM 102.1.22-1 — güzəşt tətbiq edilən dividend gəlirləri', 'a', 'gv'], ['1612.1.2', 'VM 102.1.22-2 — güzəşt tətbiq edilən dividend, diskont və faiz gəlirləri', 'a', 'gv'],
+  ['1612.1.3', 'VM 102.1.11-1 — güzəşt tətbiq edilən dividend gəlirləri', 'a', 'gv'], ['1612.1.4', 'VM 102.1.22-3 — güzəşt tətbiq edilən faiz gəlirləri', 'a', 'gv'],
+  ['1612.1.5', 'VM 102.1.22-4 — güzəşt tətbiq edilən faiz gəlirləri', 'a', 'gv'],
+  ['1612.2', 'İkiqat vergitutmanın aradan qaldırılması haqqında beynəlxalq müqavilələrdə nəzərdə tutulan azadolma və ya aşağı dərəcə ilə əlaqədar azaldılan vergi məbləği', 'a', 'gv'],
+  ['1612.3', 'Formula 1 və Formula 2 yarışlarına aid qeyri-maddi aktivlər üzrə qeyri-rezident hüquqi şəxsə ödənilən royalti gəlirləri', 'a', 'gv'],
+  ['1612.4', 'VM 106.1.14-1 — güzəşt tətbiq edilən dividend gəlirləri', 'a', 'gv'], ['1612.5', 'VM 227.3 — işğaldan azad edilmiş ərazinin rezidenti olan hüquqi şəxslərin səhmdarlarının dividend gəlirləri', 'a', 'gv'],
+  ['1612.6', 'VM 122.5 — azad olunan dividend gəlirləri', 'a', 'gv'], ['1612.7', 'VM 106.10 — güzəşt tətbiq edilən dividend gəlirləri', 'a', 'gv'],
+  ['1613', 'Büdcəyə ödənilməli vergi məbləği (1611 − 1612)', 'f', 'v']];
+const OMV_KODLAR = OMV_ANA.filter(x => x[2] === 'a').map(x => x[0]);
+const rubAy = r => { const [y, q_] = r.split('-'); return [1, 2, 3].map(i => `${y}-${String((+q_ - 1) * 3 + i).padStart(2, '0')}-01`); };
+async function pageOmv(params) {
+  const indi = new Date(), kecRub = (() => { const m = indi.getMonth() - 3; const d = new Date(indi.getFullYear(), m, 1); return `${d.getFullYear()}-${Math.floor(d.getMonth() / 3) + 1}`; })();
+  const r = params.get('r') || kecRub, [il, rb] = r.split('-').map(Number), aylar = rubAy(r), w = canWrite(), A = await ayarlar();
+  const rublar = Array.from({ length: 8 }, (_, i) => { const d = new Date(indi.getFullYear(), indi.getMonth() - i * 3, 1); return `${d.getFullYear()}-${Math.floor(d.getMonth() / 3) + 1}`; });
+  shell('omv', 'ÖMV bəyannaməsi', `${il}, ${rb}-ci rüb`, `<select class="in" id="orb" style="width:auto">${rublar.map(x => `<option value="${x}" ${x === r ? 'selected' : ''}>${x.split('-')[0]}, ${x.split('-')[1]}-ci rüb</option>`).join('')}</select>
+    <button class="btn primary" id="opdf">${ico('print')}PDF</button>`);
+  $('#orb').onchange = e => { location.hash = '#/omv?r=' + e.target.value; };
+  const acar = 'omvb_' + r, O = (() => { try { return JSON.parse(A[acar] || '{}'); } catch (_) { return {}; } })();
+  // Əlavə 1 boşdursa — Ayarlardakı fiziki şəxsə icarədən təklif (yadda saxlanmır, dəyişəndə saxlanır)
+  const icare = r2(num(A.icare_aylik) * 3);
+  if (!Array.isArray(O.e1) && icare > 0) O.e1 = [{ kod: '1607.1.2', status: 'Vətəndaş', ad: A.icare_veren || '', olke: 'Azərbaycan Respublikası', gelir: String(icare), vergi: String(r2(icare * 0.14)),
+    dovr: aylar[2].slice(5, 7) + aylar[2].slice(0, 4), teklif: 1 }];
+  const yaz = async () => { try { (O.e1 || []).forEach(x => delete x.teklif); await ayarYaz(A, acar, JSON.stringify(O)); S.cache.ayar = null; ciz(); } catch (er) { fail(er); } };
+  const arr = k => Array.isArray(O[k]) ? O[k] : [];
+  const SAH1 = [['kod', 'Sətrin kodu', 0, 1], ['status', 'Hüquqi status'], ['ad', 'Hüquqi və ya fiziki şəxsin adı'], ['dogum', 'Doğum tarixi'], ['voen', 'VÖEN-i və ya öz ölkəsindəki VÖEN-i'],
+    ['fin', 'FİN'], ['olke', 'Rezident olduğu ölkə'], ['gelir', 'Gəlir məbləği', 1], ['vergi', 'Vergi məbləği', 1], ['dovr', 'Ödənişin aid olduğu dövr (AAİİİİ)'], ['tarix', 'Ödəniş tarixi']];
+  const SAH2 = [['kod', 'Sətrin kodu', 0, 1], ['ad', 'Adı'], ['olke', 'Ölkə'], ['voen', 'Öz ölkəsindəki VÖEN-i'], ['gelir', 'Gəlir məbləği', 1], ['vergi', 'Vergi məbləği', 1], ['tarix', 'Ödəniş tarixi']];
+  const SIY = [['e1', 'Əlavə № 1 — ödəmə mənbəyində vergi tutulan rezident şəxslər', SAH1], ['e2a', 'Əlavə № 2, Bölmə 2 — qeyri-rezident hüquqi şəxslər', SAH2],
+    ['e2b', 'Əlavə № 2, Bölmə 3 — qeyri-rezident fiziki şəxslər', SAH2], ['e2c', 'Əlavə № 2, Bölmə 4 — güzəştli vergi tutulan ölkələrə və ya ərazilərə edilən ödənişlər', SAH2]];
+  const ciz = () => {
+    const kodCem = (kod, s) => r2(SIY.reduce((t, [k]) => t + arr(k).filter(x => x.kod === kod).reduce((a, x) => a + num(String(x[s] || '').replace(',', '.')), 0), 0));
+    const AUTO = Object.fromEntries(OMV_KODLAR.map(k => [k, c => kodCem(k, c === 'g' ? 'gelir' : 'vergi') || null]));
+    const g = edvCalc(OMV_ANA, '', O, AUTO, { '1611': (gg, c) => r2(OMV_ANA.filter(x => /^16(0\d|10)$/.test(x[0])).reduce((t, x) => t + gg(x[0], c), 0)),
+      '1613': gg => bMax0(gg('1611', 'v') - gg('1612', 'v')) });
+    let hamisi = false; try { hamisi = localStorage.getItem('beyan_hamisi') === '1'; } catch (_) {}
+    const doldu = key => O[key] != null && O[key] !== '';
+    const ES = new Set(['1607', '1607.1', '1607.1.2', '1611', '1612', '1613']);
+    let gizli = 0, cedvel = '';
+    OMV_ANA.forEach(([k, ad, n, cols]) => {
+      if (k[0] === 'h') return;
+      const bos = ['g', 'v'].every(c => !g(k, c)) && !['g', 'v'].some(c => doldu(k + ':' + c));
+      if (!hamisi && bos && !ES.has(k)) { gizli++; return; }
+      const hes_ = n === 'c' || n === 'f';
+      cedvel += `<tr class="${hes_ ? 'cem' : ''}"><td class="muted">${k}</td><td style="padding-left:${10 + (k.split('.').length - 1) * 14}px">${ad}</td>
+        ${['g', 'v'].map(c => { if (!cols.includes(c)) return '<td></td>'; const key = k + ':' + c;
+          if (hes_ || !w) return `<td class="n"><b>${fmt(g(k, c), 2)}</b></td>`;
+          return `<td class="n"><input class="in" data-ok="${key}" value="${doldu(key) ? esc(O[key]) : ''}" placeholder="${fmt(g.avto(k, c), 2)}" style="text-align:right;padding:4px 8px;width:130px${doldu(key) ? ';border-color:#c96a0c' : ''}"></td>`; }).join('')}</tr>`;
+    });
+    const siyahi = (k, sah) => `<div style="overflow-x:auto"><table class="t" data-flt="0"><thead><tr>${sah.map(s => `<th>${s[1]}</th>`).join('')}${w ? '<th></th>' : ''}</tr></thead><tbody>
+      ${arr(k).map((r_, i) => `<tr${r_.teklif ? ' style="background:#f0f7ff"' : ''}>${sah.map(s => `<td>${!w ? esc(r_[s[0]] || '') : s[3]
+        ? `<select class="in" data-ol="${k}:${i}:${s[0]}" style="padding:4px 6px;min-width:100px"><option value=""></option>${OMV_KODLAR.map(c => `<option ${r_[s[0]] === c ? 'selected' : ''}>${c}</option>`).join('')}</select>`
+        : `<input class="in" data-ol="${k}:${i}:${s[0]}" value="${esc(r_[s[0]] || '')}" style="padding:4px 8px;min-width:${s[2] ? 100 : 110}px${s[2] ? ';text-align:right' : ''}">`}</td>`).join('')}
+        ${w ? `<td style="width:40px"><button class="btn sm" data-olsil="${k}:${i}" title="Sil">✕</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${sah.length + 1}" class="muted">Yoxdur</td></tr>`}</tbody></table></div>
+      ${arr(k).some(x => x.teklif) ? '<p class="muted" style="font-size:12px;margin:6px 0 0">Mavi sətir Ayarlardakı aylıq icarədən təklifdir (3 ay × aylıq icarə, 14%) — FİN, VÖEN və ödəniş tarixini yazın, sətir yadda saxlanacaq.</p>' : ''}
+      ${w ? `<button class="btn sm" data-olyeni="${k}" style="margin-top:8px">+ Sətir</button>` : ''}`;
+    const sonT = (() => { const d = new Date(il, rb * 3, 20); return fd(iso(d)); })();
+    $('#page').innerHTML = `
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button class="btn" id="bham">${hamisi ? 'Yalnız əsas və dolu sətirlər' : 'Bütün sətirlər'}</button></div>
+      <div class="grid kpis">
+        <div class="card kpi"><div class="lbl">Cəmi gəlir (1611)</div><div class="val">${man(g('1611', 'g'))}</div></div>
+        <div class="card kpi"><div class="lbl">Hesablanmış vergi (1611)</div><div class="val">${man(g('1611', 'v'))}</div></div>
+        <div class="card kpi"><div class="lbl">Büdcəyə ödənilməli (1613)</div><div class="val">${man(g('1613', 'v'))}</div><div class="cmp">son tarix ${sonT}</div></div></div>
+      <div class="tbl-wrap" style="margin-top:16px"><table class="t beyan" data-flt="0"><thead><tr><th style="width:80px">Sətir</th><th>Göstərici</th><th class="n" style="width:150px">Gəlir məbləği</th><th class="n" style="width:150px">Vergi məbləği</th></tr></thead><tbody>${cedvel}</tbody></table></div>
+      ${SIY.map(([k, bas, sah]) => `<div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 4px">${bas}</h3>
+        <p class="muted" style="font-size:12.5px;margin:0 0 10px">Hər sətrin kodunu seçin — məbləğlər bəyannamənin həmin sətrinə özü keçir.</p>${siyahi(k, sah)}</div>`).join('')}
+      <p class="muted" style="font-size:12.5px">Muzdlu işçilərin əmək haqqından tutulan vergi bu bəyannaməyə yox, vahid bəyannaməyə düşür. Bu, hazırlıq hesabatıdır: rəqəmləri e-taxes-dəki formaya köçürün.</p>`;
+    if (!hamisi && gizli) $('#bham').textContent = `Bütün sətirlər (${gizli} gizli)`;
+    $$('[data-ok]').forEach(el => el.onchange = () => { const v = el.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
+      if (v) O[el.dataset.ok] = v; else delete O[el.dataset.ok]; yaz(); });
+    $$('[data-ol]').forEach(el => el.onchange = () => { const [k, i, s] = el.dataset.ol.split(':'); O[k] = arr(k); O[k][+i][s] = el.value.trim();
+      const x = O[k][+i]; if (s === 'gelir' && x.kod === '1607.1.2' && !x.vergi) x.vergi = String(r2(num(x.gelir.replace(',', '.')) * 0.14)); yaz(); });
+    $$('[data-olyeni]').forEach(el => el.onclick = () => { const k = el.dataset.olyeni; O[k] = arr(k); O[k].push({}); yaz(); });
+    $$('[data-olsil]').forEach(el => el.onclick = () => { const [k, i] = el.dataset.olsil.split(':'); O[k].splice(+i, 1); yaz(); });
+    $('#bham').onclick = () => { try { localStorage.setItem('beyan_hamisi', hamisi ? '0' : '1'); } catch (_) {} ciz(); };
+    $('#opdf').onclick = () => omvPdf({ A, il, rb, g, O, SIY, arr, kodCem });
+  };
+  ciz();
+}
+function omvPdf({ A, il, rb, g, O, SIY, arr, kodCem }) {
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+  const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, dovr = `${il}, ${rb}-ci rüb`;
+  const set = OMV_ANA.filter(x => x[0][0] !== 'h').map(([k, t, n, cols]) => `<tr class="${(n === 'c' || n === 'f') && !k.includes('.') ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${cols.includes('g') ? f(g(k, 'g')) : ''}</td><td class="m">${f(g(k, 'v'))}</td></tr>`).join('');
+  const el = (k, bas, sah) => arr(k).length ? `<div class="pb"></div><h1 style="font-size:18px">Ödəmə mənbəyində tutulan vergi bəyannaməsinə ${bas.split(' — ')[0].replace('Əlavə № ', 'Əlavə ')}</h1>
+    <table class="info"><tr><td>VÖEN</td><td>${esc(A.firma_voen || '')}</td></tr><tr><td>Vergi dövrü</td><td>${dovr}</td></tr></table><div class="bl">${esc(bas.split(' — ')[1] || bas)}</div>
+    <table><thead><tr>${sah.map(s => `<th>${s[1]}</th>`).join('')}</tr></thead><tbody>${arr(k).map(r_ => `<tr>${sah.map(s => `<td class="${s[2] ? 'm' : ''}">${esc(r_[s[0]] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="hs">Təsnifatı verilən sətir üzrə CƏM</div><table><thead><tr><th>Sətrin kodu</th><th class="m">Gəlir məbləği cəmi</th><th class="m">Vergi məbləği cəmi</th></tr></thead><tbody>
+    ${[...new Set(arr(k).map(x => x.kod).filter(Boolean))].map(c => `<tr><td>${c}</td><td class="m">${f(arr(k).filter(x => x.kod === c).reduce((t, x) => t + num(String(x.gelir || '').replace(',', '.')), 0))}</td><td class="m">${f(arr(k).filter(x => x.kod === c).reduce((t, x) => t + num(String(x.vergi || '').replace(',', '.')), 0))}</td></tr>`).join('')}</tbody></table>` : '';
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(ad)} — ÖMV bəyannaməsi ${dovr}</title><style>
+    body{font:12px/1.4 "Times New Roman",serif;color:#000;margin:28px}h1{text-align:center;font-size:22px;margin:0 0 18px}
+    .bl{border:1px solid #000;background:#eee;text-align:center;font-weight:700;font-size:15px;padding:4px;margin:16px 0 8px}.hs{border:1px solid #000;background:#eee;text-align:center;font-weight:700;padding:3px;margin:14px 0 6px}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 6px;vertical-align:top}th{font-size:11px}.m{width:120px;text-align:right;white-space:nowrap}
+    tr.b td{font-weight:700}.info td{border:0;padding:2px 6px}.info td:first-child{font-weight:700;width:260px}.qeyd{margin-top:24px;font-size:11px;color:#444}
+    @page{size:A4;margin:14mm}.pb{page-break-before:always}</style></head><body>
+    <h1>Ödəmə mənbəyində tutulan vergi bəyannaməsi</h1>
+    <div class="bl">Bölmə 1. Vergi ödəyicisi haqqında ümumi məlumat</div>
+    <table class="info"><tr><td>Vergi dövrü</td><td>${dovr}</td></tr><tr><td>VÖEN</td><td>${esc(A.firma_voen || '')}</td></tr><tr><td>Vergi ödəyicisinin adı</td><td>${esc(ad)}</td></tr></table>
+    <div class="bl">Bölmə 2. Verginin hesablanması</div>
+    <table><thead><tr><th>Göstəricilər</th><th class="m">Gəlir məbləği (manatla)</th><th class="m">Vergi məbləği (manatla)</th></tr></thead><tbody>${set}</tbody></table>
+    ${SIY.map(([k, bas, sah]) => el(k, bas, sah)).join('')}
     <p class="qeyd">${esc(CFG.FIRMA_ADI)} proqramında hazırlanıb, ${fd(today())}. Hazırlıq sənədidir: rəsmi bəyannamə e-taxes.gov.az portalında təqdim edilir.</p>
     <script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
   w.document.close();
