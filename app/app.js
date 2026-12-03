@@ -4438,7 +4438,7 @@ async function pageCedvel(params) {
   const ayB = ay + '-01', ayS = ayinSonu(ayB);
   const aylar = Array.from({ length: 24 }, (_, i) => { const d = new Date(today().slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() + 1 - i); return iso(d).slice(0, 7); });
   shell('cedvel', 'Əvəzləşmə', 'Gələn qaimələrin aylar üzrə ödənişi', `<select class="in" id="cay" style="width:auto">${aylar.map(a => `<option value="${a}" ${a === ay ? 'selected' : ''}>${ayYazi(a)}</option>`).join('')}</select>
-    <button class="btn" id="cyuv" hidden>Yuvarlaqlaşdırma fərqləri</button><button class="btn primary" id="cgot">${ico('down')}İxrac</button>`);
+    <button class="btn danger" id="cyuvsil" hidden>Yuvarlaqlaşdırmaları sil</button><button class="btn" id="cyuv" hidden>Yuvarlaqlaşdırma fərqləri</button><button class="btn primary" id="cgot">${ico('down')}İxrac</button>`);
   const go = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); location.hash = '#/cedvel?' + p; };
   if (w) yuvarlaqYoxla();
   $('#cay').onchange = e => go('ay', e.target.value);
@@ -4453,6 +4453,13 @@ async function pageCedvel(params) {
   let L = [...Q.values()]; L.forEach(hesab);
   L = L.filter(x => r2(x.E + x.D - x.pE - x.pD) > 0.004 || x.bE + x.bD > 0.004);   // ayın əvvəlinə tam ödənilmişlər görünmür
   const sec = new Set(); let axtar = '', goster = 200;
+  // yuvarlaqlaşdırma: qaimənin özü ≤ 0,05 ₼ (silinir) və ya bu ayın ödənişi ≤ 0,05 ₼ (ödəniş silinir)
+  const yuvQ = x => x.E + x.D <= 0.05, yuv = x => yuvQ(x) || (x.ids.length && x.bE + x.bD > 0 && x.bE + x.bD <= 0.05);
+  const yuvSil = async xs => {
+    try { const qi = xs.filter(yuvQ).map(x => x.id), oi = xs.filter(x => !yuvQ(x)).flatMap(x => x.ids);
+      if (qi.length) await q(sb.from('qaimeler').delete().in('id', qi));
+      if (oi.length) await q(sb.from('qaime_odenisleri').delete().in('id', oi));
+      toast(`${xs.length} yuvarlaqlaşdırma silindi`); route(); } catch (er) { fail(er); } };
   const v = n => Math.abs(n) < 0.005 ? '' : fmt(n, 2);
   const filtrli = () => { const t = azLow(axtar.trim());
     return L.filter(x => (f === 'hamisi' || (f === 'qaliq' ? x.qE + x.qD > 0.004 : x.bE + x.bD > 0.004)) && (!t || azLow(`${x.kontragent} ${x.voen} ${x.seriya} ${x.nomre}`).includes(t))); };
@@ -4460,7 +4467,7 @@ async function pageCedvel(params) {
     <td>${fd(x.tarix)}</td><td style="white-space:nowrap">${esc(x.seriya || '')} ${esc(x.nomre || '')}</td><td class="kn" title="${esc(x.kontragent || '')}">${esc(qisaAd(x.kontragent))}</td>
     <td class="n">${fmt(x.E + x.D, 2)}</td><td class="n muted">${v(x.pE + x.pD)}</td>
     <td class="n ay">${v(x.bE)}</td><td class="n ay">${v(x.bD)}</td>
-    <td class="n"><b class="${x.qE + x.qD > 0.004 ? 'neg' : ''}">${v(x.qE + x.qD) || '0'}</b></td><td class="no-print"><button class="btn sm" data-tar="${x.id}" title="Ödəniş tarixçəsi">Tarixçə</button></td></tr>`;
+    <td class="n"><b class="${x.qE + x.qD > 0.004 ? 'neg' : ''}">${v(x.qE + x.qD) || '0'}</b></td><td class="no-print" style="white-space:nowrap"><button class="btn sm" data-tar="${x.id}" title="Ödəniş tarixçəsi">Tarixçə</button>${w && yuv(x) ? ` <button class="btn sm danger" data-yuv="${x.id}" title="${yuvQ(x) ? 'Yuvarlaqlaşdırma qaiməsini sil' : 'Bu ayın kiçik ödənişini sil'}">Sil</button>` : ''}</td></tr>`;
   const ciz = () => {
     const l = filtrli(), S_ = k => r2(l.reduce((a, x) => a + x[k], 0));
     $('#page').innerHTML = `<div class="ced-ust"><b>${ayYazi(ay)}-da ödənilmiş qaimələr</b>
@@ -4476,6 +4483,11 @@ async function pageCedvel(params) {
     $('#cax').oninput = e => { axtar = e.target.value; clearTimeout(ciz.t); ciz.t = setTimeout(() => { ciz(); const i = $('#cax'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
     if ($('#cdaha')) $('#cdaha').onclick = () => { goster += 500; ciz(); };
     $$('[data-tar]').forEach(b => b.onclick = e => { e.stopPropagation(); tarixce(Q.get(+b.dataset.tar)); });
+    $$('[data-yuv]').forEach(b => b.onclick = async e => { e.stopPropagation(); const x = Q.get(+b.dataset.yuv);
+      if (await tesdiq(yuvQ(x) ? `${fmt(x.E + x.D, 2)} ₼-lıq yuvarlaqlaşdırma qaiməsi (${esc(qisaAd(x.kontragent))}) və onun ödənişləri silinsin?` : `Bu qaimənin ${ayYazi(ay)} ayındakı ${fmt(x.bE + x.bD, 2)} ₼-lıq ödənişi silinsin? Qaimə qalır.`)) yuvSil([x]); });
+    const yl = l.filter(x => yuv(x)), yb = $('#cyuvsil');
+    if (yb) { yb.hidden = !(w && yl.length); yb.textContent = `Yuvarlaqlaşdırmaları sil (${yl.length})`;
+      yb.onclick = async () => { if (await tesdiq(`${yl.length} yuvarlaqlaşdırma silinsin? 0,05 ₼-a qədər olan qaimələr ödənişləri ilə birlikdə, adi qaimələrdə isə yalnız bu ayın kiçik ödənişi silinir.`)) yuvSil(yl); }; }
     if (false) {
       $('#call').onchange = e => { l.slice(0, goster).forEach(x => e.target.checked ? sec.add(x.id) : sec.delete(x.id)); ciz(); };
       $('.ced2 tbody').onchange = e => { const id = +e.target.dataset.s; if (!id) return; e.target.checked ? sec.add(id) : sec.delete(id); e.target.closest('tr').classList.toggle('sel', e.target.checked); altPanel(); };
