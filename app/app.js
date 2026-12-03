@@ -4017,29 +4017,18 @@ async function pageKontragent(params) {
 }
 // Yuvarlaqlaşdırma fərqləri: 0,01–0,05 ₼ artıq ödəniş (qaimə "artıq ödənilib" görünür) və ya 0,01–0,05 ₼ qalıq
 async function yuvarlaqYoxla() {
-  const v = await all(() => sb.from('v_qaimeler').select('id,istiqamet,qaliq,cem,kontragent').gte('qaliq', -0.05).lte('qaliq', 0.05).order('id')).catch(() => []);
+  const v = await all(() => sb.from('v_qaimeler').select('*').gte('qaliq', -0.05).lte('qaliq', 0.05).order('tarix')).catch(() => []);
   const L = v.filter(x => Math.abs(num(x.qaliq)) > 0.004);
   const b = $('#cyuv'); if (!b || !L.length) return;
   b.hidden = false; b.textContent = `Yuvarlaqlaşdırma fərqləri (${L.length})`;
-  b.onclick = async () => {
-    const art = L.filter(x => num(x.qaliq) < 0), qal = L.filter(x => num(x.qaliq) > 0);
-    if (!await tesdiq(`${L.length} qaimədə 0,01–0,05 ₼ fərq var: ${art.length} qaimə artıq ödənilib, ${qal.length} qaimədə kiçik qalıq qalıb. Düzəldilsin? Artıq ödənişlər azaldılır, kiçik qalıqlar "yuvarlaqlaşdırma" ödənişi ilə bağlanır.`)) return;
-    b.disabled = true;
-    try {
-      const od = await all(() => sb.from('qaime_odenisleri').select('id,qaime_id,mebleg,tarix').in('qaime_id', art.map(x => x.id)).order('id'));
-      let n = 0;
-      for (const x of art) {
-        const fz = -num(x.qaliq), son = od.filter(o => o.qaime_id === x.id).sort((a, c) => num(a.mebleg) - num(c.mebleg));
-        const kicik = son.find(o => Math.abs(num(o.mebleg) - fz) < 0.0001), boyuk = [...son].reverse().find(o => num(o.mebleg) > fz);
-        if (kicik) await q(sb.from('qaime_odenisleri').delete().eq('id', kicik.id));
-        else if (boyuk) await q(sb.from('qaime_odenisleri').update({ mebleg: r2(num(boyuk.mebleg) - fz) }).eq('id', boyuk.id));
-        else continue;
-        n++;
-      }
-      for (const x of qal) { const son = (await q(sb.from('qaime_odenisleri').select('tarix').eq('qaime_id', x.id).order('tarix', { ascending: false }).limit(1)))[0];
-        await q(sb.from('qaime_odenisleri').insert({ magaza_id: S.magaza.id, qaime_id: x.id, tarix: son ? son.tarix : today(), mebleg: r2(num(x.qaliq)), edv: 0, qeyd: 'Yuvarlaqlaşdırma' })); n++; }
-      toast(`${n} qaimə düzəldildi`); route();
-    } catch (er) { b.disabled = false; fail(er); }
+  // Yalnız göstərir: heç nə avtomatik yazılmır və dəyişmir. Qaiməni açıb nə edəcəyinizə özünüz qərar verirsiniz.
+  b.onclick = () => {
+    const m = modal(`Yuvarlaqlaşdırma fərqləri (${L.length})`, `<p class="muted" style="margin-top:0;font-size:13px">Bu qaimələrdə ödənişlə qaimənin məbləği arasında 0,01–0,05 ₼ fərq var. Proqram bunları özü düzəltmir — qaiməni açıb ödənişə baxın, lazım olsa düzəldin və ya silin.</p>
+      <div style="max-height:60vh;overflow:auto"><table class="t" data-flt="0"><thead><tr><th>Növ</th><th>Kontragent</th><th>Qaimə</th><th>Tarix</th><th class="n">Məbləğ</th><th class="n">Fərq</th><th></th></tr></thead><tbody>
+      ${L.map((x, i) => `<tr><td>${x.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</td><td>${esc(qisaAd(x.kontragent || ''))}</td><td style="white-space:nowrap">${esc([x.seriya, x.nomre].filter(Boolean).join(' '))}</td><td>${fd(x.tarix)}</td>
+        <td class="n">${fmt(x.cem, 2)}</td><td class="n">${num(x.qaliq) > 0 ? `<span class="neg">${fmt(x.qaliq, 2)} qalıb</span>` : `<span>${fmt(-num(x.qaliq), 2)} artıq ödənilib</span>`}</td>
+        <td><button class="btn sm" data-yac="${i}">Aç</button></td></tr>`).join('')}</tbody></table></div>`, `<button class="btn" data-close>Bağla</button>`, true);
+    $$('[data-yac]', m).forEach(x => x.onclick = () => { closeModal(); qaimeKart(L[+x.dataset.yac]); });
   };
 }
 // İlkin qalıqlar: proqrama başlamazdan əvvəlki borclar (xüsusi qaimə kimi saxlanır, ona ödəniş bağlamaq olur)
