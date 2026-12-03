@@ -3966,12 +3966,14 @@ async function pageOmv(params) {
     <button class="btn primary" id="opdf">${ico('print')}PDF</button>`);
   $('#orb').onchange = e => { location.hash = '#/omv?r=' + e.target.value; };
   const acar = 'omvb_' + r, O = (() => { try { return JSON.parse(A[acar] || '{}'); } catch (_) { return {}; } })();
-  // Əlavə 1 boşdursa — Ayarlardakı fiziki şəxsə icarədən təklif (yadda saxlanmır, dəyişəndə saxlanır)
-  const icare = r2(num(A.icare_aylik) * 3);
-  if (!Array.isArray(O.e1) && icare > 0) O.e1 = [{ kod: '1607.1.2', status: 'Vətəndaş', ad: A.icare_veren || '', olke: 'Azərbaycan Respublikası', gelir: String(icare), vergi: String(r2(icare * 0.14)),
-    dovr: aylar[2].slice(5, 7) + aylar[2].slice(0, 4), teklif: 1 }];
-  const yaz = async () => { try { (O.e1 || []).forEach(x => delete x.teklif); await ayarYaz(A, acar, JSON.stringify(O)); S.cache.ayar = null; ciz(); } catch (er) { fail(er); } };
-  const arr = k => Array.isArray(O[k]) ? O[k] : [];
+  // Ayarlardakı fiziki şəxsə icarə — Əlavə 1-də həmişə Ayarlardan götürülən sətir (rüb = 3 ay × aylıq icarə, 14%)
+  const icare = r2(num(A.icare_aylik) * 3), rubSon = ayinSonu(aylar[2]);
+  const ayarSetir = () => icare > 0 && !O.icare_yox ? { kod: '1607.1.2', status: 'Vətəndaş', ad: A.icare_veren || '', dogum: A.icare_dogum ? fd(A.icare_dogum) : '', voen: A.icare_voen || '',
+    fin: (A.icare_fin || '').toUpperCase(), olke: 'Azərbaycan Respublikası', gelir: String(icare), vergi: String(r2(icare * 0.14)), dovr: aylar[2].slice(5, 7) + aylar[2].slice(0, 4), tarix: fd(rubSon), ayar: 1 } : null;
+  if (Array.isArray(O.e1)) O.e1 = O.e1.filter(x => !x.teklif);   // köhnə təklif sətirləri
+  const yaz = async () => { try { await ayarYaz(A, acar, JSON.stringify(O)); S.cache.ayar = null; ciz(); } catch (er) { fail(er); } };
+  const arr = k => k === 'e1' && ayarSetir() ? [ayarSetir(), ...(Array.isArray(O.e1) ? O.e1 : [])] : Array.isArray(O[k]) ? O[k] : [];
+  const yer = (k, i) => k === 'e1' && ayarSetir() ? i - 1 : i;   // ekrandakı sıra → saxlanan siyahıdakı sıra
   const SAH1 = [['kod', 'Sətrin kodu', 0, 1], ['status', 'Hüquqi status'], ['ad', 'Hüquqi və ya fiziki şəxsin adı'], ['dogum', 'Doğum tarixi'], ['voen', 'VÖEN-i və ya öz ölkəsindəki VÖEN-i'],
     ['fin', 'FİN'], ['olke', 'Rezident olduğu ölkə'], ['gelir', 'Gəlir məbləği', 1], ['vergi', 'Vergi məbləği', 1], ['dovr', 'Ödənişin aid olduğu dövr (AAİİİİ)'], ['tarix', 'Ödəniş tarixi']];
   const SAH2 = [['kod', 'Sətrin kodu', 0, 1], ['ad', 'Adı'], ['olke', 'Ölkə'], ['voen', 'Öz ölkəsindəki VÖEN-i'], ['gelir', 'Gəlir məbləği', 1], ['vergi', 'Vergi məbləği', 1], ['tarix', 'Ödəniş tarixi']];
@@ -3997,11 +3999,12 @@ async function pageOmv(params) {
           return `<td class="n"><input class="in" data-ok="${key}" value="${doldu(key) ? esc(O[key]) : ''}" placeholder="${fmt(g.avto(k, c), 2)}" style="text-align:right;padding:4px 8px;width:130px${doldu(key) ? ';border-color:#c96a0c' : ''}"></td>`; }).join('')}</tr>`;
     });
     const siyahi = (k, sah) => `<div style="overflow-x:auto"><table class="t" data-flt="0"><thead><tr>${sah.map(s => `<th>${s[1]}</th>`).join('')}${w ? '<th></th>' : ''}</tr></thead><tbody>
-      ${arr(k).map((r_, i) => `<tr${r_.teklif ? ' style="background:#f0f7ff"' : ''}>${sah.map(s => `<td>${!w ? esc(r_[s[0]] || '') : s[3]
+      ${arr(k).map((r_, i) => r_.ayar ? `<tr style="background:#f0f7ff">${sah.map(s => `<td class="${s[2] ? 'n' : ''}">${esc(r_[s[0]] || '')}</td>`).join('')}${w ? `<td style="width:40px"><button class="btn sm" id="oicyox" title="Bu rüb üçün çıxar">✕</button></td>` : ''}</tr>` : `<tr>${sah.map(s => `<td>${!w ? esc(r_[s[0]] || '') : s[3]
         ? `<select class="in" data-ol="${k}:${i}:${s[0]}" style="padding:4px 6px;min-width:100px"><option value=""></option>${OMV_KODLAR.map(c => `<option ${r_[s[0]] === c ? 'selected' : ''}>${c}</option>`).join('')}</select>`
         : `<input class="in" data-ol="${k}:${i}:${s[0]}" value="${esc(r_[s[0]] || '')}" style="padding:4px 8px;min-width:${s[2] ? 100 : 110}px${s[2] ? ';text-align:right' : ''}">`}</td>`).join('')}
         ${w ? `<td style="width:40px"><button class="btn sm" data-olsil="${k}:${i}" title="Sil">✕</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${sah.length + 1}" class="muted">Yoxdur</td></tr>`}</tbody></table></div>
-      ${arr(k).some(x => x.teklif) ? '<p class="muted" style="font-size:12px;margin:6px 0 0">Mavi sətir Ayarlardakı aylıq icarədən təklifdir (3 ay × aylıq icarə, 14%) — FİN, VÖEN və ödəniş tarixini yazın, sətir yadda saxlanacaq.</p>' : ''}
+      ${k === 'e1' && ayarSetir() ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Mavi sətir <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>dəki icarədən götürülür (3 ay × aylıq icarə, 14%; ödəniş tarixi — rübün son günü). Dəyişmək üçün Ayarlarda düzəldin.${!A.icare_fin ? ' <b>FİN Ayarlarda yazılmayıb.</b>' : ''}</p>` : ''}
+      ${k === 'e1' && O.icare_yox && icare > 0 && w ? '<p style="margin:6px 0 0"><button class="btn sm" id="oicgeri">Ayarlardakı icarəni geri qaytar</button></p>' : ''}
       ${w ? `<button class="btn sm" data-olyeni="${k}" style="margin-top:8px">+ Sətir</button>` : ''}`;
     const sonT = (() => { const d = new Date(il, rb * 3, 20); return fd(iso(d)); })();
     $('#page').innerHTML = `
@@ -4017,10 +4020,12 @@ async function pageOmv(params) {
     if (!hamisi && gizli) $('#bham').textContent = `Bütün sətirlər (${gizli} gizli)`;
     $$('[data-ok]').forEach(el => el.onchange = () => { const v = el.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
       if (v) O[el.dataset.ok] = v; else delete O[el.dataset.ok]; yaz(); });
-    $$('[data-ol]').forEach(el => el.onchange = () => { const [k, i, s] = el.dataset.ol.split(':'); O[k] = arr(k); O[k][+i][s] = el.value.trim();
-      const x = O[k][+i]; if (s === 'gelir' && x.kod === '1607.1.2' && !x.vergi) x.vergi = String(r2(num(x.gelir.replace(',', '.')) * 0.14)); yaz(); });
-    $$('[data-olyeni]').forEach(el => el.onclick = () => { const k = el.dataset.olyeni; O[k] = arr(k); O[k].push({}); yaz(); });
-    $$('[data-olsil]').forEach(el => el.onclick = () => { const [k, i] = el.dataset.olsil.split(':'); O[k].splice(+i, 1); yaz(); });
+    $$('[data-ol]').forEach(el => el.onchange = () => { const [k, i0, s] = el.dataset.ol.split(':'), i = yer(k, +i0); O[k] = Array.isArray(O[k]) ? O[k] : []; O[k][i][s] = el.value.trim();
+      const x = O[k][i]; if (s === 'gelir' && x.kod === '1607.1.2' && !x.vergi) x.vergi = String(r2(num(x.gelir.replace(',', '.')) * 0.14)); yaz(); });
+    $$('[data-olyeni]').forEach(el => el.onclick = () => { const k = el.dataset.olyeni; O[k] = Array.isArray(O[k]) ? O[k] : []; O[k].push({}); yaz(); });
+    $$('[data-olsil]').forEach(el => el.onclick = () => { const [k, i] = el.dataset.olsil.split(':'); O[k].splice(yer(k, +i), 1); yaz(); });
+    if ($('#oicyox')) $('#oicyox').onclick = () => { O.icare_yox = 1; yaz(); };
+    if ($('#oicgeri')) $('#oicgeri').onclick = () => { delete O.icare_yox; yaz(); };
     $('#bham').onclick = () => { try { localStorage.setItem('beyan_hamisi', hamisi ? '0' : '1'); } catch (_) {} ciz(); };
     $('#opdf').onclick = () => omvPdf({ A, il, rb, g, O, SIY, arr, kodCem });
   };
@@ -6558,8 +6563,11 @@ async function pageAyarlar(params) {
           <div class="field"><label class="f">ƏDV — rentabellik faizi (%)</label><input class="in" name="edv_rent" value="${esc(A.edv_rent == null || A.edv_rent === '' ? '8' : A.edv_rent)}" style="max-width:140px" ${dis}>
             <div class="muted" style="font-size:12.5px;margin-top:4px">Ayın ƏDV-si = aylıq satışın ƏDV hissəsi (satış × 18/118) × bu faiz. Məs. 11 800 ₼ satış → 1 800 ₼ × 8% = 144 ₼. Kod: ${fsMi(A) ? '114118' : '114117'}.</div></div>`}
           <div class="row2"><div class="field"><label class="f">Fiziki şəxsə aylıq icarə haqqı (₼)</label><input class="in" name="icare_aylik" value="${esc(A.icare_aylik || '')}" placeholder="0,00" ${dis}></div>
-            <div class="field"><label class="f">İcarəyə verən (ad, məlumat üçün)</label><input class="in" name="icare_veren" value="${esc(A.icare_veren || '')}" ${dis}></div></div>
-          <div class="muted" style="font-size:12.5px;margin:-4px 0 14px">Hər ay bu məbləğdən 14% vergi hesablanır (kod: ${fsMi(A) ? '111121' : '111254'}). Hüquqi şəxsə ödənilən icarəni yazmayın — ondan vergi tutulmur. İcarə yoxdursa boş saxlayın.</div>
+            <div class="field"><label class="f">İcarəyə verən (soyad, ad, ata adı)</label><input class="in" name="icare_veren" value="${esc(A.icare_veren || '')}" ${dis}></div></div>
+          <div class="row3"><div class="field"><label class="f">İcarəyə verənin FİN-i</label><input class="in" name="icare_fin" maxlength="7" value="${esc(A.icare_fin || '')}" placeholder="7 simvol" style="text-transform:uppercase" ${dis}></div>
+            <div class="field"><label class="f">Doğum tarixi</label><input class="in" type="date" name="icare_dogum" value="${esc(A.icare_dogum || '')}" ${dis}></div>
+            <div class="field"><label class="f">VÖEN-i (varsa)</label><input class="in" name="icare_voen" maxlength="10" value="${esc(A.icare_voen || '')}" ${dis}></div></div>
+          <div class="muted" style="font-size:12.5px;margin:-4px 0 14px">Hər ay bu məbləğdən 14% vergi hesablanır (kod: ${fsMi(A) ? '111121' : '111254'}). Hüquqi şəxsə ödənilən icarəni yazmayın — ondan vergi tutulmur. İcarə yoxdursa boş saxlayın. Ad, FİN və doğum tarixi ÖMV bəyannaməsinin Əlavə 1-inə özü düşür.</div>
           ${w ? '<button class="btn primary">Yadda saxla</button>' : ''}</form></div>` : '',
     ehtiyat: `<div class="card"><h3>Ehtiyat nüsxə</h3><p class="muted" style="font-size:13px">${muh ? 'Bütün məlumatlar (qaimələr, ödənişlər, gömrük, bank, əmək haqqı, aktlar, kontragentlər) bir Excel faylına yüklənir.' : 'Bütün məlumatlar (müştərilər, satışlar, ödənişlər, xərclər, işçilər, kassa, sifarişlər) bir Excel faylına yüklənir.'}</p>
         <button class="btn primary" id="xls">${ico('down')}İxrac</button> <span class="muted" id="xlsinfo"></span></div>`,
@@ -6590,7 +6598,7 @@ async function pageAyarlar(params) {
     try { for (const el of f.elements) if (el.name) await ayarYaz(A, el.name, el.value.trim()); S.cache = {}; toast('Rekvizitlər yadda saxlanıldı'); } catch (er) { fail(er); } };
   if ($('#kartac')) $('#kartac').onclick = e => { e.preventDefault(); sirketKarti().catch(fail); };
   if ($('#vf') && w) $('#vf').onsubmit = async e => { e.preventDefault(); const f = e.target;
-    const rq = n => f[n].value.trim().replace(/\s/g, '').replace(',', '.');
+    const rq = n => f[n] ? f[n].value.trim().replace(/\s/g, '').replace(',', '.') : '';
     try { if (rq('icare_aylik') && isNaN(+rq('icare_aylik'))) return toast('İcarə haqqı rəqəm olmalıdır');
       if (rq('edv_rent') && isNaN(+rq('edv_rent'))) return toast('Rentabellik faizi rəqəm olmalıdır');
       if (rq('sade_derece') && isNaN(+rq('sade_derece'))) return toast('Dərəcə rəqəm olmalıdır');
