@@ -2217,13 +2217,35 @@ async function kontragentSaxla(list) {
 
 // Bir və ya bir neçə qaiməni bir ödənişlə ödəmək: məbləğ köhnə qaimələrdən başlayaraq paylanır, sonuncu qismən ödənir.
 // ƏDV hissəsi hər qaimənin öz ƏDV nisbəti ilə hesablanır (ƏDV-dən azad mal olan qaimədə ƏDV az, əsas çox olur).
+// Gözləmədə olan ödənişlər: bankda yaradılıb, sahibkarın təsdiqini gözləyir. Təsdiqlənənədək qaiməni ödənilmiş saymır.
+// Saxlanma: ayarlarda "gozl:<id>" açarı ilə — { ist, voen, kontragent, tarix, hesab_id, qeyd, setir: [{ qaime_id, mebleg, edv }], yaradan, vaxt }
+const GOZL = {
+  hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').gte('acar', 'gozl:').lt('acar', 'gozl;').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(5) }; } catch (_) { return null; } }).filter(Boolean),
+  yaz: async g => { const id = g.id || Date.now(), v = { ...g }; delete v.id; await q(sb.from('ayarlar').insert({ acar: 'gozl:' + id, deyer: JSON.stringify(v) })); S.cache.ayar = null; S.gozlSay = null; return id; },
+  sil: async id => { await q(sb.from('ayarlar').delete().eq('acar', 'gozl:' + id)); S.cache.ayar = null; S.gozlSay = null; },
+  // qaimə üzrə gözləyən məbləğ (yeni ödəniş paylananda çıxılır)
+  qaimeUzre: async () => { const M = new Map(); (await GOZL.hamisi()).forEach(g => (g.setir || []).forEach(x => { const o = M.get(x.qaime_id) || { m: 0, e: 0 }; o.m += num(x.mebleg); o.e += num(x.edv); M.set(x.qaime_id, o); })); return M; },
+  tesdiq: async (g, tarix) => {
+    await q(sb.from('qaime_odenisleri').insert((g.setir || []).map(x => ({ qaime_id: x.qaime_id, tarix, mebleg: r2(x.mebleg), edv: r2(x.edv), hesab_id: g.hesab_id || null, qeyd: g.qeyd || null }))));
+    await GOZL.sil(g.id); S.cache.bh = null; } };
+async function gozlTesdiqModal(g, sonra) {
+  const cem = r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
+  const m = modal('Ödənişi təsdiqlə', `<p style="margin-top:0">${esc(qisaAd(g.kontragent || ''))} — <b>${fmt(cem, 2)} ₼</b>, ${(g.setir || []).length} qaimə.</p>
+    <div class="field"><label class="f">Ödəniş tarixi (sahibkar bankda təsdiqlədiyi gün)</label><input class="in" type="date" id="gzt" value="${today()}"></div>
+    <p class="muted" style="font-size:12.5px">Təsdiqləyəndə ödəniş qaimələrə yazılır və əvəzləşməyə, qalıqlara düşür.</p>`,
+    '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="gzok">Təsdiqlə</button>');
+  $('#gzok', m).onclick = async () => { $('#gzok', m).disabled = true;
+    try { await GOZL.tesdiq(g, $('#gzt', m).value || today()); closeModal(); toast('Ödəniş təsdiqləndi'); sonra && sonra(); } catch (er) { fail(er); $('#gzok', m).disabled = false; } };
+}
 async function topluOdenis(ist, voen0) {
   ist = ist === 'geden' ? 'geden' : 'gelen';
   const [qm, od, bh] = await Promise.all([
     all(() => sb.from('v_qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,cem,edv,qaliq').eq('istiqamet', ist).eq('qaytarma', false).gt('qaliq', 0).order('tarix').order('id')),
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,edv').eq('istiqamet', ist).order('id')), bankHesablari()]);
+  const GZ = await GOZL.qaimeUzre();
   const pEdv = new Map(); od.forEach(o => pEdv.set(o.qaime_id, (pEdv.get(o.qaime_id) || 0) + num(o.edv)));
-  qm.forEach(x => { x.qal = r2(x.qaliq); x.edvQal = Math.max(0, r2(num(x.edv) - (pEdv.get(x.id) || 0))); if (x.edvQal > x.qal) x.edvQal = x.qal; });
+  qm.forEach(x => { const gz = GZ.get(x.id) || { m: 0, e: 0 }; x.gozl = gz.m; x.qal = Math.max(0, r2(x.qaliq - gz.m)); x.edvQal = Math.max(0, r2(num(x.edv) - (pEdv.get(x.id) || 0) - gz.e)); if (x.edvQal > x.qal) x.edvQal = x.qal; });
+  for (let i = qm.length - 1; i >= 0; i--) if (qm[i].qal <= 0.004) qm.splice(i, 1);
   const K = new Map(); qm.forEach(x => { const o = K.get(x.voen) || { voen: x.voen, ad: x.kontragent, say: 0, qal: 0 }; o.say++; o.qal += x.qal; o.ad = x.kontragent || o.ad; K.set(x.voen, o); });
   const kl = [...K.values()].sort((a, b) => azLow(qisaAd(a.ad)).localeCompare(azLow(qisaAd(b.ad)), 'az'));
   if (!kl.length) return toast(ist === 'gelen' ? 'Ödənilməmiş gələn qaimə yoxdur' : 'Ödənilməmiş gedən qaimə yoxdur');
@@ -2233,6 +2255,7 @@ async function topluOdenis(ist, voen0) {
     <div class="row3"><div class="field"><label class="f">Ödənilən məbləğ (₼)</label><input class="in" name="m" inputmode="decimal" required style="font-weight:600"></div>
       <div class="field"><label class="f">Bank hesabı</label><select class="in" name="h"><option value="">— seçilməyib —</option>${bh.filter(h => h.aktiv !== false).map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no.slice(-4)) : ''}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Qeyd</label><input class="in" name="q" placeholder="məs. ödəniş tapşırığı №"></div></div>
+    ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz"> <span><b>Gözləmədə</b> — ödəniş bankda yaradılıb, sahibkarın təsdiqini gözləyir. Təsdiqlənənədək qaimə ödənilmiş sayılmır.</span></label>` : ''}
     <div id="tlist"></div></form>`,
     `<button class="btn" id="tbpdf" style="margin-right:0" title="Bank üçün ödənilən qaimələrin siyahısı">${ico('down')}PDF</button><button class="btn" id="tbxls" style="margin-right:auto" title="Bank üçün ödənilən qaimələrin siyahısı">Excel</button><button class="btn" data-close>Ləğv et</button><button class="btn primary" id="tok">Ödənişi yaz</button>`, true);
   const f = $('#tf', m); let secim = new Set(), list = [], plan = [];
@@ -2286,6 +2309,12 @@ async function topluOdenis(ist, voen0) {
     const P = plan.filter(p => p.a > 0); if (!P.length) return toast('Ödəniləcək məbləğ yoxdur');
     const qeyd = f.q.value.trim() || `Ödəniş ${fmt(r2(idxalEded(f.m.value)), 2)} ₼ — ${qisaAd(list[0].kontragent)}`;
     $('#tok', m).disabled = true;
+    if (f.gz && f.gz.checked) {
+      try { await GOZL.yaz({ ist, voen: list[0].voen, kontragent: list[0].kontragent, tarix: f.t.value, hesab_id: f.h.value ? +f.h.value : null, qeyd, setir: P.map(p => ({ qaime_id: p.x.id, mebleg: p.a, edv: p.e, seriya: p.x.seriya, nomre: p.x.nomre })),
+          yaradan: S.user && S.user.email, vaxt: new Date().toISOString() });
+        closeModal(); toast(`Gözləmədə: ${P.length} qaimə, ${fmt(r2(P.reduce((t, p) => t + p.a, 0)), 2)} ₼ — Ödənişlər → Gözləyənlər`, 5000); refresh(); } catch (er) { fail(er); $('#tok', m).disabled = false; }
+      return;
+    }
     try { await q(sb.from('qaime_odenisleri').insert(P.map(p => ({ qaime_id: p.x.id, tarix: f.t.value, mebleg: p.a, edv: p.e, hesab_id: f.h.value ? +f.h.value : null, qeyd }))));
       closeModal(); S.cache.bh = null; toast(`${P.length} qaiməyə ${fmt(r2(P.reduce((s, p) => s + p.a, 0)), 2)} ₼ ödəniş yazıldı`); refresh();
     } catch (er) { fail(er); $('#tok', m).disabled = false; }
@@ -5176,10 +5205,26 @@ async function pageCedvel(params) {
 }
 async function pageOdenis(params) {
   const tab = params.get('t') || 'qaime', w = canWrite(), D = dovrPanel(params, '#/odenis');
-  shell('odenis', 'Ödənişlər', 'Qaimə ödənişləri və bağlanmamış bank əməliyyatları', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${w ? `<button class="btn primary" id="evyuk">${ico('up')}İdxal</button>` : ''}`);
+  shell('odenis', 'Ödənişlər', 'Qaimə ödənişləri və bağlanmamış bank əməliyyatları', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${w ? `<button class="btn primary" id="evyuk">${ico('up')}İdxal</button>` : ''}`);
   if ($('#evyuk')) $('#evyuk').onclick = evezIdxal;
   $$('#ot button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); p.set('t', b.dataset.t); location.hash = '#/odenis?' + p; });
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
+  if (tab === 'gozl') {
+    const L = (await GOZL.hamisi()).sort((a, b) => a.id - b.id); S.gozlSay = L.length;
+    const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
+    $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
+    $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda yaradılıb sahibkarın təsdiqini gözləyən ödənişlər. Sahibkar bankda təsdiqləyəndə burada <b>Təsdiqlə</b>yə basın — ödəniş həmin tarixlə qaimələrə yazılır. Yeni gözləyən ödəniş: Qaimələr → <b>Təchizatçıya ödəniş</b> → "Gözləmədə".</p>
+      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w ? '<th></th>' : ''}</tr></thead>
+        <tbody>${L.map((g, i) => `<tr><td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
+          <td>${esc(qisaAd(g.kontragent || ''))}<div class="cell-sub">${esc(g.voen || '')}</div></td><td style="font-size:12.5px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
+          <td class="n"><b>${fmt(cem(g), 2)}</b></td><td class="n">${fmt((g.setir || []).reduce((t, x) => t + num(x.edv), 0), 2)}</td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}</td><td>${esc(g.qeyd || '')}</td>
+          ${w ? `<td style="white-space:nowrap"><button class="btn sm primary" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş bankda ləğv edilib">Ləğv et</button></td>` : ''}</tr>`).join('')}</tbody>
+        <tfoot><tr><td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+    $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
+    $$('[data-gzs]').forEach(b => b.onclick = async () => { if (!await tesdiq('Bu gözləyən ödəniş ləğv edilsin? Qaimələr ödənilməmiş qalacaq.')) return;
+      try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
+    return;
+  }
   if (tab === 'qaime') {
     const rows = await all(() => sb.from('v_qaime_odenisleri').select('*').gte('tarix', D.a).lte('tarix', D.b).order('tarix', { ascending: false }).order('id', { ascending: false }));
     const sum = (l, k) => l.reduce((a, r) => a + num(r[k]), 0);
@@ -5374,6 +5419,8 @@ async function xeberdarliqlar() {
   const X = [], gun = t => Math.round((new Date(today() + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5), sum = l => l.reduce((s, x) => s + num(x.qaliq), 0);
   const k30 = qm.filter(x => x.istiqamet === 'gelen' && num(x.qaliq) > 0.005 && gun(x.tarix) > 30), d30 = qm.filter(x => x.istiqamet === 'geden' && num(x.qaliq) > 0.005 && gun(x.tarix) > 30);
   if (sd.length) X.push(['xeta', `${sd.length} qaimənin statusu e-taxes-də dəyişib`, 'baxın', '#/qaime']);
+  const gz = Object.keys(A).filter(k => k.startsWith('gozl:')).map(k => { try { return JSON.parse(A[k]); } catch (_) { return null; } }).filter(Boolean); S.gozlSay = gz.length;
+  if (gz.length) X.push(['diqqet', `${gz.length} ödəniş bankda sahibkarın təsdiqini gözləyir`, man(gz.reduce((t, g) => t + (g.setir || []).reduce((u, x) => u + num(x.mebleg), 0), 0)), '#/odenis?t=gozl']);
   if (k30.length) X.push(['xeta', `${k30.length} gələn qaimə 30 gündən çoxdur ödənilməyib`, man(sum(k30)), '#/qaime?ist=gelen']);
   if (d30.length) X.push(['diqqet', `${d30.length} gedən qaimə üzrə alıcılar 30 gündən çoxdur ödəməyib`, man(sum(d30)), '#/hesab?r=yaslanma']);
   const vs = qm.filter(x => !x.voen); if (vs.length) X.push(['diqqet', `${vs.length} qaimədə VÖEN yoxdur`, '', '#/qaime']);
