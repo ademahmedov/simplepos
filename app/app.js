@@ -12,10 +12,11 @@ if (!CFG.FIRMA_ADI) CFG.FIRMA_ADI = 'SimplePOS';
 // Giriş səhifəsinin görünüşü ünvana görədir (/app/ledgera/ — Ledgera, /app/ — SimplePOS).
 const GIRIS_BREND = window.BREND === 'ledgera' ? 'ledgera' : '';
 const POS_AD = CFG.FIRMA_ADI;
+const BREND_AD = 'Ledgera';   // mühasibat görünüşünün adı — dəyişmək üçün yalnız bu sətir (+ ledgera/index.html, manifest)
 let BREND = GIRIS_BREND, SUAR = '';
 function brendQur(b) {
   BREND = b ? 'ledgera' : '';
-  CFG.FIRMA_ADI = BREND ? 'Ledgera' : POS_AD;
+  CFG.FIRMA_ADI = BREND ? BREND_AD : POS_AD;
   SUAR = BREND ? 'Mühasibat uçotu' : 'Nisyə və kredit satışının uçotu';
   try { LOGO = BREND ? LOGO_LEDGERA : LOGO_POS; } catch (_) { /* ilk çağırışda loqolar hələ elan olunmayıb */ }
   document.body.classList.toggle('br-ledgera', !!BREND);
@@ -195,6 +196,78 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-
 
 /* ---------------- giriş / qeydiyyat ---------------- */
 const SAYT = () => location.origin + location.pathname;
+/* ---------- təhlükəsizlik: şifrə tələbi, uğursuz cəhd limiti, avtomatik çıxış ---------- */
+const SADE_SIFRE = /^(12345678|123456789|1234567890|87654321|qwertyui|qwerty12|qwerty123|password|password1|parol123|abcd1234|abc12345|11111111|00000000|12341234|azerbaijan1|azerbaycan1)$/i;
+function sifreXeta(p) {
+  p = String(p || '');
+  if (p.length < 8) return 'Şifrə ən azı 8 simvoldan ibarət olmalıdır.';
+  if (!/[A-Za-zƏəÖöÜüĞğIıİÇçŞş]/.test(p) || !/\d/.test(p)) return 'Şifrədə həm hərf, həm də rəqəm olmalıdır.';
+  if (SADE_SIFRE.test(p) || /^(.)\1+$/.test(p) || /^(.{1,3})\1+$/.test(p)) return 'Bu şifrə asan təxmin edilir. Daha mürəkkəb şifrə seçin.';
+  return '';
+}
+function sifreGuc(p) {
+  p = String(p || ''); if (!p) return 0; if (sifreXeta(p)) return 1;
+  let b = 2; if (p.length >= 12) b++; if (/[A-ZƏÖÜĞIÇŞ]/.test(p) && /[a-zəöüğıçş]/.test(p) && /[^A-Za-z0-9ƏəÖöÜüĞğIıİÇçŞş]/.test(p)) b++; return Math.min(b, 4);
+}
+// yeni şifrə xanasının altında güc göstəricisi
+function sifreOlcu(inp) {
+  if (!inp || inp.dataset.olcu) return; inp.dataset.olcu = 1;
+  const d = document.createElement('div'); d.className = 'sg-olcu'; d.innerHTML = '<div class="sg-x"><i></i></div><small>Ən azı 8 simvol, hərf və rəqəm</small>';
+  (inp.closest('.field') || inp.parentNode).appendChild(d);
+  inp.addEventListener('input', () => { const g = sifreGuc(inp.value), x = sifreXeta(inp.value);
+    d.className = 'sg-olcu g' + g; $('small', d).textContent = !inp.value ? 'Ən azı 8 simvol, hərf və rəqəm' : x || ['', '', 'Qəbul edilir', 'Güclü', 'Çox güclü'][g]; });
+}
+const CEHD = {
+  al() { try { return JSON.parse(localStorage.getItem('giris_cehd') || '{}'); } catch (_) { return {}; } },
+  yaz(o) { try { localStorage.setItem('giris_cehd', JSON.stringify(o)); } catch (_) {} },
+  kilid() { const o = CEHD.al(); return o.k && o.k > Date.now() ? Math.ceil((o.k - Date.now()) / 1000) : 0; },
+  sehv() { const o = CEHD.al(); o.n = (o.n || 0) + 1; if (o.n >= 5) o.k = Date.now() + 60000 * Math.pow(2, Math.min(o.n - 5, 4)); CEHD.yaz(o); },
+  sifirla() { CEHD.yaz({}); } };
+const CIXIS_SECIM = [[15, '15 dəqiqə'], [30, '30 dəqiqə'], [60, '1 saat'], [120, '2 saat'], [240, '4 saat']];
+const cixisDeq = () => { try { return +localStorage.getItem('cixis_deq') || 30; } catch (_) { return 30; } };
+let AKT_SON = 0;
+function aktivlik() { const t = Date.now(); if (t - AKT_SON < 10000) return; AKT_SON = t; try { localStorage.setItem('son_akt', t); } catch (_) {} }
+const sonAkt = () => { try { return +localStorage.getItem('son_akt') || 0; } catch (_) { return 0; } };
+['mousedown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(ev => document.addEventListener(ev, () => { if (S.user && !$('#akt-xeb')) aktivlik(); }, { passive: true, capture: true }));
+async function avtoCixis() {
+  const x = $('#akt-xeb'); if (x) x.remove();
+  try { await sb.auth.signOut(); } catch (_) {}
+  S.user = null; S.magaza = null; S.cache = {}; YOL.length = 0; temizle(); closeModal();
+  history.replaceState(null, '', SAYT()); loginView('', 'giris', 'Uzun müddət fəaliyyət olmadığı üçün təhlükəsizlik məqsədilə hesabdan çıxış edildi. Yenidən daxil olun.');
+}
+setInterval(() => {
+  if (!S.user) return;
+  const lim = cixisDeq() * 60000, bos = Date.now() - (sonAkt() || Date.now());
+  if (bos >= lim) return avtoCixis();
+  if (bos >= lim - 60000 && !$('#akt-xeb')) {
+    const d = document.createElement('div'); d.id = 'akt-xeb'; d.className = 'overlay dlg-ov';
+    d.innerHTML = `<div class="modal dlg"><div class="mb" style="padding-top:20px"><div class="dlg-t"><b>Sessiya başa çatır</b>\nUzun müddət fəaliyyət olmadığı üçün <b id="akt-san">60</b> saniyədən sonra hesabdan avtomatik çıxış ediləcək.</div></div>
+      <div class="mf"><button class="btn" id="akt-cix">Çıxış</button><button class="btn primary" id="akt-dav">Davam et</button></div></div>`;
+    document.body.appendChild(d);
+    const t = setInterval(() => { if (!document.body.contains(d)) return clearInterval(t); const q = Math.max(0, Math.ceil((lim - (Date.now() - sonAkt())) / 1000)); $('#akt-san').textContent = q; }, 1000);
+    $('#akt-dav').onclick = () => { d.remove(); AKT_SON = 0; aktivlik(); };
+    $('#akt-cix').onclick = () => avtoCixis();
+    setTimeout(() => $('#akt-dav').focus(), 30);
+  }
+}, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.user && Date.now() - (sonAkt() || Date.now()) >= cixisDeq() * 60000) avtoCixis(); });
+// Təhlükəsizlik pəncərəsi: avtomatik çıxış müddəti və şifrənin dəyişdirilməsi
+function tehlukesizlikModal() {
+  const isci = (S.user.email || '').endsWith(ISCI_DOMEN);
+  const m = modal('🔒 Təhlükəsizlik', `<div class="field"><label class="f">Fəaliyyət olmadıqda avtomatik çıxış</label><select class="in" id="tcx">${CIXIS_SECIM.map(([k, t]) => `<option value="${k}" ${cixisDeq() === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <div class="cell-sub" style="margin-top:4px">Bu cihaz üçün tətbiq olunur. Ümumi istifadə olunan kompüterlərdə qısa müddət seçin.</div></div>
+    <h3 style="margin:16px 0 8px">Şifrəni dəyiş</h3>
+    <form id="tsf"><div class="field"><label class="f">Yeni şifrə</label><input class="in" type="password" name="p" autocomplete="new-password" required></div>
+      <div class="field"><label class="f">Yeni şifrə (təkrar)</label><input class="in" type="password" name="p2" autocomplete="new-password" required></div>
+      ${isci ? '' : '<div class="cell-sub">Şifrəni unutduqda giriş səhifəsində "Şifrəni unutmusunuz?" vasitəsilə e-poçtla bərpa edə bilərsiniz.</div>'}</form>`,
+    '<button class="btn" data-close>Bağla</button><button class="btn primary" id="tsok">Şifrəni yenilə</button>');
+  sifreOlcu($('#tsf [name=p]', m));
+  $('#tcx', m).onchange = e => { try { localStorage.setItem('cixis_deq', e.target.value); } catch (_) {} AKT_SON = 0; aktivlik(); toast('Yadda saxlanıldı'); };
+  $('#tsok', m).onclick = async () => { const f = $('#tsf', m);
+    if (!f.reportValidity()) return; const x = sifreXeta(f.p.value); if (x) return toast(x, 5000); if (f.p.value !== f.p2.value) return toast('Şifrələr eyni deyil');
+    $('#tsok', m).disabled = true; const { error } = await sb.auth.updateUser({ password: f.p.value }); $('#tsok', m).disabled = false;
+    if (error) return toast(authXeta(error), 6000); closeModal(); toast('Şifrə yeniləndi'); };
+}
 function authXeta(e) {
   const m = (e && e.message) || '';
   if (/already registered|already been registered/i.test(m)) return 'Bu e-poçt artıq qeydiyyatdan keçib. "Daxil ol" bölməsindən girin.';
@@ -202,7 +275,9 @@ function authXeta(e) {
   if (/different from the old|should be different/i.test(m)) return 'Yeni şifrə köhnəsindən fərqli olmalıdır.';
   if (/Email not confirmed/i.test(m)) return 'E-poçtunuzu təsdiqləyin: gələn məktubdakı linkə basın.';
   if (/Database error/i.test(m)) return 'Qeydiyyat alınmadı. Dəvət kodunu yoxlayın.';
-  if (/Password should be|at least 6/i.test(m)) return 'Şifrə ən azı 6 simvol olmalıdır.';
+  if (/Password should be|at least 6/i.test(m)) return 'Şifrə ən azı 8 simvol olmalı, həm hərf, həm də rəqəm daxil etməlidir.';
+  if (/same password|different from the old/i.test(m)) return 'Yeni şifrə köhnəsindən fərqli olmalıdır.';
+  if (/rate limit|too many/i.test(m)) return 'Çox sayda cəhd edildi. Bir neçə dəqiqədən sonra yenidən cəhd edin.';
   if (/rate limit|too many/i.test(m)) return 'Çox cəhd edildi, bir az sonra yenidən yoxlayın.';
   if (/valid email|invalid format/i.test(m)) return 'E-poçt ünvanı düzgün deyil.';
   return m || 'Xəta baş verdi';
@@ -238,7 +313,7 @@ function kodView(email, msg) {
     const { error } = await sb.auth.resend({ type: 'signup', email }); if (error) return xeta(authXeta(error)); gozle = Date.now() + 60000; ok('Yeni kod göndərildi.'); };
   $('#kgeri').onclick = e => { e.preventDefault(); loginView(''); };
 }
-function loginView(msg, rejim) {
+function loginView(msg, rejim, bilgi) {
   brendQur(GIRIS_BREND); document.title = CFG.FIRMA_ADI;
   rejim = rejim || 'giris';
   const ilk = rejim === 'ilk'; if (ilk) rejim = 'yeni';   // işçinin ilk girişi: parolu özü təyin edir
@@ -251,22 +326,22 @@ function loginView(msg, rejim) {
   let isciRej = !!urlKod; try { if (!urlKod) isciRej = localStorage.getItem('giris_nov') === 'isci'; } catch (_) {}
   const kod0 = urlKod || (() => { try { return localStorage.getItem('giris_kodu') || ''; } catch (_) { return ''; } })();
   if (rejim === 'giris') form = `
-    <div class="seg" id="gnov" style="display:flex;margin:0 0 16px"><button type="button" data-gn="" class="${isciRej ? '' : 'on'}" style="flex:1">Şəxsi hesab</button><button type="button" data-gn="isci" class="${isciRej ? 'on' : ''}" style="flex:1">İşçi girişi</button></div>
+    <div class="seg" id="gnov" style="display:${BREND ? 'none' : 'flex'};margin:0 0 16px"><button type="button" data-gn="" class="${isciRej ? '' : 'on'}" style="flex:1">Şəxsi hesab</button><button type="button" data-gn="isci" class="${isciRej ? 'on' : ''}" style="flex:1">İşçi girişi</button></div>
     <div class="field" id="kodsah" ${isciRej ? '' : 'hidden'}><label class="f">Şirkət kodu</label><input class="in" name="sk" inputmode="numeric" maxlength="6" value="${esc(kod0)}" placeholder="6 rəqəm" style="letter-spacing:4px;font-weight:600;font-size:16px">
       <div class="cell-sub" style="margin-top:4px">Kodu şirkətin adminindən alın</div></div>
     <div class="field"><label class="f" id="elbl">${isciRej ? 'İstifadəçi adı' : 'E-poçt'}</label><input class="in" type="text" name="e" autocomplete="username" autocapitalize="off" required></div>
-    <div class="field"><label class="f">Şifrə</label><input class="in" type="password" name="p" autocomplete="current-password" required></div>
+    <div class="field"><div style="display:flex;justify-content:space-between;align-items:baseline"><label class="f">Şifrə</label><a href="#" data-rj="unut" id="unutl" style="font-size:12.5px" ${isciRej ? 'hidden' : ''}>Şifrəni unutmusunuz?</a></div><input class="in" type="password" name="p" autocomplete="current-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Daxil ol</button>
-    <div style="text-align:center;margin-top:12px"><a href="#" data-rj="unut" style="font-size:13px">Şifrəni unutmusunuz?</a></div>`;
+    ${BREND ? `<div class="lg-isci"><a href="#" id="iscikec">${isciRej ? '← Şəxsi hesabla daxil olun' : 'Şirkət işçisisiniz? <b>İşçi girişi</b>'}</a></div>` : ''}`;
   else if (rejim === 'unut') form = `
     <p class="muted" style="font-size:13px;margin-top:0">E-poçtunuza şifrə yeniləmə linki göndəriləcək.</p>
     <div class="field"><label class="f">E-poçt</label><input class="in" type="text" name="e" autocapitalize="off" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Link göndər</button>
     <div style="text-align:center;margin-top:12px"><a href="#" data-rj="giris" style="font-size:13px">← Girişə qayıt</a></div>`;
   else if (rejim === 'yeni') form = `
-    <p class="muted" style="font-size:13px;margin-top:0">${ilk ? 'İlk giriş: özünüzə yeni şifrə təyin edin.' : 'Yeni şifrənizi yazın.'}</p>
-    <div class="field"><label class="f">Yeni şifrə</label><input class="in" type="password" name="p" minlength="6" autocomplete="new-password" required></div>
-    <div class="field"><label class="f">Təkrar</label><input class="in" type="password" name="p2" minlength="6" autocomplete="new-password" required></div>
+    <p class="muted" style="font-size:13px;margin-top:0">${ilk ? (S.user && S.user.user_metadata && S.user.user_metadata.zeif_sifre ? 'Təhlükəsizlik tələbləri gücləndirilib. Davam etmək üçün yeni, daha güclü şifrə təyin edin.' : 'İlk giriş: özünüzə yeni şifrə təyin edin.') : 'Yeni şifrənizi yazın.'}</p>
+    <div class="field"><label class="f">Yeni şifrə</label><input class="in" type="password" name="p" minlength="8" autocomplete="new-password" required></div>
+    <div class="field"><label class="f">Yeni şifrə (təkrar)</label><input class="in" type="password" name="p2" minlength="8" autocomplete="new-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Şifrəni yadda saxla</button>
     ${ilk ? '<div style="text-align:center;margin-top:12px"><a href="#" id="ilkcix" style="font-size:13px">Çıxış</a></div>' : ''}`;
   else form = `
@@ -284,29 +359,36 @@ function loginView(msg, rejim) {
     <div class="field"><label class="f">Ad Soyad</label><input class="in" name="ad" required></div>
     <div class="field" id="telsah"><label class="f">Telefon</label><input class="in" name="tel" type="tel" placeholder="050 000 00 00"></div>
     <div class="field"><label class="f">E-poçt</label><input class="in" type="email" name="e" autocomplete="username" required></div>
-    <div class="field"><label class="f">Şifrə (ən azı 6 simvol)</label><input class="in" type="password" name="p" minlength="6" autocomplete="new-password" required></div>
+    <div class="field"><label class="f">Şifrə</label><input class="in" type="password" name="p" minlength="8" autocomplete="new-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Qeydiyyatdan keç</button>
     ${BREND ? '<div style="text-align:center;margin-top:12px"><a href="#" id="kodlink2" style="font-size:13px">Dəvət kodum var</a></div>' : ''}
     <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0" id="sinaqinfo">Yeni dükan ${esc(sinaq)} gün pulsuz işləyir.${S.sistem.qiymet ? ' Sonra: ' + esc(S.sistem.qiymet) + '.' : ''}</p></div>`;
   if (BREND) {
-    const [bh, ba] = { giris: ['Hesabınıza daxil olun', ''], qeyd: ['Hesab yaradın', `Hər yeni şirkət ${S.sistem.sinaq_gun || 14} gün pulsuz`],
+    const [bh, ba] = { giris: isciRej ? ['İşçi girişi', 'Şirkət kodu, istifadəçi adı və şifrə ilə daxil olun'] : ['Daxil olun', 'Hesabınıza daxil olmaq üçün məlumatlarınızı yazın'], qeyd: ['Hesab yaradın', `Hər yeni şirkət ${S.sistem.sinaq_gun || 14} gün pulsuz`],
       unut: ['Şifrəni bərpa edin', ''], yeni: [ilk ? 'Yeni şifrə təyin edin' : 'Yeni şifrə', ''] }[rejim];
-    const alt = rejim === 'giris' ? 'Hesabınız yoxdur? <a href="#" data-rj="qeyd">Qeydiyyatdan keçin</a>' : rejim === 'qeyd' ? 'Artıq hesabınız var? <a href="#" data-rj="giris">Daxil olun</a>' : '';
-    app.innerHTML = `<div class="lg-wrap"><aside class="lg-brand"><div class="lg-logo">${LOGO}<span>Ledgera</span></div>
-      <h1>Şirkətlərinizin mühasibat uçotu bir yerdə</h1>
-      <ul><li>Qaimələr və e-taxes paketi</li><li>ƏDV, əvəzləşmə və bank</li><li>Əmək haqqı və büdcə ödənişləri</li></ul>${LEDGERA_ART}</aside>
-      <main class="lg-main"><form class="lg-card" id="lf"><div class="lg-mlogo">${LOGO}<span>Ledgera</span></div>
-        <h2>${bh}</h2>${ba ? `<p class="lg-alt-p">${ba}</p>` : ''}${form}
-        <div class="err">${esc(msg || '')}</div>${alt ? `<div class="lg-alt">${alt}</div>` : ''}</form></main></div>`;
+    const alt = rejim === 'giris' && isciRej ? '' : rejim === 'giris' ? 'Hesabınız yoxdur? <a href="#" data-rj="qeyd">Qeydiyyatdan keçin</a>' : rejim === 'qeyd' ? 'Artıq hesabınız var? <a href="#" data-rj="giris">Daxil olun</a>' : '';
+    const KILID = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+    const QALXAN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
+    app.innerHTML = `<div class="lg-wrap"><aside class="lg-brand"><div class="lg-logo">${LOGO}<span>${esc(BREND_AD)}</span></div>
+      <div class="lg-mid"><h1>Şirkətlərinizin mühasibat uçotu vahid platformada</h1>
+        <p class="lg-lead">Qaimə-fakturalar, ƏDV, bank əməliyyatları, əmək haqqı və bəyannamələr bir yerdə, təhlükəsiz mühitdə.</p>
+        <div class="lg-feat">${[['doc', 'Qaimə-fakturalar', 'e-taxes.gov.az ilə uyğun idxal və yükləmə paketi'], ['chart', 'ƏDV və bəyannamələr', 'Əvəzləşmə, aylıq və illik bəyannamələrin hazırlanması'], ['wallet', 'Bank və ödənişlər', 'Çıxarışların idxalı, gözləyən ödənişlərin təsdiqi']]
+          .map(([i, b, t]) => `<div><span class="lg-fi">${ico(i)}</span><p><b>${b}</b>${t}</p></div>`).join('')}</div></div>
+      <div class="lg-guv">${QALXAN}<span>Bağlantı TLS ilə şifrələnir · hər şirkətin məlumatı ayrıca qorunur · fəaliyyət olmadıqda avtomatik çıxış</span></div></aside>
+      <main class="lg-main"><form class="lg-card" id="lf"><div class="lg-mlogo">${LOGO}<span>${esc(BREND_AD)}</span></div>
+        <h2>${bh}</h2>${ba ? `<p class="lg-alt-p">${ba}</p>` : ''}${bilgi ? `<div class="banner b-amber-bg" style="margin:0 0 14px;font-size:13px">${esc(bilgi)}</div>` : ''}${form}
+        <div class="err">${esc(msg || '')}</div>${alt ? `<div class="lg-alt">${alt}</div>` : ''}
+        <div class="lg-foot">${KILID}<span>Təhlükəsiz bağlantı · © ${new Date().getFullYear()} ${esc(BREND_AD)}</span></div></form></main></div>`;
   } else app.innerHTML = `<div class="login-wrap"><form class="login-card" id="lf">
     <div class="login-logo">${LOGO}</div><h1>${esc(CFG.FIRMA_ADI)}</h1><p>${esc(SUAR)}</p>
-    ${rejim === 'yeni' ? '' : tabs}${form}
+    ${rejim === 'yeni' ? '' : tabs}${bilgi ? `<div class="banner b-amber-bg" style="margin:0 0 14px;font-size:13px">${esc(bilgi)}</div>` : ''}${form}
     <div class="err">${esc(msg || '')}</div></form></div>`;
   const f = $('#lf');
   $$('[data-rj]', f).forEach(x => x.onclick = e => { e.preventDefault(); loginView('', x.dataset.rj); });
   const err = t => { $('.err', f).textContent = t; $('.err', f).style.color = ''; };
   const ok = t => { $('.err', f).textContent = t; $('.err', f).style.color = 'var(--green)'; };
   const btn = () => $('button.primary', f);
+  if (f.p && f.p.autocomplete === 'new-password') sifreOlcu(f.p);
   if (rejim === 'qeyd') {
     let nv = 'yeni';
     const addim = (yeniNv, sahe) => {
@@ -341,6 +423,7 @@ function loginView(msg, rejim) {
       if (nv === 'yeni') { if (!f.mg.value.trim()) return err('Dükanın adını yazın.'); data.magaza_adi = f.mg.value.trim(); data.telefon = f.tel.value.trim(); data.sahe = f.sahe.value; }
       else if (nv === 'muh') { data.hesab = 'muhasib'; data.telefon = f.tel.value.trim(); }
       else { if (!kodAd) return err('Düzgün dəvət kodu yazın.'); data.devet_kodu = f.kod.value.trim().toUpperCase(); }
+      const sx = sifreXeta(f.p.value); if (sx) return err(sx);
       btn().disabled = true;
       const { data: r, error } = await sb.auth.signUp({ email: f.e.value.trim(), password: f.p.value, options: { data, emailRedirectTo: SAYT() } });
       btn().disabled = false;
@@ -364,9 +447,10 @@ function loginView(msg, rejim) {
     if ($('#ilkcix')) $('#ilkcix').onclick = async e => { e.preventDefault(); await sb.auth.signOut(); loginView(); };
     f.onsubmit = async e => {
       e.preventDefault();
+      const sx = sifreXeta(f.p.value); if (sx) return err(sx);
       if (f.p.value !== f.p2.value) return err('Şifrələr eyni deyil.');
       btn().disabled = true;
-      const { error } = await sb.auth.updateUser(ilk ? { password: f.p.value, data: { parol_deyis: false } } : { password: f.p.value });
+      const { error } = await sb.auth.updateUser(ilk ? { password: f.p.value, data: { parol_deyis: false, zeif_sifre: false } } : { password: f.p.value });
       btn().disabled = false;
       if (error) return err(authXeta(error));
       toast('Şifrə yeniləndi'); history.replaceState(null, '', SAYT()); start();
@@ -379,8 +463,10 @@ function loginView(msg, rejim) {
     $$('[data-gn]', f).forEach(b => b.onclick = () => { $$('[data-gn]', f).forEach(x => x.classList.toggle('on', x === b));
       $('#kodsah').hidden = !isci(); $('#elbl').textContent = isci() ? 'İstifadəçi adı' : 'E-poçt'; try { localStorage.setItem('giris_nov', isci() ? 'isci' : ''); } catch (_) {}
       (isci() && f.sk.value.length < 6 ? f.sk : f.e).focus(); });
+    if ($('#iscikec')) $('#iscikec').onclick = e => { e.preventDefault(); const ki = !isci(); try { localStorage.setItem('giris_nov', ki ? 'isci' : ''); } catch (_) {} loginView('', 'giris'); };
     f.onsubmit = async e => {
       e.preventDefault();
+      const kl = CEHD.kilid(); if (kl) return err(`Çox sayda uğursuz cəhd edildi. ${kl} saniyədən sonra yenidən cəhd edin.`);
       if (isci() && f.sk.value.length !== 6) return err('Şirkət kodunu yazın (6 rəqəm).');
       btn().disabled = true;
       const gir = f.e.value.trim().toLowerCase(), email = gir.includes('@') ? gir : gir + ISCI_DOMEN;
@@ -389,11 +475,15 @@ function loginView(msg, rejim) {
       if (error && /Email not confirmed/i.test(error.message || '')) { const em = f.e.value.trim(); await sb.auth.resend({ type: 'signup', email: em });
         if (KOD_TESDIQ) return kodView(em, '<div class="banner b-amber-bg">E-poçtunuz hələ təsdiqlənməyib — yeni kod göndərdik.</div>');
         return err('E-poçtunuz hələ təsdiqlənməyib. Yeni təsdiq linki göndərdik — məktubdakı linkə basıb sonra daxil olun.'); }
-      if (error) return err(isci() && /Invalid login/i.test(error.message || '') ? YANLIS : authXeta(error));
+      if (error) { if (/Invalid login/i.test(error.message || '')) CEHD.sehv(); const kl2 = CEHD.kilid();
+        return err(kl2 ? `Çox sayda uğursuz cəhd edildi. ${kl2} saniyədən sonra yenidən cəhd edin.` : isci() && /Invalid login/i.test(error.message || '') ? YANLIS : authXeta(error)); }
+      CEHD.sifirla(); AKT_SON = 0; aktivlik();
       if (isci()) {
         try { await q(sb.rpc('magaza_sec_kodla', { k: f.sk.value })); try { localStorage.setItem('giris_kodu', f.sk.value); } catch (_) {} }
         catch (er) { await sb.auth.signOut(); return err(sirketMetn((er && er.message) || er).replace(/^ERROR:\s*/, '')); }
       } else try { await sb.rpc('admin_cix'); } catch (_) {}   // admin həmişə admin paneldən başlasın
+      // köhnə, zəif şifrə ilə girilibsə — yeni şifrə tələb olunur
+      if (sifreXeta(f.p.value)) try { await sb.auth.updateUser({ data: { parol_deyis: true, zeif_sifre: true } }); } catch (_) {}
       history.replaceState(null, '', SAYT()); await start();
       if (isci() && S.magaza) toast('Xoş gəldiniz — ' + S.magaza.ad);
     };
@@ -405,6 +495,10 @@ async function start() {
   const { data } = await sb.auth.getSession();
   const ses = data && data.session;
   if (!ses) return loginView('', /^#(qeyd|muhasib)$/.test(location.hash) ? 'qeyd' : 'giris');
+  { const son = sonAkt(), gir = Date.parse(ses.user.last_sign_in_at || '') || 0;
+    if (son && gir < son && Date.now() - son >= cixisDeq() * 60000) { try { await sb.auth.signOut(); } catch (_) {}
+      return loginView('', 'giris', 'Uzun müddət fəaliyyət olmadığı üçün təhlükəsizlik məqsədilə hesabdan çıxış edildi. Yenidən daxil olun.'); } }
+  AKT_SON = 0; aktivlik();
   S.user = ses.user; S.cache = {};
   if (S.user.user_metadata && S.user.user_metadata.parol_deyis) return loginView('', 'ilk');
   if (/^#(qeyd|muhasib)$/.test(location.hash)) location.hash = '';
@@ -570,11 +664,12 @@ function lgBagla() {
   function userMenyu(btn) {
     const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
     const d = lgMenyu(btn, `<div class="lg-dd-bas"><b>${esc(S.ad)}</b><small>${esc(girisAd(S.user.email))}</small></div>
-      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a>${quraşdırılıb() ? '' : '<button data-qur>📲 Proqram kimi quraşdır</button>'}<hr><button data-cix>Çıxış</button>`);
+      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><button data-teh>🔒 Təhlükəsizlik</button>${quraşdırılıb() ? '' : '<button data-qur>📲 Proqram kimi quraşdır</button>'}<hr><button data-cix>Çıxış</button>`);
     if (!d) return;
     $$('a', d).forEach(a => a.addEventListener('click', () => d.remove()));
     $('[data-cix]', d).onclick = () => { d.remove(); $('#out').click(); };
     if ($('[data-qur]', d)) $('[data-qur]', d).onclick = () => { d.remove(); proqramQur(); };
+    if ($('[data-teh]', d)) $('[data-teh]', d).onclick = () => { d.remove(); tehlukesizlikModal(); };
   }
   const inp = $('#lgax'), pop = $('#lgaxn');
   const yerler = () => [...(S.magaza ? (muhFirma() ? NAV_M : NAV).filter(n => navGorunur(n[0])) : []), ['firmalar', 'Şirkətlər', 'bina']];
@@ -758,7 +853,7 @@ function hesabForm(x, fl) {
   const m = modal(x ? esc(x.ad || girisAd(x.login || x.email)) : 'Yeni işçi', `<form id="hf">
     <div class="row2"><div class="field"><label class="f">Ad Soyad</label><input class="in" name="ad" value="${esc((x && x.ad) || '')}" ${x ? 'disabled' : 'required'}></div>
       <div class="field"><label class="f">${isci ? 'İstifadəçi adı' : 'E-poçt'}</label><input class="in" name="login" value="${esc(x ? girisAd(x.login || x.email) : '')}" ${x ? 'disabled' : 'required'} placeholder="məs. elvin" autocapitalize="off"></div></div>
-    ${isci ? `<div class="field"><label class="f">${x ? 'Yeni parol' : 'Müvəqqəti parol'}</label><input class="in" type="password" name="p" ${x ? 'placeholder="dəyişmirsə boş saxlayın"' : 'required'} minlength="6" autocomplete="new-password">
+    ${isci ? `<div class="field"><label class="f">${x ? 'Yeni parol' : 'Müvəqqəti parol'}</label><input class="in" type="password" name="p" ${x ? 'placeholder="dəyişmirsə boş saxlayın"' : 'required'} minlength="8" autocomplete="new-password">
       <div class="muted" style="font-size:12px;margin-top:4px">İşçi ilk girişdə öz parolunu təyin edəcək.</div></div>` : ''}
     <div class="field"><label class="f">Şirkətlər və vəzifə</label><div style="display:flex;flex-direction:column;gap:6px;font-size:14px;max-height:240px;overflow:auto">${fl.map(f => { const u = uz.get(f.id), r = u && u.rol !== 'gozleyir' ? u.rol : (sonRol === 'admin' && !f.sahib ? 'muhasib' : sonRol), kl = kilid(u) || sahibKilid(u);
       return `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:0"><input type="checkbox" data-fm="${f.id}" ${u ? 'checked' : ''} ${kl ? 'disabled' : ''}><span>${esc(f.ad)}</span></label>${
@@ -786,6 +881,7 @@ function hesabForm(x, fl) {
     let ic = null;
     if ($('#hxus', m).checked) { ic = {}; $$('[data-ic]', m).forEach(c => { ic[c.dataset.ic] = c.checked; }); }
     const sec = $$('[data-fm]', m).filter(c => c.checked && !c.disabled).map(c => +c.dataset.fm);
+    if (f.p && f.p.value) { const sx = sifreXeta(f.p.value); if (sx) return toast(sx, 5000); }
     if (!sec.length && !await tesdiq('Heç bir şirkət seçilməyib — işçi heç nə görməyəcək. Davam edilsin?')) return;
     $('#hok', m).disabled = true;
     try {
@@ -4638,7 +4734,7 @@ async function pageMuqRed(id, params) {
 // Saytı telefonda / kompüterdə ayrıca proqram kimi quraşdırmaq (PWA)
 const quraşdırılıb = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 async function proqramQur() {
-  const ad = BREND === 'ledgera' ? 'Ledgera' : 'SimplePOS';
+  const ad = BREND === 'ledgera' ? BREND_AD : 'SimplePOS';
   if (window.QURASDIR) { const e = window.QURASDIR; window.QURASDIR = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome === 'accepted') toast(ad + ' quraşdırıldı — ikonu iş masasında / ekranda tapın', 5000); return; }
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const addim = ios ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Safari</b>-də açın (Chrome-da yox).</li><li>Aşağıdakı <b>Paylaş</b> düyməsinə basın (kvadrat və yuxarı ox ⬆️).</li><li>Siyahıdan <b>“Ana ekrana əlavə et”</b> (Add to Home Screen) seçin.</li><li><b>Əlavə et</b>ə basın — ekranda ${ad} ikonu çıxacaq.</li></ol>`
@@ -7141,6 +7237,7 @@ async function pageAyarlar(params) {
           <div class="field" ${BREND ? 'style="display:none"' : ''}><label class="f">Sahə</label><select class="in" name="sahe" ${yaz ? '' : 'disabled'}>${saheOpt(S.magaza.sahe || 'mebel')}</select></div>
           <div class="field"><label class="f">Telefon</label><input class="in" name="tel" value="${esc(S.magaza.telefon || '')}" ${yaz ? '' : 'disabled'}></div>
           ${yaz ? '<div><button class="btn primary">Yadda saxla</button></div>' : ''}</form></div>
+      <div class="card" style="margin-top:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">🔒 Təhlükəsizlik</h3><p class="muted" style="font-size:13px;margin:0">Şifrənin dəyişdirilməsi və fəaliyyət olmadıqda avtomatik çıxış müddəti (hazırda: ${(CIXIS_SECIM.find(x => x[0] === cixisDeq()) || [0, cixisDeq() + ' dəqiqə'])[1]}).</p></div><button class="btn" id="tehb">Ayarla</button></div>
       ${quraşdırılıb() ? '' : `<div class="card" style="margin-top:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">📲 Telefonda və kompüterdə proqram kimi</h3><p class="muted" style="font-size:13px;margin:0">iPhone, Android və Windows-da ayrıca ikonla, öz pəncərəsində açılır. Yeniləmələr özü gəlir.</p></div><button class="btn primary" id="qurb">Proqram kimi quraşdır</button></div>`}
       <div class="card" id="dovrk"><h3 style="margin-bottom:4px">Dövrün bağlanması ${A.bagli_tarix ? `<span class="badge b-amber">🔒 ${fd(A.bagli_tarix)}-dək bağlıdır</span>` : '<span class="badge b-green">açıqdır</span>'}</h3>
         <p class="muted" style="font-size:13px;margin:0 0 10px">Bəyannamə verildikdən sonra həmin dövrü bağlayın: bağlı tarixədək olan qaimə, ödəniş, bank, gömrük, əmək haqqı${muh ? '' : ', satış və xərc'} məlumatı əlavə edilə, dəyişdirilə və silinə bilməz.</p>
@@ -7192,6 +7289,7 @@ async function pageAyarlar(params) {
   $('#page').innerHTML = `<div class="ay-lay"><nav class="ay-nav">${BOL.map(([k, n]) => `<a href="#/ayarlar?t=${k}" class="${k === t ? 'on' : ''}">${n}</a>`).join('')}</nav><div class="ay-ic">${icerik[t]}</div></div>`;
   // --- hadisələr
   if ($('#qurb')) $('#qurb').onclick = proqramQur;
+  if ($('#tehb')) $('#tehb').onclick = tehlukesizlikModal;
   if ($('#dovrok')) $('#dovrok').onclick = async () => {
     const t = $('#dovrt').value; if (!t) return toast('Tarixi seçin');
     if (!await tesdiq(`${fd(t)} tarixinədək (daxil) olan bütün məlumat bağlansın? Bundan sonra o dövrə heç kim yaza, dəyişə və silə bilməyəcək.`)) return;
