@@ -604,7 +604,7 @@ function route() {
   const [path, qs] = h.split('?');
   const params = new URLSearchParams(qs || '');
   const [p, id] = path.split('/');
-  const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
+  const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, gozl: () => { location.replace('#/odenis?t=gozl'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
     bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), muqlar: () => pageMuqlar(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
     gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
@@ -614,7 +614,7 @@ function route() {
   if (!S.magaza && !['admin', 'firmalar', ...(S.admin ? ['heyet'] : [])].includes(p)) { location.hash = S.admin && !S.muhasibHesab ? '#/admin' : '#/firmalar'; return; }
   if (S.rol === 'kuryer' && !['yigim', 'qebz', 'menyu', 'firmalar'].includes(p)) { location.hash = '#/yigim'; return; }
   if (S.magaza && muhFirma() && !MUH_SEHIFE.includes(p) && !['jurnal', 'ayarlar', 'menyu', 'firmalar', 'admin', 'heyet'].includes(p)) { location.hash = '#/cedvel'; return; }
-  if (S.magaza && muhFirma()) mTabQeyd(p, location.hash || '#/cedvel');
+  if (S.magaza && muhFirma() && p !== 'gozl') mTabQeyd(p, location.hash || '#/cedvel');
   if (S.magaza && !muhFirma() && MUH_SEHIFE.includes(p)) { location.hash = '#/panel'; return; }
   if (p === 'admin' && !S.admin) { location.hash = '#/panel'; return; }
   Promise.resolve(run()).catch(fail);
@@ -2075,12 +2075,12 @@ async function pageSat(params) {
    ===================================================================== */
 const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
-  ['odenis', 'Ödənişlər', 'exp'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
+  ['odenis', 'Ödənişlər', 'exp'], ['gozl', 'Gözləyən ödənişlər', 'hist'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
   ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
   ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc']];
 const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk']],
-  ['Vergi və ödənişlər', ['odenis', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+  ['Vergi və ödənişlər', ['odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
+const MUH_SEHIFE = ['gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 const aylarSiyahi = (n = 24) => { const d = new Date(); d.setDate(1); const o = [];
   for (let i = 0; i < n; i++) { o.push(iso(d).slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); } return o; };
@@ -2280,7 +2280,7 @@ async function gozlTesdiqModal(g, sonra) {
   $('#gzok', m).onclick = async () => { $('#gzok', m).disabled = true;
     try { await GOZL.tesdiq(g, $('#gzt', m).value || today()); closeModal(); toast('Ödəniş təsdiqləndi'); sonra && sonra(); } catch (er) { fail(er); $('#gzok', m).disabled = false; } };
 }
-async function topluOdenis(ist, voen0) {
+async function topluOdenis(ist, voen0, opt = {}) {
   ist = ist === 'geden' ? 'geden' : 'gelen';
   const [qm, od, bh] = await Promise.all([
     all(() => sb.from('v_qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,cem,edv,qaliq').eq('istiqamet', ist).eq('qaytarma', false).gt('qaliq', 0).order('tarix').order('id')),
@@ -2298,7 +2298,7 @@ async function topluOdenis(ist, voen0) {
     <div class="row3"><div class="field"><label class="f">Ödənilən məbləğ (₼)</label><input class="in" name="m" inputmode="decimal" required style="font-weight:600"></div>
       <div class="field"><label class="f">Bank hesabı</label><select class="in" name="h"><option value="">— seçilməyib —</option>${bh.filter(h => h.aktiv !== false).map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no.slice(-4)) : ''}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Qeyd</label><input class="in" name="q" placeholder="məs. ödəniş tapşırığı №"></div></div>
-    ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz"> <span><b>Gözləmədə</b> — ödəniş tapşırığı bankda tərtib edilib və rəhbərin təsdiqini gözləyir. Təsdiq edilənədək qaimə-faktura ödənilmiş hesab olunmur.</span></label>` : ''}
+    ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz" ${opt.gz ? 'checked' : ''}> <span><b>Gözləmədə</b> — ödəniş tapşırığı bankda tərtib edilib və rəhbərin təsdiqini gözləyir. Təsdiq edilənədək qaimə-faktura ödənilmiş hesab olunmur.</span></label>` : ''}
     <div id="tlist"></div></form>`,
     `<button class="btn" id="tbpdf" style="margin-right:0" title="Bank üçün ödənilən qaimələrin siyahısı">${ico('down')}PDF</button><button class="btn" id="tbxls" style="margin-right:auto" title="Bank üçün ödənilən qaimələrin siyahısı">Excel</button><button class="btn" data-close>Ləğv et</button><button class="btn primary" id="tok">Ödənişi yaz</button>`, true);
   const f = $('#tf', m); let secim = new Set(), list = [], plan = [];
@@ -5266,14 +5266,18 @@ async function pageOdenis(params) {
   if (tab === 'gozl') {
     const L = (await GOZL.hamisi()).sort((a, b) => a.id - b.id); S.gozlSay = L.length;
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
+    // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
+    const mob = window.innerWidth <= 760;
+    const dym = i => `<td style="white-space:nowrap"><button class="btn sm primary" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
-    $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq: Qaimələr → <b>Təchizatçıya ödəniş</b> → "Gözləmədə".</p>
-      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w ? '<th></th>' : ''}</tr></thead>
-        <tbody>${L.map((g, i) => `<tr><td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
+    $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq əlavə etmək üçün <b>Yeni gözləyən ödəniş</b> düyməsini seçin.</p>${w ? `<button class="btn primary" id="gzyeni" style="margin-bottom:12px">${ico('plus')}Yeni gözləyən ödəniş</button>` : ''}
+      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
+        <tbody>${L.map((g, i) => `<tr>${w && mob ? dym(i) : ''}<td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
           <td>${esc(qisaAd(g.kontragent || ''))}<div class="cell-sub">${esc(g.voen || '')}</div></td><td style="font-size:12.5px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
           <td class="n"><b>${fmt(cem(g), 2)}</b></td><td class="n">${fmt((g.setir || []).reduce((t, x) => t + num(x.edv), 0), 2)}</td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}</td><td>${esc(g.qeyd || '')}</td>
-          ${w ? `<td style="white-space:nowrap"><button class="btn sm primary" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>` : ''}</tr>`).join('')}</tbody>
-        <tfoot><tr><td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+          ${w && !mob ? dym(i) : ''}</tr>`).join('')}</tbody>
+        <tfoot><tr>${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+    if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
     $$('[data-gzs]').forEach(b => b.onclick = async () => { if (!await tesdiq('Bu ödəniş tapşırığı ləğv edilsin? Müvafiq qaimə-fakturalar ödənilməmiş kimi qalacaq.')) return;
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
