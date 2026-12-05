@@ -935,8 +935,8 @@ async function qaimePaketi(ids) {
   const [qm, st] = await Promise.all([q(sb.from('yazilan_qaimeler').select('*').in('id', ids).order('id')), all(() => sb.from('yazilan_setirler').select('*').in('yq_id', ids).order('yq_id').order('sira').order('id'))]);
   const bos = qm.filter(x => !st.some(s => s.yq_id === x.id)); if (bos.length) { toast(`${bos.length} qaimədə mal sətri yoxdur`, 5000); return false; }
   await kodlarYukle().catch(() => null);
-  const ksz = qm.filter(x => st.some(s => s.yq_id === x.id && kodSehv(s))); if (ksz.length) { toast(`${ksz.length === 1 ? 'Qaimədə' : ksz.length + ' qaimədə'} siyahıda olmayan və ya boş mal kodu var — paketləmək olmaz. Qaiməni açın, qırmızı kodları düzəldin.`, 8000); return false; }
-  const unk = qm.filter(x => st.some(s => s.yq_id === x.id && barkodXeta(s))); if (unk.length) { toast(`${unk.length === 1 ? 'Qaimədə' : unk.length + ' qaimədə'} barkod (GTIN) yazılmayıb və ya səhvdir — paketləmək olmaz`, 7000); return false; }
+  const ksz = qm.filter(x => st.some(s => s.yq_id === x.id && kodSehv(s))); if (ksz.length) { toast(`${ksz.length === 1 ? 'Qaimədə' : ksz.length + ' qaimədə'} təsnifatda olmayan və ya boş mal kodu var, qaimə paketə daxil edilə bilməz. Qaiməni açıb qırmızı ilə işarələnmiş kodları düzəldin.`, 8000); return false; }
+  const unk = qm.filter(x => st.some(s => s.yq_id === x.id && barkodXeta(s))); if (unk.length) { toast(`${unk.length === 1 ? 'Qaimədə' : unk.length + ' qaimədə'} barkod (GTIN) göstərilməyib və ya səhvdir, qaimə paketə daxil edilə bilməz`, 7000); return false; }
   const qeydsiz = qm.filter(x => !String(x.qeyd || '').trim()); if (qeydsiz.length) { toast(`${qeydsiz.length === 1 ? 'Qaimədə' : qeydsiz.length + ' qaimədə'} "Əsas qeyd" yazılmayıb — paketləmək olmaz. Qaiməni açıb qeydi yazın.`, 7000); return false; }
   const gun = today().replace(/-/g, ''), files = [['vhf-inf/vhf.mf', 'VHF-Manifest-Version: 1.0\r\n\r\n']];
   qm.forEach((x, i) => files.push([`C_QAIME1_${i + 1}_${String(x.voen).replace(/\D/g, '')}_${satan}_${gun}_v_304${String(x.id % 1000).padStart(3, '0')}.xml`, qaimeXml(x, st.filter(s => s.yq_id === x.id), satan)]));
@@ -1059,7 +1059,7 @@ function numuneFayl() {
       ['Qiymət ƏDV-siz bir vahidin qiymətidir (onluq hissə istənilən uzunluqda ola bilər). Qiymət əvəzinə "Məbləğ" (cəmi) sütunu da yazmaq olar.'],
       ['Mal kodu 10 rəqəmlidir (məs. 0902300000). Excel əvvəldəki sıfırı silərsə, proqram onu avtomatik bərpa edir.'],
       ['ƏDV sütunu: 18, 0, azad və ya "cəlb edilməyən". Boşdursa 18% sayılır.'],
-      ['Barkod (GTIN): spirtli içkilər və pivə (mal kodu 2203–2208) üçün vacibdir — yazılmasa qaimə paketlənmir. Səhv GTIN (yoxlama rəqəmi tutmayan) da qəbul olunmur.'],
+      ['Barkod (GTIN): spirtli içkilər və pivə (mal kodu 2203–2208) üçün mütləqdir; göstərilmədikdə qaimə paketə daxil edilmir. Yoxlama rəqəmi düzgün olmayan GTIN də qəbul edilmir.'],
       ['Ölçü vahidi boşdursa "ədəd" sayılır.'], [''],
       ['e-taxes portalının 20 sütunlu Excel formatı və qaimə XML / paket faylları da qəbul olunur.']] }]);
   faylEndir(blob, 'Qaimə nümunəsi (sadə).xlsx');
@@ -2274,8 +2274,8 @@ const GOZL = {
 async function gozlTesdiqModal(g, sonra) {
   const cem = r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
   const m = modal('Ödənişi təsdiqlə', `<p style="margin-top:0">${esc(qisaAd(g.kontragent || ''))} — <b>${fmt(cem, 2)} ₼</b>, ${(g.setir || []).length} qaimə.</p>
-    <div class="field"><label class="f">Ödəniş tarixi (sahibkar bankda təsdiqlədiyi gün)</label><input class="in" type="date" id="gzt" value="${today()}"></div>
-    <p class="muted" style="font-size:12.5px">Təsdiqləyəndə ödəniş qaimələrə yazılır və əvəzləşməyə, qalıqlara düşür.</p>`,
+    <div class="field"><label class="f">Ödəniş tarixi (bankda təsdiq edildiyi tarix)</label><input class="in" type="date" id="gzt" value="${today()}"></div>
+    <p class="muted" style="font-size:12.5px">Təsdiqdən sonra ödəniş qaimə-fakturalar üzrə uçota alınır, əvəzləşmə və qalıq hesabatlarında əks olunur.</p>`,
     '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="gzok">Təsdiqlə</button>');
   $('#gzok', m).onclick = async () => { $('#gzok', m).disabled = true;
     try { await GOZL.tesdiq(g, $('#gzt', m).value || today()); closeModal(); toast('Ödəniş təsdiqləndi'); sonra && sonra(); } catch (er) { fail(er); $('#gzok', m).disabled = false; } };
@@ -2298,7 +2298,7 @@ async function topluOdenis(ist, voen0) {
     <div class="row3"><div class="field"><label class="f">Ödənilən məbləğ (₼)</label><input class="in" name="m" inputmode="decimal" required style="font-weight:600"></div>
       <div class="field"><label class="f">Bank hesabı</label><select class="in" name="h"><option value="">— seçilməyib —</option>${bh.filter(h => h.aktiv !== false).map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no.slice(-4)) : ''}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Qeyd</label><input class="in" name="q" placeholder="məs. ödəniş tapşırığı №"></div></div>
-    ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz"> <span><b>Gözləmədə</b> — ödəniş bankda yaradılıb, sahibkarın təsdiqini gözləyir. Təsdiqlənənədək qaimə ödənilmiş sayılmır.</span></label>` : ''}
+    ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz"> <span><b>Gözləmədə</b> — ödəniş tapşırığı bankda tərtib edilib və rəhbərin təsdiqini gözləyir. Təsdiq edilənədək qaimə-faktura ödənilmiş hesab olunmur.</span></label>` : ''}
     <div id="tlist"></div></form>`,
     `<button class="btn" id="tbpdf" style="margin-right:0" title="Bank üçün ödənilən qaimələrin siyahısı">${ico('down')}PDF</button><button class="btn" id="tbxls" style="margin-right:auto" title="Bank üçün ödənilən qaimələrin siyahısı">Excel</button><button class="btn" data-close>Ləğv et</button><button class="btn primary" id="tok">Ödənişi yaz</button>`, true);
   const f = $('#tf', m); let secim = new Set(), list = [], plan = [];
@@ -2314,7 +2314,7 @@ async function topluOdenis(ist, voen0) {
       const blob = xlsxYarat([{ ad: 'Qaimələr', rows: [[`Ödəyici: ${bizAd}${bizV ? ', VÖEN ' + bizV : ''}`], [`Alan: ${k.kontragent || ''}, VÖEN ${k.voen || ''}`], [`Ödəniş tarixi: ${fd(f.t.value)}`, '', '', '', '', `Məbləğ: ${fmt(cA, 2)} ₼`], [], bas, ...sat, ['', '', '', 'Cəmi', r2(P.reduce((t, p) => t + num(p.x.cem), 0)), cA, cE]] }]);
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fayl + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); return toast('Excel faylı yükləndi');
     }
-    const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+    const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(fayl)}</title><style>body{font:13px/1.45 Arial,sans-serif;color:#111;margin:28px}h2{font-size:16px;text-align:center;margin:0 0 16px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #444;padding:5px 7px}th{background:#eee;font-size:12px}td.n,th.n{text-align:right;white-space:nowrap}.r{display:flex;justify-content:space-between;gap:20px}.imza{margin-top:40px;display:flex;justify-content:space-between}@page{size:A4;margin:14mm}</style></head><body>
       <h2>Ödəniş tapşırığına əlavə<br><span style="font-weight:normal;font-size:13px">Ödənişin aid olduğu elektron qaimə-fakturaların siyahısı</span></h2>
       <div class="r"><div><b>Ödəyici:</b> ${esc(bizAd)}${bizV ? '<br><b>VÖEN:</b> ' + esc(bizV) : ''}</div><div style="text-align:right"><b>Ödəniş tarixi:</b> ${fd(f.t.value)}<br><b>Ödəniş məbləği:</b> ${fmt(cA, 2)} ₼</div></div>
@@ -2324,7 +2324,7 @@ async function topluOdenis(ist, voen0) {
       <div class="imza"><div>Direktor: ______________ ${esc(A.direktor || '')}</div><div>M.Y.</div></div>
       <script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
     w.document.close();
-    try { await navigator.clipboard.writeText(tey); toast('Siyahı açıldı — "PDF kimi saxla" seçin. Təyinat mətni kopyalandı', 6000); } catch (e) { toast('Siyahı açıldı — "PDF kimi saxla" seçin', 5000); }
+    try { await navigator.clipboard.writeText(tey); toast('Siyahı açıldı: çap pəncərəsində "PDF kimi saxla" seçimini edin. Ödənişin təyinatı mübadilə buferinə köçürüldü', 6000); } catch (e) { toast('Siyahı açıldı: çap pəncərəsində "PDF kimi saxla" seçimini edin', 5000); }
   };
   $('#tbpdf', m).onclick = () => elave('pdf'); $('#tbxls', m).onclick = () => elave('xls');
   const yukle = () => { list = qm.filter(x => x.voen === f.k.value); secim = new Set(list.map(x => x.id)); f.m.value = r2(list.reduce((a, x) => a + x.qal, 0)); paylas(); };
@@ -2341,7 +2341,7 @@ async function topluOdenis(ist, voen0) {
       <tbody>${plan.map(p => `<tr style="${p.a > 0 ? '' : 'opacity:.55'}"><td class="cb"><input type="checkbox" data-t="${p.x.id}" ${secim.has(p.x.id) ? 'checked' : ''}></td><td>${fd(p.x.tarix)}</td><td style="white-space:nowrap">${esc(p.x.seriya || '')} ${esc(p.x.nomre || '')}</td>
         <td class="n">${fmt(p.x.qal, 2)}</td><td class="n"><b>${p.a ? fmt(p.a, 2) : '—'}</b>${p.a && p.a < p.x.qal - 0.004 ? ' <span class="badge b-amber">qismən</span>' : ''}</td><td class="n">${p.a ? fmt(p.e, 2) : ''}</td><td class="n">${p.a ? fmt(r2(p.a - p.e), 2) : ''}</td><td class="n">${fmt(r2(p.x.qal - p.a), 2)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td colspan="3">Cəmi ${P.length} qaimə</td><td class="n">${fmt(cA, 2)}</td><td class="n">${fmt(cE, 2)}</td><td class="n">${fmt(r2(cA - cE), 2)}</td><td></td></tr></tfoot></table></div>
-      ${qalan > 0.004 ? `<div class="banner b-amber-bg" style="margin-top:8px">${fmt(qalan, 2)} ₼ seçilmiş qaimələrin qalığından artıqdır — yazılmayacaq.</div>` : ''}
+      ${qalan > 0.004 ? `<div class="banner b-amber-bg" style="margin-top:8px">${fmt(qalan, 2)} ₼ seçilmiş qaimə-fakturaların ödənilməmiş qalığını üstələyir və uçota alınmayacaq.</div>` : ''}
       <div class="muted" style="font-size:12.5px;margin-top:6px">Məbləğ köhnə qaimələrdən başlayaraq paylanır, sonuncu qaimə qismən ödənir. ƏDV hər qaimənin öz ƏDV nisbəti ilə hesablanır — ƏDV-dən azad mal olan qaimədə ƏDV hissəsi az, əsas hissə çox olur. Hansı qaimənin ödənməsini istəmirsinizsə, işarəni götürün.</div>`;
     $$('[data-t]', m).forEach(c => c.onchange = () => { c.checked ? secim.add(+c.dataset.t) : secim.delete(+c.dataset.t); paylas(); });
   };
@@ -2562,7 +2562,7 @@ async function pageBank(params) {
         <td class="n">${x.nov === 'Mədaxil' ? fmt(x.m, 2) : ''}</td><td class="n">${x.nov === 'Məxaric' ? fmt(x.m, 2) : ''}</td><td class="n"><b>${fmt(x.q, 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${cari.l.length} əməliyyat</td><td></td><td></td><td></td><td class="n">${fmt(cari.l.filter(x => x.nov === 'Mədaxil').reduce((a, x) => a + x.m, 0), 2)}</td><td class="n">${fmt(cari.l.filter(x => x.nov === 'Məxaric').reduce((a, x) => a + x.m, 0), 2)}</td><td class="n sabit">${fmt(cari.qaliq, 2)}</td></tr></tfoot></table>`
       : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>
-    <p class="muted" style="font-size:12.5px">Qaimə ödənişlərində bank hesabı seçilibsə, onlar da çıxarışda avtomatik görünür.</p>`;
+    <p class="muted" style="font-size:12.5px">Bank hesabı göstərilmiş qaimə-faktura ödənişləri çıxarışda avtomatik əks olunur.</p>`;
   if ($('#bhed')) $('#bhed').onclick = () => bankHesabForm(cari.h);
   $$('[data-bi]').forEach(tr => tr.onclick = () => { const x = cari.l[+tr.dataset.bi]; if (x.em && w) bankEmForm(x.em, cari.h.id); });
 }
@@ -2759,11 +2759,11 @@ async function pageEvez(params) {
       <tfoot><tr><td>${od.length}</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(od, 'mebleg'), 2)}</td><td class="n">${fmt(ev1, 2)}</td></tr></tfoot></table>`
       : '<div class="empty muted" style="padding:24px">Bu ay gələn qaimələrə ödəniş yazılmayıb</div>'}</div>
     <div id="yuvq"></div>
-    <p class="muted" style="font-size:12.5px">Hesablanmış ƏDV gedən qaimələrin tarixinə, əvəzləşən ƏDV isə ödənişin tarixinə görə götürülür. Faylın sütunlarını e-taxes-in tələb etdiyi şablona uyğunlaşdırmaq lazım olsa, nümunə göndərin.</p>`;
+    <p class="muted" style="font-size:12.5px">Hesablanmış ƏDV gedən qaimə-fakturaların tarixinə, əvəzləşdirilən ƏDV isə ödəniş tarixinə əsasən müəyyən edilir.</p>`;
   yuvarlaqQaimeler();
   const odSil = async ids => { try { await q(sb.from('qaime_odenisleri').delete().in('id', ids)); toast(`${ids.length} ödəniş silindi`); route(); } catch (er) { fail(er); } };
   if ($('#kosil')) $('#kosil').onclick = async () => { if (await tesdiq(`${kicikOd.length} yuvarlaqlaşdırma ödənişi (cəmi ${fmt(sum(kicikOd, 'mebleg'), 2)} ₼) silinsin? Qaimələrin özü qalır, sadəcə bu kiçik ödənişlər əvəzləşmədən çıxır.`)) odSil(kicikOd.map(x => x.id)); };
-  $$('[data-kos]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu kiçik ödəniş silinsin? Qaimə qalır.')) odSil([+b.dataset.kos]); });
+  $$('[data-kos]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu yuvarlaqlaşdırma ödənişi silinsin? Qaimə-faktura saxlanılacaq.')) odSil([+b.dataset.kos]); });
   $('#exls').onclick = () => xlsxEndir(`Əvəzləşmə ${ayAdi(ay)} — ${firmaAdi()}`, [
     { ad: 'Əvəzləşmə', rows: [['VÖEN', 'Təchizatçı', 'Seriya', 'Nömrə', 'Qaimə tarixi', 'Ödəniş tarixi', 'Qaimənin əsas məbləği', 'Qaimənin ƏDV-si', 'Ödənilən məbləğ', 'o cümlədən ƏDV'],
       ...od.map(x => [x.voen || '', x.kontragent || '', x.seriya || '', x.nomre || '', fd(x.qaime_tarix), fd(x.tarix), num(x.qaime_esas), num(x.qaime_edv), num(x.mebleg), num(x.edv)])] },
@@ -3661,7 +3661,7 @@ async function pageBeyan(params) {
 }
 // Bəyannamə — rəsmi formaya bənzər çap (çap pəncərəsində "PDF kimi saxla")
 function beyanPdf({ A, il, fs, C, basliq, g, gz, e1, oby, xb, O }) {
-  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
   const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, el = basliq.replace('bəyannaməsi', 'bəyannaməsinə');
   const sut = fs ? 'Sahibkarlıq fəaliyyəti üzrə, məbləğ manatla' : 'Məbləğ, manatla';
   const set = (list, gg) => list.map(([k, t, n]) => !n ? `</tbody></table><div class="hs">${t}</div><table><thead><tr><th>Göstəricilər</th><th class="m">${sut}</th></tr></thead><tbody>`
@@ -3917,8 +3917,8 @@ async function pageEdvBeyan(params) {
         `<table class="t" data-flt="0"><thead><tr><th>Sətir</th><th>YGB-nin tarixi</th><th>YGB-nin nömrəsi</th><th class="n">ƏDV-siz dəyər</th><th class="n">ƏDV</th></tr></thead><tbody>
           ${idx.map(x => `<tr><td>310</td><td>${fd(x.tarix)}</td><td>${esc(x.beyanname || '')}</td><td class="n">${fmt(x.baza, 2)}</td><td class="n">${fmt(x.edv, 2)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Bu ay idxal yoxdur — <a href="#/gomruk">Gömrük</a></td></tr>'}</tbody>
           ${idx.length ? `<tfoot><tr><td colspan="3">CƏMİ</td><td class="n">${fmt(S_(idx, x => x.baza), 2)}</td><td class="n">${fmt(S_(idx, x => num(x.edv)), 2)}</td></tr></tfoot>` : ''}</table>`)}
-      ${kart('Əlavə № 3 — ƏDV-yə cəlb olunan dövriyyə', 'Mal satışları (qaimələr və Aylıq satışdakı pərakəndə) 301.1.7-yə, xidmətlər 301.2.6-ya düşür. Cəm 301.1-ə keçir.', ced(EDV_E3, 'e3:', e3, new Set(['301', '301.1', '301.1.7', '301.2', '301.2.6'])))}
-      ${kart('Əlavə № 4 — sıfır (0) dərəcə ilə cəlb olunan dövriyyə', 'İxrac (Gömrük → ixrac) 302.3.1-ə düşür. Cəm 302-yə keçir.', ced(EDV_E4, 'e4:', e4, new Set(['302', '302.3', '302.3.1'])))}
+      ${kart('Əlavə № 3 — ƏDV-yə cəlb olunan dövriyyə', 'Mal satışları (qaimələr və Aylıq satışdakı pərakəndə) 301.1.7-də, xidmətlər 301.2.6-da əks olunur. Yekun 301.1-ə köçürülür.', ced(EDV_E3, 'e3:', e3, new Set(['301', '301.1', '301.1.7', '301.2', '301.2.6'])))}
+      ${kart('Əlavə № 4 — sıfır (0) dərəcə ilə cəlb olunan dövriyyə', 'İxrac (Gömrük → ixrac) 302.3.1-də əks olunur. Yekun 302-yə köçürülür.', ced(EDV_E4, 'e4:', e4, new Set(['302', '302.3', '302.3.1'])))}
       ${kart('Əlavə № 5 — ƏDV-dən azad olunan dövriyyə', `Cəm 303-ə keçir.${R.azT ? ` Proqramda bu ay ƏDV-dən azad satış var: təqdim ${man(R.azT)}, daxil olmuş ${man(R.azD)} — maddəsini seçib uyğun sətrə yazın.` : ''}`, ced(EDV_E5, 'e5:', e5, new Set(['303'])))}
       ${kart('Əlavə № 6 — 01.01.2001-ci il tarixinə kreditor qalıq üzrə ödənişlər', '309-cu sətrə keçir.', siyahi('e6', LST.e6))}
       ${kart('Əlavə № 7 — qeyri-rezidentin büdcəyə ödədiyi ƏDV', '312-ci sətrə keçir.', siyahi('e7', LST.e7))}
@@ -3941,7 +3941,7 @@ async function pageEdvBeyan(params) {
 }
 // ƏDV bəyannaməsi — rəsmi formaya bənzər çap
 function edvPdf({ A, ay, g, e3, e4, e5, idx, DEB, O, LST, arr, SUT }) {
-  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
   const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, dovr = ayAdi(ay);
   const ced = (list, gg) => { let out = '', st = 'tdv';
     list.forEach(([k, t, n, cols]) => { if (k[0] === 'h') { st = n; out += `</tbody></table><div class="hs">${t}</div><table><thead><tr><th>Göstəricilər</th>${st.split('').map(c => `<th class="m">${SUT[c]}</th>`).join('')}</tr></thead><tbody>`; return; }
@@ -4104,7 +4104,7 @@ async function pageOmv(params) {
   ciz();
 }
 function omvPdf({ A, il, rb, g, O, SIY, arr, kodCem }) {
-  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
   const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, dovr = `${il}, ${rb}-ci rüb`;
   const set = OMV_ANA.filter(x => x[0][0] !== 'h').map(([k, t, n, cols]) => `<tr class="${(n === 'c' || n === 'f') && !k.includes('.') ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${cols.includes('g') ? f(g(k, 'g')) : ''}</td><td class="m">${f(g(k, 'v'))}</td></tr>`).join('');
   const el = (k, bas, sah) => arr(k).length ? `<div class="pb"></div><h1 style="font-size:18px">Ödəmə mənbəyində tutulan vergi bəyannaməsinə ${bas.split(' — ')[0].replace('Əlavə № ', 'Əlavə ')}</h1>
@@ -4485,7 +4485,7 @@ function mqEndir(r, A, M, word) {
   const html = `<!doctype html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(ad)}</title>
     <style>@page{size:A4;margin:18mm 16mm}${MQ_CSS}</style></head><body>${mqHtml(r, A, M)}${word ? '' : '<script>onload=()=>setTimeout(()=>print(),300)<\/script>'}</body></html>`;
   if (word) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/msword' })); a.download = ad.replace(/[\\/:*?"<>|]/g, '') + '.doc'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return; }
-  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000); w.document.write(html); w.document.close();
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000); w.document.write(html); w.document.close();
 }
 // Saxlama: şirkətin ayarlarında, hər sənəd ayrıca açarla (muq:<id>) — əlavə cədvəl tələb etmir
 const MQDB = {
@@ -4893,7 +4893,7 @@ function rekvizitPdf(A) {
   const v = k => String(A[k] || (k === 'firma_adi' ? S.magaza.ad : '') || '').trim();
   const sirket = ['firma_adi', 'huquqi_forma', 'firma_voen', 'firma_unvan', 'firma_telefon', 'direktor', 'bas_muhasib', 'edv_payer', 'vergi_rejimi'], bank = ['bank_adi', 'bank_kod', 'bank_voen', 'bank_swift', 'bank_mh', 'iban'];
   const ad = Object.fromEntries(REKVIZIT), set = L => L.filter(k => v(k)).map(k => `<tr><th>${esc(ad[k])}</th><td>${esc(v(k))}</td></tr>`).join('');
-  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(v('firma_adi'))} — rekvizitlər</title><style>
     body{font:14px/1.5 Arial,sans-serif;color:#111;margin:40px}h1{font-size:20px;text-align:center;margin:0 0 4px}.alt{text-align:center;color:#555;margin-bottom:26px}
     h2{font-size:14px;text-transform:uppercase;letter-spacing:.5px;color:#444;margin:22px 0 8px;border-bottom:2px solid #333;padding-bottom:4px}
@@ -5175,7 +5175,7 @@ async function pageCedvel(params) {
         <tfoot><tr><td colspan="3">Cəmi — ${l.length} qaimə</td><td class="n">${fmt(S_('E') + S_('D'), 2)}</td><td class="n">${fmt(S_('pE') + S_('pD'), 2)}</td><td class="n" id="cbe">${fmt(S_('bE'), 2)}</td><td class="n" id="cbd">${fmt(S_('bD'), 2)}</td><td class="n" id="cq">${fmt(S_('qE') + S_('qD'), 2)}</td><td></td></tr></tfoot></table></div>
       ${l.length > goster ? `<div style="text-align:center;margin:10px"><button class="btn" id="cdaha">Daha çox göstər (${l.length - goster} qalıb)</button></div>` : ''}
       <div class="ced-alt" id="calt" style="display:none"></div>
-      <p class="muted no-print" style="font-size:12.5px;margin-top:10px">Ödənişlər <a href="#/qaime?ist=gelen">Qaimələr</a> bölməsində ("₼ Ödəniş et" və ya qaimənin kartı) yazılır və buraya özü düşür. Başqa ayın ödənişlərinə baxmaq üçün yuxarıdan ayı seçin.</p>`;
+      <p class="muted no-print" style="font-size:12.5px;margin-top:10px">Ödənişlər <a href="#/qaime?ist=gelen">Qaimələr</a> bölməsində ("₼ Ödəniş et" və ya qaimə-fakturanın kartı vasitəsilə) qeydə alınır və bu cədvəldə avtomatik əks olunur. Digər ayın ödənişlərini görmək üçün yuxarıda müvafiq ayı seçin.</p>`;
     $$('#cf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
     $('#cax').oninput = e => { axtar = e.target.value; clearTimeout(ciz.t); ciz.t = setTimeout(() => { ciz(); const i = $('#cax'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300); };
     if ($('#cdaha')) $('#cdaha').onclick = () => { goster += 500; ciz(); };
@@ -5267,15 +5267,15 @@ async function pageOdenis(params) {
     const L = (await GOZL.hamisi()).sort((a, b) => a.id - b.id); S.gozlSay = L.length;
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
-    $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda yaradılıb sahibkarın təsdiqini gözləyən ödənişlər. Sahibkar bankda təsdiqləyəndə burada <b>Təsdiqlə</b>yə basın — ödəniş həmin tarixlə qaimələrə yazılır. Yeni gözləyən ödəniş: Qaimələr → <b>Təchizatçıya ödəniş</b> → "Gözləmədə".</p>
+    $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq: Qaimələr → <b>Təchizatçıya ödəniş</b> → "Gözləmədə".</p>
       ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w ? '<th></th>' : ''}</tr></thead>
         <tbody>${L.map((g, i) => `<tr><td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
           <td>${esc(qisaAd(g.kontragent || ''))}<div class="cell-sub">${esc(g.voen || '')}</div></td><td style="font-size:12.5px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
           <td class="n"><b>${fmt(cem(g), 2)}</b></td><td class="n">${fmt((g.setir || []).reduce((t, x) => t + num(x.edv), 0), 2)}</td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}</td><td>${esc(g.qeyd || '')}</td>
-          ${w ? `<td style="white-space:nowrap"><button class="btn sm primary" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş bankda ləğv edilib">Ləğv et</button></td>` : ''}</tr>`).join('')}</tbody>
+          ${w ? `<td style="white-space:nowrap"><button class="btn sm primary" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>` : ''}</tr>`).join('')}</tbody>
         <tfoot><tr><td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
-    $$('[data-gzs]').forEach(b => b.onclick = async () => { if (!await tesdiq('Bu gözləyən ödəniş ləğv edilsin? Qaimələr ödənilməmiş qalacaq.')) return;
+    $$('[data-gzs]').forEach(b => b.onclick = async () => { if (!await tesdiq('Bu ödəniş tapşırığı ləğv edilsin? Müvafiq qaimə-fakturalar ödənilməmiş kimi qalacaq.')) return;
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
     return;
   }
@@ -5294,7 +5294,7 @@ async function pageOdenis(params) {
     all(() => sb.from('v_qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,cem,edv,qaliq').order('tarix'))]);
   const l = be.filter(x => ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma', 'Digər xərc', 'Digər gəlir'].includes(x.kateqoriya) && x.voen);
   $('.topbar .sub').textContent = `${l.length} bağlanmamış əməliyyat`;
-  $('#page').innerHTML = `${D.html}<p class="muted" style="font-size:13px">VÖEN-i olan, amma heç bir qaiməyə bağlanmamış bank əməliyyatları. "Bağla" basanda əməliyyat seçdiyiniz qaimənin ödənişinə çevrilir (bank qalığı dəyişmir).</p>
+  $('#page').innerHTML = `${D.html}<p class="muted" style="font-size:13px">Kontragentin VÖEN-i göstərilmiş, lakin qaimə-fakturaya aid edilməmiş bank əməliyyatları. "Bağla" düyməsi ilə əməliyyat seçilmiş qaimə-faktura üzrə ödəniş kimi uçota alınır; bank hesabının qalığı dəyişmir.</p>
     ${l.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Təyinat</th><th class="n">Məbləğ</th><th>Hesab</th><th>Açıq qaimə</th>${w ? '<th></th>' : ''}</tr></thead>
       <tbody>${l.map(x => { const ac = qm.filter(y => y.voen === x.voen && num(y.qaliq) > 0.005 && y.istiqamet === (x.nov === 'Məxaric' ? 'gelen' : 'geden'));
         return `<tr><td>${fd(x.tarix)}</td><td>${x.nov}</td><td>${esc(qisaAd(x.kontragent))}</td><td class="muted">${esc(x.voen)}</td><td>${esc(x.teyinat || '')}</td><td class="n"><b>${fmt(x.mebleg, 2)}</b></td><td>${esc(hAd(x.hesab_id))}</td>
@@ -5304,12 +5304,12 @@ async function pageOdenis(params) {
   $$('[data-bg]').forEach(b => b.onclick = async () => {
     const x = be.find(z => z.id === +b.dataset.bg), y = qm.find(z => z.id === +$(`[data-bq="${x.id}"]`).value);
     const mb = Math.min(num(x.mebleg), num(y.qaliq)), edv = r2(num(y.cem) ? mb * num(y.edv) / num(y.cem) : 0);
-    if (num(x.mebleg) > num(y.qaliq) + 0.005 && !await tesdiq(`Əməliyyat (${fmt(x.mebleg, 2)}) qaimənin qalığından (${fmt(y.qaliq, 2)}) çoxdur. Yalnız ${fmt(mb, 2)} bağlansın, qalanı bank əməliyyatı kimi qalsın?`)) return;
+    if (num(x.mebleg) > num(y.qaliq) + 0.005 && !await tesdiq(`Əməliyyat (${fmt(x.mebleg, 2)}) qaimə-fakturanın ödənilməmiş qalığını (${fmt(y.qaliq, 2)}) üstələyir. Qaiməyə yalnız ${fmt(mb, 2)} aid edilsin, qalan məbləğ bank əməliyyatı kimi saxlanılsın?`)) return;
     try {
       await q(sb.from('qaime_odenisleri').insert({ qaime_id: y.id, tarix: x.tarix, mebleg: r2(mb), edv, hesab_id: x.hesab_id, qeyd: x.teyinat }));
       const art = r2(num(x.mebleg) - mb);
       if (art > 0.005) await q(sb.from('bank_emeliyyatlari').update({ mebleg: art }).eq('id', x.id)); else await q(sb.from('bank_emeliyyatlari').delete().eq('id', x.id));
-      toast('Qaiməyə bağlandı'); refresh();
+      toast('Əməliyyat qaimə-fakturaya aid edildi'); refresh();
     } catch (er) { fail(er); }
   });
 }
@@ -5319,8 +5319,8 @@ async function pageEdv(params) {
   const r = params.get('r');
   if (!r) {
     shell('edv', 'ƏDV hesabatı', 'Əlavə dəyər vergisi üzrə hesabatlar', '');
-    $('#page').innerHTML = `<div class="hes-kartlar">${[['#/edvbeyan', 'ƏDV bəyannaməsi', 'Aylıq bəyannamə və əlavələri — qaimələrdən, ödənişlərdən və gömrükdən avtomatik dolur, PDF'], ['#/evez', 'Əvəzləşdiriləcək qaimələr', 'Ay üzrə ödənilmiş gələn qaimələr, idxal ƏDV-si, büdcəyə ödəniləcək məbləğ və Excel faylı'],
-      ['#/edv?r=dovr', 'ƏDV dövriyyəsi', 'İl üzrə ay-ay: satış və alış dövriyyəsi, hesablanmış və əvəzləşən ƏDV'],
+    $('#page').innerHTML = `<div class="hes-kartlar">${[['#/edvbeyan', 'ƏDV bəyannaməsi', 'Aylıq bəyannamə və əlavələri: qaimə-faktura, ödəniş və gömrük məlumatları əsasında avtomatik tərtib, PDF formatı'], ['#/evez', 'Əvəzləşdiriləcək qaimələr', 'Ay üzrə ödənilmiş gələn qaimə-fakturalar, idxal üzrə ƏDV, büdcəyə ödənilməli məbləğ, Excel formatı'],
+      ['#/edv?r=dovr', 'ƏDV dövriyyəsi', 'İl üzrə aylıq bölgüdə satış və alış dövriyyəsi, hesablanmış və əvəzləşdirilən ƏDV'],
       ['#/edv?r=uzles', 'ƏDV üzləşməsi (ay-ay)', 'Hesablanmış / əvəzləşən ƏDV və ƏDV depozit hesabının hərəkəti'],
       ['#/depozit', 'ƏDV depozit hesabı', 'Depozit hesabının çıxarışı və qalığı']].map(([h, t, a]) => `<a class="hes-kart" href="${h}"><b>${t}</b><span>${a}</span></a>`).join('')}</div>`;
     return;
@@ -6330,7 +6330,7 @@ async function isciForm(i) {
     try { await q(sb.from('maas_deyisiklikleri').delete().eq('id', +b.dataset.dd)); S.cache = {}; isciForm((await isciMelumati()).isc.find(x => x.id === i.id)); } catch (er) { fail(er); }
   });
   if ($('#sil', m)) $('#sil', m).onclick = async () => {
-    if (D.ode.some(o => o.isci_id === i.id)) { toast('Bu işçinin ödənişləri var — silmək olmaz. Əvəzinə çıxış tarixi yazın.', 5000); return; }
+    if (D.ode.some(o => o.isci_id === i.id)) { toast('Bu işçi üzrə ödənişlər qeydə alınıb, ona görə silinə bilməz. Əvəzinə işdən çıxma tarixini qeyd edin.', 5000); return; }
     if (!await tesdiq(`${i.ad} silinsin?`)) return;
     try { await q(sb.from('isciler').delete().eq('id', i.id)); closeModal(); toast('Silindi'); location.hash = '#/isciler'; refresh(); } catch (er) { fail(er); }
   };
@@ -6380,7 +6380,7 @@ async function pageOdenisler(params) {
         <td class="n">${fmt(o.mebleg)}</td><td class="hide-m">${esc(o.qeyd || '')}</td>
         <td class="n">${i && i.nov === 'Sahib' ? '—' : `<span class="${qq < 0 ? 'neg' : ''}">${fmt(qq)}</span>`}</td></tr>`; }).join('')}</tbody></table>`
       : '<div class="empty">Bu seçimə uyğun ödəniş yoxdur</div>'}</div>
-    <p class="muted" style="font-size:13px">"Sonrakı qalıq" — həmin ödənişdən sonra işçiyə veriləcək məbləğ (mənfi — artıq götürüb).</p>`;
+    <p class="muted" style="font-size:13px">"Sonrakı qalıq" — həmin ödənişdən sonra işçiyə ödənilməli məbləğ (mənfi qalıq artıq ödənilmiş məbləği göstərir).</p>`;
   if (canWrite()) $$('[data-o]').forEach(tr => tr.onclick = () => odenisForm(D.ode.find(o => o.id === +tr.dataset.o)));
 }
 
