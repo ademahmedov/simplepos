@@ -2386,7 +2386,7 @@ async function qaimeKart(r) {
     <div style="margin:10px 0;font-size:14px">Qalıq: <b class="${qal > 0 ? 'neg' : 'pos'}">${man(qal)}</b> · ödənilməmiş ƏDV: <b>${man(Math.max(0, edvQal))}</b></div>
     ${w && qal > 0.005 ? `<form id="of" style="background:#faf4ea;border-radius:12px;padding:12px">
       <b>${gelen ? 'Ödəniş et' : 'Ödəniş al'}</b>
-      <div class="row3" style="margin-top:8px"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${today()}" required></div>
+      <div class="row3 r3t" style="margin-top:8px"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${today()}" required></div>
         <div class="field"><label class="f">Məbləğ</label><input class="in" type="number" step="0.01" min="0.01" name="m" value="${yeniM || qal}" required></div>
         <div class="field"><label class="f">o cümlədən ƏDV</label><input class="in" type="number" step="0.01" min="0" name="e" value="${yeniM ? yeniE : Math.max(0, edvQal)}"></div></div>
       <div class="row2"><div class="field"><label class="f">Bank hesabı</label><select class="in" name="h"><option value="">— nağd / seçilməyib —</option>${bh.filter(h => h.aktiv).map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no) : ''}${h.edv_depozit ? ' (ƏDV depozit)' : ''}</option>`).join('')}</select></div>

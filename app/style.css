@@ -863,3 +863,10 @@ table.beyan tr.cem td{font-weight:600;background:#fafbfd}
 .mq-kagiz [contenteditable=true]{outline:2px dashed #2f6fed;outline-offset:6px}
 .mq-bag{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eef1f5;font-size:13.5px}
 @media (max-width:900px){.mq-red{grid-template-columns:1fr}.mq-sag{position:static}.mq-kagiz{padding:18px 14px;max-height:none}}
+/* Tarix xanaları (xüsusən iPhone Safari): digər xanalarla eyni hündürlük, en və sola düzülmüş mətn */
+input.in,select.in,textarea.in{box-sizing:border-box;min-width:0;max-width:100%}
+input.in[type=date],input.in[type=month],input.in[type=time]{-webkit-appearance:none;appearance:none;line-height:1.25;text-align:left}
+.field input.in,.field select.in{min-height:40px}
+input.in[type=date]::-webkit-date-and-time-value,input.in[type=month]::-webkit-date-and-time-value,input.in[type=time]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.25em}
+.row2>*,.row3>*,.field{min-width:0}
+@media (max-width:520px){.row3.r3t{grid-template-columns:1fr 1fr}.row3.r3t>:first-child{grid-column:1/-1}}
