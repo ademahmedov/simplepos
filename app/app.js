@@ -573,7 +573,7 @@ function route() {
   const params = new URLSearchParams(qs || '');
   const [p, id] = path.split('/');
   const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
-    bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
+    bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), muqlar: () => pageMuqlar(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
     gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
     kassa: () => pageKassa(), sifarisler: () => pageSifarisler(params), hesabat: () => pageHesabat(params),
@@ -2034,10 +2034,10 @@ const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
   ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
-  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box']];
-const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'malk', 'akt', 'gomruk']],
+  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc']];
+const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk']],
   ['Vergi və ödənişlər', ['odenis', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+const MUH_SEHIFE = ['muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 const aylarSiyahi = (n = 24) => { const d = new Date(); d.setDate(1); const o = [];
   for (let i = 0; i < n; i++) { o.push(iso(d).slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); } return o; };
@@ -4057,6 +4057,484 @@ function omvPdf({ A, il, rb, g, O, SIY, arr, kodCem }) {
   w.document.close();
 }
 
+/* ---------- Müqavilələr: şablonlar, bağlı sənədlər (protokol, akt, hesab-faktura, ləğv) ---------- */
+// Rəqəmi sözlə (Azərbaycan dili)
+const SOZ_1 = ['', 'bir', 'iki', 'üç', 'dörd', 'beş', 'altı', 'yeddi', 'səkkiz', 'doqquz'], SOZ_10 = ['', 'on', 'iyirmi', 'otuz', 'qırx', 'əlli', 'altmış', 'yetmiş', 'səksən', 'doxsan'];
+function sozle(n) {
+  n = Math.floor(Math.abs(n)); if (!n) return 'sıfır';
+  const uc = x => { const y = Math.floor(x / 100), o = Math.floor(x % 100 / 10), b = x % 10;
+    return [y ? (y > 1 ? SOZ_1[y] + ' ' : '') + 'yüz' : '', SOZ_10[o], SOZ_1[b]].filter(Boolean).join(' '); };
+  const h = [[1e9, 'milyard'], [1e6, 'milyon'], [1e3, 'min']], s = [];
+  for (const [d, ad] of h) { const k = Math.floor(n / d); if (k) { s.push(uc(k) + ' ' + ad); n %= d; } }
+  if (n) s.push(uc(n));
+  return s.join(' ');
+}
+const manatSoz = v => { const t = Math.round(num(v) * 100), m = Math.floor(t / 100), q = t % 100; const s = sozle(m); return `${s[0].toUpperCase() + s.slice(1)} manat, ${String(q).padStart(2, '0')} qəpik`; };
+// "2026-cı il" şəkilçisi — rəqəmin oxunuşunun son sözünə görə
+function ilSekilci(y) {
+  y = +y; const b = y % 10, o = Math.floor(y % 100 / 10);
+  if (b) return ['', 'ci', 'ci', 'cü', 'cü', 'ci', 'cı', 'ci', 'ci', 'cu'][b];
+  if (o) return ['', 'cu', 'ci', 'cu', 'cı', 'ci', 'cı', 'ci', 'ci', 'cı'][o];
+  return y % 1000 ? 'cü' : 'ci';
+}
+const tarixYazi = d => { if (!d) return '“__” ________ 20__-ci il'; const [y, m, g] = d.split('-'); return `“${g}” ${AYLAR[+m - 1].toLocaleLowerCase('az')} ${y}-${ilSekilci(y)} il`; };
+const fsVoen = v => String(v || '').replace(/\D/g, '').slice(-1) === '2';
+// Tərəf: biz (Ayarlar → Rekvizitlər) və ya qarşı tərəf (müqavilədə yazılır)
+const TERAF_XANA = [['ad', 'Adı (MMC üçün dırnaqsız, FS üçün soyad, ad, ata adı)'], ['voen', 'VÖEN'], ['unvan', 'Ünvan'], ['rehber', 'Rəhbər (soyad, ad, ata adı)'], ['vezife', 'Rəhbərin vəzifəsi'],
+  ['telefon', 'Telefon'], ['bank', 'Bank (filialı ilə)'], ['bank_kod', 'Bankın kodu'], ['bank_voen', 'Bankın VÖEN-i'], ['hh', 'Hesab (H/h, IBAN)'], ['mh', 'Müxbir hesab (M/h)'], ['swift', 'SWIFT']];
+const bizTeraf = A => ({ ad: A.firma_adi || S.magaza.ad, voen: A.firma_voen || '', unvan: A.firma_unvan || '', rehber: A.direktor || '', vezife: A.rehber_vezife || 'Direktor', telefon: A.firma_telefon || '',
+  bank: A.bank_adi || '', bank_kod: A.bank_kod || '', bank_voen: A.bank_voen || '', hh: A.iban || '', mh: A.bank_mh || '', swift: A.bank_swift || '', fs: fsMi(A) });
+const tAd = P => { if (P.fs) return `Fərdi sahibkar ${P.ad}`; const a = String(P.ad || '').replace(/["“”«»]/g, '').trim(), m = a.match(/^(.*?)\s+((?:BOKT\s+)?(?:MMC|ASC|QSC|MTK|BOKT|LLC|İB|PHŞ))$/i);
+  return m ? `“${m[1]}” ${m[2]}` : `“${a}”`; };
+// Azərbaycan dilində şəkilçi ahəngi: “Rol”a/ə, “Rol”ın/in/un/ün ...
+const SAIT = 'aıoueəiöü', ARXA = 'aıou';
+function rolEk(w, e) {
+  const sait = [...w.toLocaleLowerCase('az')].filter(c => SAIT.includes(c)), son = sait[sait.length - 1] || 'a', saitle = SAIT.includes(w.slice(-1).toLocaleLowerCase('az'));
+  const arxa = ARXA.includes(son), dod = { a: 'ı', ı: 'ı', o: 'u', u: 'u', e: 'i', ə: 'i', i: 'i', ö: 'ü', ü: 'ü' }[son];
+  if (/^n?[ıiuü]n$/.test(e)) return (saitle ? 'n' : '') + dod + 'n';
+  if (/^y?[aə]$/.test(e)) return (saitle ? 'y' : '') + (arxa ? 'a' : 'ə');
+  if (/^d[aə]n$/.test(e)) return arxa ? 'dan' : 'dən';
+  if (/^d[aə]$/.test(e)) return arxa ? 'da' : 'də';
+  return e;
+}
+const ekDuzelt = h => h.replace(/“([^”<]{2,40})”(nın|nin|nun|nün|ın|in|un|ün|ya|yə|dan|dən|da|də|a|ə)(?![a-zəıöüşçğ])/g, (m, w, e) => `“${w}”${rolEk(w, e)}`);
+const muqAdDat = nov => ((MQ_SABLON[nov] || {}).ad || 'müqavilə').replace(/\s*\(.*\)$/, '').toLocaleLowerCase('az').replace(/si$/, 'sinə');
+const muqIst = M => M ? `${tarixYazi(M.tarix)} tarixli ${esc(M.nomre || '')} saylı ${muqAdDat(M.nov)}` : 'müqaviləyə';
+const tQisa = P => P.fs ? P.ad : tAd(P);
+const soyadIn = s => { const p = String(s || '').trim().split(/\s+/); return p.length > 1 ? `${p[1][0]}.${p[2] ? p[2][0] + '.' : ''}${p[0]}` : (p[0] || ''); };
+// Preambuladakı tərəf ifadəsi
+const tPre = (P, r) => P.fs ? `Fərdi sahibkar kimi fəaliyyət göstərən ${esc(P.ad)} (VÖEN: ${esc(P.voen)}) (bundan sonra “${r}” adlandırılacaq)`
+  : `Nizamnamə əsasında fəaliyyət göstərən ${esc(tAd(P))}-nin${P.voen ? ` (VÖEN: ${esc(P.voen)})` : ''} ${esc((P.vezife || 'direktor').toLocaleLowerCase('az'))}u ${esc(P.rehber || '________________')} şəxsində (bundan sonra “${r}” adlandırılacaq)`;
+const rekvBlok = (P, r) => `<td><b>“${r.toLocaleUpperCase('az')}”</b><br><b>${esc(tAd(P))}</b>
+  ${P.unvan ? `<br>Ünvan: ${esc(P.unvan)}` : ''}${P.voen ? `<br>VÖEN: ${esc(P.voen)}` : ''}${P.telefon ? `<br>Telefon: ${esc(P.telefon)}` : ''}
+  ${P.bank ? `<br>Bank: ${esc(P.bank)}` : ''}${P.bank_kod ? `<br>Kod: ${esc(P.bank_kod)}` : ''}${P.bank_voen ? `<br>Bankın VÖEN-i: ${esc(P.bank_voen)}` : ''}
+  ${P.hh ? `<br>H/h: ${esc(P.hh)}` : ''}${P.mh ? `<br>M/h: ${esc(P.mh)}` : ''}${P.swift ? `<br>SWIFT: ${esc(P.swift)}` : ''}
+  <br><br>${P.fs ? 'Fərdi sahibkar' : esc(P.vezife || 'Direktor')}: _______________ ${esc(soyadIn(P.fs ? P.ad : P.rehber))}<br>${P.fs ? '' : 'M.Y.'}</td>`;
+const imzaBlok = (D, basliq) => `<h3>${basliq || 'TƏRƏFLƏRİN ÜNVANLARI, BANK REKVİZİTLƏRİ VƏ İMZALARI'}</h3><table class="rk"><tr>${rekvBlok(D.A, D.rA)}${rekvBlok(D.B, D.rB)}</tr></table>`;
+const qisaImza = D => `<table class="rk im"><tr><td><b>${D.rA}:</b><br>${esc(tQisa(D.A))}<br><br>${D.A.fs ? 'Sahibkar' : esc(D.A.vezife || 'Direktor')}: _______________<br><small>(İmza/Möhür)</small></td>
+  <td><b>${D.rB}:</b><br>${esc(tQisa(D.B))}<br><br>${D.B.fs ? 'Sahibkar' : esc(D.B.vezife || 'Direktor')}: _______________<br><small>(İmza/Möhür)</small></td></tr></table>`;
+// Mətn: "# başlıq" — maddə başlığı, qalanı abzas
+const metn = s => s.trim().split('\n').map(x => x.trim()).filter(Boolean).map(x => x[0] === '#' ? `<h3>${x.slice(1).trim()}</h3>` : `<p>${x}</p>`).join('');
+// Şablonlar. f — xüsusi xanalar [açar, ad, default, növ], el — mallar cədvəli var, bag — bağlı sənəddir
+const MQ_SABLON = {
+  alqi: { ad: 'Alqı-satqı müqaviləsi', qisa: 'Mal satışı — Qiymətlərin razılaşma protokolu ilə', rol: ['Satıcı', 'Alıcı'], nomreOn: '',
+    f: [['odenis_gun', 'Ödəniş müddəti (gün)', '30'], ['qusur_gun', 'Qüsur bildirmə müddəti (gün)', '14'], ['cerime', 'Gecikmə cəriməsi (% gündə)', '0.1'], ['cerime_max', 'Cərimənin həddi (%)', '10'],
+      ['muddet', 'Müqavilənin müddəti (il)', '1'], ['tehvil', 'Malın götürüldüyü yer', '“Satıcı”nın satış məntəqəsindən'], ['edv', 'ƏDV', 'Malın qiymətinə daxil deyil', ['Malın qiymətinə daxil deyil', 'Malın qiymətinə daxildir', 'Tətbiq edilmir (Satıcı ƏDV ödəyicisi deyil)']],
+      ['zamin', 'Zaminlik maddəsi', 'Bəli', ['Bəli', 'Xeyr']]],
+    body: (D, F, q) => { const s = q(D.rA), a = q(D.rB); let n = 0; const m = t => `# MADDƏ ${++n}. ${t}`;
+      return metn(`
+${m('MÜQAVİLƏNİN PREDMETİ')}
+1.1. Müqaviləyə əsasən ${s} Müqaviləyə əlavə edilmiş Qiymətlərin razılaşma protokolunda göstərilən malları (bundan sonra “Mal”) ${a}ya satmağı (${a}nın mülkiyyətinə verməyi), ${a} isə həmin Malı qəbul etməyi və Müqavilə ilə razılaşdırılmış qaydada Malın dəyərini ${s}ya Müqavilə ilə müəyyən edilmiş məbləğdə və qaydada ödəməyi öhdəsinə götürür.
+${m('MALIN QİYMƏTİ')}
+2.1. Malın qiyməti və miqdarı Müqavilənin ayrılmaz tərkib hissəsi olan Əlavə “Qiymətlərin razılaşma protokolu” ilə müəyyənləşdirilir.
+2.2. Müqavilə üzrə ödənişin valyutası Azərbaycan manatıdır (AZN).
+${m('TƏRƏFLƏRİN HÜQUQ VƏ VƏZİFƏLƏRİ')}
+3.1. ${s}nın aşağıdakı hüquqları vardır:
+3.1.1. Müqavilənin icrasına nəzarət etmək;
+3.1.2. Müqavilə ilə müəyyən edilmiş qaydada və müddətdə ödənişin həyata keçirilməsini ${a}dan tələb etmək;
+3.1.3. ${a} bu Müqavilə ilə müəyyən edilmiş öhdəliklərini kobud şəkildə pozduqda (ödəməni 30 gündən artıq müddətə gecikdirdikdə, Malı qəbul etməkdən əsassız olaraq imtina etdikdə) və ödəmə qabiliyyətini itirdikdə Müqaviləyə birtərəfli qaydada xitam vermək;
+3.1.4. ${a}nın təqsiri nəticəsində Müqavilə ilə müəyyən edilmiş öhdəliklərin icra edilməməsi və ya lazımınca icra edilməməsi nəticəsində dəyən zərərin ödənilməsini tələb etmək;
+3.1.5. Müqavilə və Azərbaycan Respublikasının qanunvericiliyi ilə müəyyən edilmiş digər hüquqlar.
+3.2. ${s}nın aşağıdakı vəzifələri vardır:
+3.2.1. Malı Müqavilənin 4.1-ci maddəsində müəyyən edilmiş qaydada ${a}nın mülkiyyətinə vermək;
+3.2.2. ${a}ya üçüncü şəxslərin hüquqlarından azad Mal vermək;
+3.2.3. ${a}ya Tərəflərin razılaşdırdıqları çeşiddə mallar vermək;
+3.2.4. ${a}ya keyfiyyətli və istismara yararlı Malı satmaq və Mal haqqında ${a}nı zəruri və düzgün məlumatlarla təmin etmək;
+3.2.5. Malın çatdırılması zamanı onun məhv olması, habelə onun texniki göstəriciləri və keyfiyyətində ciddi nöqsan və çatışmazlıqlar aşkar olunduqda, ${a}nın tələbi ilə Malın qiymətinin həmin qüsur və ya çatışmazlıqların həcminə mütənasib olaraq azaldılmasını və ya həmin Malın yenisi ilə əvəz olunmasını və ya onun dəyərinin ${a}ya geri qaytarılmasını təmin etmək;
+3.2.6. Müqavilədən irəli gələn və üzərinə düşən digər öhdəlikləri icra etmək.
+3.3. ${a}nın aşağıdakı hüquqları vardır:
+3.3.1. ${s} Müqavilədə nəzərdə tutulan malları Müqaviləyə uyğun gəlməyən çeşiddə və sayda verdikdə onları qəbul etməkdən və dəyərini ödəməkdən imtina etmək;
+3.3.2. Malın çeşid və miqdarını bu Müqavilənin şərtlərinə uyğun olaraq yoxlamaq;
+3.3.3. Malın keyfiyyətində aşkar etdiyi qüsur haqqında Malı qəbul etdikdən sonra ${F.qusur_gun} (${sozle(F.qusur_gun)}) gün ərzində ${s}nın səlahiyyətli nümayəndəsinə yazılı (məktub, e-mail vasitəsilə) məlumat vermək.
+3.4. ${a}nın aşağıdakı vəzifələri vardır:
+3.4.1. Malı qəbul edib əvəzində müəyyənləşdirilmiş pul məbləğini tam və vaxtında ödəmək;
+3.4.2. Ödəməni gecikdirdikdə bunun üçün hesablanmış cərimələri ${s}ya ödəmək;
+3.4.3. Qəbul etdiyi Malda qüsur aşkar etdikdə Malı qəbul etdikdən sonra ${F.qusur_gun} (${sozle(F.qusur_gun)}) gün ərzində ${s}nın səlahiyyətli nümayəndəsinə yazılı məlumat vermək və ${s}nın nümayəndəsinin iştirakı ilə qüsurlu Malın yerində yoxlanılmasına zəruri şərait yaratmaq;
+3.4.4. Sifariş edəcəyi Malın çeşidini, miqdarını qabaqcadan ${s} ilə razılaşdırmaq (məktub və yaxud e-mail vasitəsilə);
+3.4.5. Malın saxlanılması qaydalarına (temperatur, havanın nəmliyi və sair) ciddi əməl etmək, bu pozuntular nəticəsində əmələ gələn zərərə görə məsuliyyət daşımaq;
+3.4.6. Müqavilədən irəli gələn və Azərbaycan Respublikasının qanunvericiliyi ilə müəyyən edilmiş digər vəzifələri və öhdəlikləri icra etmək.
+${m('MALIN TƏHVİL VERİLMƏSİ ŞƏRTLƏRİ')}
+4.1. ${a} bu Müqaviləyə əsasən Malı ${esc(F.tehvil)} götürür və satış şərtlərinə uyğun olaraq məsuliyyət daşıyır.
+4.2. ${s} Malın təhvil verilməsi ilə birlikdə hesab-fakturanı və digər zəruri sənədləri ${a}ya təqdim etməlidir.
+4.3. Mallar təhvil alınandan və təhvil-təslim sənədləri rəsmiləşdiriləndən sonra ${a} ${s}ya malların kəmiyyəti barəsində iddia verə bilməz.
+4.4. Tərəflər Mal təhvil verilərkən ${a} tərəfindən Malın keyfiyyətinə dair hər hansı uyğunsuzluğun olub-olmaması barədə yoxlama aparılması üçün ${F.qusur_gun} (${sozle(F.qusur_gun)}) günü təyin edirlər. Malın miqdarı onu qəbul edərkən ${a} tərəfindən yoxlanılmalıdır və təhvil-təslim aktı imzalandıqdan sonra Malın miqdarı ilə bağlı pretenziyalar verilə bilməz.
+4.5. Sözügedən müddət ərzində heç bir uyğunsuzluq bildirilmədiyi hallarda Mal həm miqdar, həm də keyfiyyəti ilə bağlı qəbul edilmiş hesab edilir.
+4.6. ${a} yoxlama zamanı keyfiyyəti aşağı olan və ya kəmiyyətcə az olan Malı qəbul etməkdən imtina edə bilər.
+4.7. Aparılan yoxlamalar zamanı aşkar edilmiş qüsurlar hər iki Tərəfin birgə tərtib edəcəyi və imzalayacağı Qüsur Aktında əks olunur. Qüsur Aktında nəzərdə tutulan çatışmazlıqların aradan qaldırılması həmin Aktda qeyd olunan müddət ərzində ${s} tərəfindən təmin edilir. Həmin müddətdə ${s} tərəfindən mövcud qüsurlar aradan qaldırılmazsa, ${a} həmin qüsurlu Malın dəyərini ödəməməkdə haqlıdır.
+4.8. ${a}nın Mala mülkiyyət hüququ onun dəyəri ${a} tərəfindən tam ödənildikdən sonra yaranır.
+4.9. Müqavilə ilə müəyyən olunmuş qaydada və şərtlərlə Malın ${a}ya faktiki təhvil verildiyi andan sonra Malın təsadüfən və ya qəsdən məhv olması (itirilməsi) və ya zədələnməsi və ya saxlama qaydalarına riayət edilməməsi nəticəsində zərərin əmələ gəlmə riskinə görə ${a} məsuliyyət daşıyır.
+${m('ÖDƏNİŞ ŞƏRTLƏRİ')}
+5.1. Bu Müqavilə üzrə satılan mallara görə ${a} ${s}ya Müqaviləyə əlavə edilmiş Qiymətlərin razılaşma protokoluna uyğun olaraq və qaimə-faktura ilə nəzərdə tutulmuş malın 100% dəyərinin ödənilməsini təmin etməlidir.
+5.2. Ödəniş Mal ${a} tərəfindən təhvil alınandan sonra ${F.odenis_gun} (${sozle(F.odenis_gun)}) gün müddətində köçürmə yolu ilə aparılmalıdır.
+5.3. ${F.edv === 'Tətbiq edilmir (Satıcı ƏDV ödəyicisi deyil)' ? `${s} ƏDV ödəyicisi olmadığından Malın qiymətinə Əlavə Dəyər Vergisi tətbiq edilmir.` : F.edv === 'Malın qiymətinə daxildir' ? 'Əlavə Dəyər Vergisi Malın qiymətinə daxildir.' : 'Əlavə Dəyər Vergisi Malın qiymətinə daxil deyil və Azərbaycan Respublikasının qanunvericiliyinə uyğun olaraq müvafiq qaydada ödənilir.'}
+${F.zamin === 'Bəli' ? `${m('ZAMİNLİK')}
+${n}.1. Zaminliklə təmin olunan öhdəliyin əsası tərəflər arasında bağlanmış Müqavilədir.
+${n}.2. ${a} ilə ${s} arasında bağlanmış Müqavilə ilə əlaqədar olaraq ${a} ${s} qarşısında öz öhdəliklərini yerinə yetirənədək “Zamin” (fiziki və ya hüquqi şəxs) ${s} qarşısında ${a} ilə birlikdə məsuliyyət daşımağı öz öhdəsinə götürür.
+${n}.3. “Zamin” ${a}nın Müqavilə üzrə ${s}ya olan borcunun, borc tutulması üzrə məhkəmə xərclərinin və ${a}nın öhdəliyi icra etməməsi nəticəsində ${s}ya dəyən zərərin əvəzinin ödənilməsi də daxil olmaqla, yaranan və gələcəkdə yarana biləcək hər cür zərər üçün ${a} ilə eyni həcmdə məsuliyyət daşıyır.` : ''}
+${m('MƏXFİLİK')}
+${n}.1. Tərəflərdən hər biri Müqavilə bağlanarkən və ya Müqavilədən irəli gələn hüquq və öhdəliklərin yerinə yetirilməsi zamanı onlara məlum olmuş və Azərbaycan Respublikasının qanunvericiliyinə əsasən kommersiya sirri və digər konfidensial informasiya təşkil edən məlumatları (hamıya bəlli olan məlumatlar və təqdim edilməsi qanunla nəzərdə tutulmuş məlumatlar istisna olunur) hər hansı formada yaymamaq, açıqlamamaq və ya qarşılıqlı razılıq olmadan üçüncü şəxslərə verməmək və ya digər məqsədlərlə istifadə etməmək öhdəliyini daşıyırlar.
+${n}.2. Tərəflərin işçiləri, müştəriləri, təchizatçıları və bu Müqavilənin icrası ilə əlaqədar hər hansı məlumatları əldə etmiş digər şəxslər tərəfindən bu maddədə nəzərdə tutulan məxfilik öhdəliklərinin pozulması həmin Tərəfin məxfilik şərtini pozması kimi qiymətləndiriləcək.
+${n}.3. Tərəflər kommersiya sirri və konfidensiallıq rejiminə riayət etməməyə, müvafiq məlumatların qeyri-qanuni yolla əldə edilməsinə və ya yayılmasına görə qanunvericiliklə müəyyən edilmiş qaydada məsuliyyət daşıyırlar.
+${m('MÜBAHİSƏLƏRİN HƏLLİ')}
+${n}.1. Bu Müqaviləyə və bu Müqavilədən irəli gələn bütün münasibətlərə Azərbaycan Respublikasının qanunvericiliyi tətbiq olunur.
+${n}.2. Tərəflər Müqavilə ilə bağlı meydana gələn bütün mübahisələri və fikir ayrılıqlarını mümkün olduğu təqdirdə danışıqlar yolu ilə həll edirlər.
+${n}.3. Tərəflər arasında yaranmış mübahisələrin danışıqlar yolu ilə 30 (otuz) gün müddətində həlli mümkün olmadıqda, bu mübahisələr Azərbaycan Respublikasının aidiyyəti məhkəmələri tərəfindən həll ediləcək.
+${m('FORS-MAJOR')}
+${n}.1. Müqavilə üzrə öhdəliklərin icrasının fors-major hadisələr (yanğın, daşqın, digər təbii fəlakətlər, blokada, tətillər, hərbi əməliyyatlar, mülki qarşıdurmalar və embarqo) nəticəsində qeyri-mümkün olduğu hallarla qarşılaşan Tərəf digər Tərəfi 15 (on beş) gün ərzində həmin halların baş verməsi və ya sona çatması və onların öhdəliklərin icrasına təsiri barədə xəbərdar etməlidir.
+${n}.2. Tərəflər qarşısıalınmaz hallar nəticəsində öhdəliklərin tam və ya qismən yerinə yetirilməməsinə görə məsuliyyət daşımır, o şərtlə ki, müvafiq Tərəf fors-major halından və onun təsirindən boyun qaçırmaq üçün lazımi tədbirləri görmüş olsun. Öhdəliklərin yerinə yetirilməsi müddətləri fors-major hallarının davam etdiyi müddətə mütənasib olaraq uzadılır.
+${n}.3. Fors-major halları 30 (otuz) təqvim günündən artıq davam edərsə, Tərəflər Müqavilənin qüvvədə qalmasının mümkünlüyünü müzakirə edirlər; 7 (yeddi) təqvim günü ərzində razılıq əldə olunmadıqda, hər iki Tərəf Müqaviləyə xitam verilməsini tələb etmək hüququna malikdir.
+${n}.4. Tərəflərdən hər hansı birinin ödəmə qabiliyyətinin olmaması fors-major halı hesab olunmur.
+${m('TƏRƏFLƏRİN MƏSULİYYƏTİ')}
+${n}.1. Tərəflər bu Müqavilə üzrə öhdəlikləri yerinə yetirmədiklərinə və ya lazımi şəkildə yerinə yetirmədiklərinə görə Azərbaycan Respublikasının qanunvericiliyinə müvafiq olaraq məsuliyyət daşıyırlar və digər Tərəfə dəymiş zərərin əvəzini ödəməlidirlər.
+${n}.2. Malın dəyəri vaxtında ödənilmədiyi təqdirdə ${a} ${s}ya gecikdirilən hər təqvim günü üçün borc məbləğinin ${String(F.cerime).replace('.', ',')}%-i miqdarında (Malın dəyərinin ${F.cerime_max}%-dən artıq olmamaq şərtilə) cərimə ödəməlidir.
+${n}.3. Cərimələrin, dəymiş ziyanın ödənilməsi Tərəfləri Müqavilədə göstərilmiş əsas öhdəliklərin icrasından azad etmir.
+${n}.4. ${a}nın etdiyi ödənişlərdən ilk növbədə cərimələr, daha sonra əsas borc silinir.
+${n}.5. Fors-major halları zamanı dəymiş ziyana görə Tərəflər məsuliyyət daşımırlar.
+${m('MÜQAVİLƏNİN MÜDDƏTİ, DƏYİŞDİRİLMƏSİ VƏ XİTAM VERİLMƏSİ')}
+${n}.1. Bu Müqavilə Tərəflərin səlahiyyətli şəxsləri tərəfindən imzalandığı andan qüvvəyə minir və ${F.muddet} (${sozle(F.muddet)}) il müddətində etibarlıdır. Müddətin bitməsinə 1 (bir) ay qalmış Tərəflərdən heç biri digərini xitam barədə yazılı xəbərdar etməzsə, Müqavilə eyni şərtlərlə ${F.muddet} (${sozle(F.muddet)}) il müddətinə uzadılmış hesab olunur; uzadılmaların sayına məhdudiyyət qoyulmur.
+${n}.2. Müqaviləyə hər hansı dəyişiklik və əlavələr hər iki Tərəfin səlahiyyətli nümayəndəsi tərəfindən imzalandıqdan sonra hüquqi qüvvəyə malikdir və Müqavilənin ayrılmaz tərkib hissəsidir.
+${n}.3. Tərəflərdən hər biri digər Tərəfi 30 (otuz) təqvim günü öncədən yazılı formada xəbərdar etməklə Müqaviləyə xitam vermək hüququna malikdir. Xitam Tərəfləri həmin tarixədək yaranmış öhdəliklərin icrasından azad etmir.
+${n}.4. Malların təkrar (iki dəfə və ya daha çox) qeyri-kafi keyfiyyətdə çatdırılması, ödəmənin sistematik (iki dəfədən çox) gecikdirilməsi, habelə Tərəflərdən birinin müflis elan edilməsi və ya ləğvi prosesinə başlanması hallarında digər Tərəf Müqavilənin icrasından birtərəfli qaydada imtina edə bilər.
+${n}.5. Müqavilə üzrə yazışmalar (xəbərdarlıq, bildiriş, sifarişlər və s.) yazılı formada aparılır və sifarişli poçt, elektron poçt vasitəsi ilə göndərildikdə hüquqi qüvvəyə malikdir. Rekvizitlərində dəyişiklik olan Tərəf 10 (on) təqvim günü ərzində digər Tərəfi yazılı xəbərdar edir.
+${n}.6. Bu Müqavilə qüvvəyə minənədək Tərəflər arasında bağlanmış eyni predmetli bütün razılaşmalar qüvvəsini itirmiş hesab edilir.
+${n}.7. Müqavilə Azərbaycan dilində, eyni hüquqi qüvvəyə malik 2 (iki) nüsxədə tərtib edilmişdir; nüsxələrdən biri ${s}da, digəri ${a}da saxlanılır.`) + imzaBlok(D, `MADDƏ ${n + 1}. TƏRƏFLƏRİN HÜQUQİ ÜNVANLARI, BANK REKVİZİTLƏRİ VƏ İMZALARI`); } },
+  qisa: { ad: 'Mal satışı müqaviləsi (qısa)', qisa: 'Yanacaq və s. — e-qaimə ilə, əvvəlcədən ödəniş', rol: ['İcraçı', 'Sifarişçi'],
+    f: [['predmet', 'Satılan mal', 'xidməti avtomobil(lər) üçün istifadə olunacaq Aİ-92, Aİ-95 və dizel yanacağı'], ['bitme', 'Qüvvədədir (son tarix)', '', 'date'],
+      ['mehkeme', 'Mübahisələrə baxan məhkəmə', 'Azərbaycan Respublikasının müvafiq məhkəməsinə']],
+    body: (D, F, q) => { const i = q(D.rA), s = q(D.rB);
+      return metn(`
+# 1. MÜQAVİLƏNİN PREDMETİ
+${i} ${s}nin müraciətinə uyğun olaraq ${esc(F.predmet)} satmağı öz üzərinə götürür.
+# 2. ÖDƏNİŞ QAYDASI
+${s}nin müraciəti əsasında alınacaq malların dəyəri ${i} tərəfindən təqdim olunan elektron qaimə-fakturaya əsasən ${s} tərəfindən ${esc(tQisa(D.A))}nin bank hesabına köçürülür; ödəniş daxil olduqdan sonra ${s} malı ${i}nın satış məntəqələrindən götürə bilər.
+# 3. MÜQAVİLƏNİN MÜDDƏTİ
+Müqavilə ${tarixYazi(D.tarix)} tarixdən ${F.bitme ? tarixYazi(F.bitme) + ' tarixinədək' : 'Tərəflər öhdəliklərini tam yerinə yetirənədək'} qüvvədədir.
+# 4. TƏRƏFLƏRİN MƏSULİYYƏTİ
+${s} və ${i} hazırkı Müqavilə üzrə öz öhdəliklərini yerinə yetirməməyə görə Azərbaycan Respublikasının qanunvericiliyinə müvafiq olaraq məsuliyyət daşıyırlar.
+# 5. FORS-MAJOR
+Tərəflərin heç biri öhdəliklərini Tərəflərin iradəsindən asılı olmayan və Müqavilə imzalandıqdan sonra meydana çıxan yanğın, daşqın, digər təbii fəlakətlər, zəlzələ, habelə müharibə, mühasirə, dövlət hakimiyyətinin akt və hərəkətləri və qarşısıalınmaz digər səbəblər nəticəsində tam və ya qismən yerinə yetirmədikdə məsuliyyət daşımır. Belə hallara istinad edən Tərəf dərhal digər Tərəfi yazılı şəkildə xəbərdar etməlidir.
+# 6. MÜBAHİSƏLƏRİN HƏLLİ
+Tərəflər Müqavilə ilə bağlı bütün mübahisələri danışıqlar yolu ilə həll edirlər. Danışıqlar yolu ilə həll edilə bilməyən mübahisələr ${esc(F.mehkeme)} verilir.
+# 7. DİGƏR ŞƏRTLƏR
+Tərəflərdən heç biri öz hüquq və öhdəliklərini digər Tərəfin yazılı razılığı olmadan üçüncü şəxslərə verə bilməz. Müqaviləyə dəyişiklik və əlavələr hər iki Tərəfin səlahiyyətli nümayəndəsi tərəfindən imzalandıqdan sonra hüquqi qüvvəyə malikdir və Müqavilənin ayrılmaz tərkib hissəsidir. Tərəflər bu Müqavilə ilə bağlı kommersiya sirri təşkil edən məlumatları digər Tərəfin yazılı razılığı olmadan üçüncü şəxslərə verməməyi öhdələrinə götürürlər. Müqavilə Azərbaycan dilində, 2 (iki) nüsxədə tərtib olunmuşdur.`) + imzaBlok(D, '8. TƏRƏFLƏRİN REKVİZİTLƏRİ VƏ İMZALARI'); } },
+  xidmet: { ad: 'Xidmət müqaviləsi', qisa: 'Xidmət — akt və hesab-faktura ilə', rol: ['İcraçı', 'Sifarişçi'],
+    f: [['xidmet', 'Xidmətin adı', 'ərzaq və təsərrüfat ləvazimatlarının təchizatı'], ['muddet', 'Xidmət müddəti', '1 (bir) il']],
+    body: (D, F, q) => { const i = q(D.rA), s = q(D.rB), x = esc(F.xidmet);
+      return metn(`
+# 1. MÜQAVİLƏNİN PREDMETİ
+1.1. ${s} ${x} xidmətlərinin göstərilməsini sifariş verib ${i}ya razılaşdırılmış xidmət haqqını ödəməyi, ${i} isə ${s}nin müəyyən etdiyi qaydada ${x} xidmətlərini (bundan sonra “Xidmət”) göstərməyi öhdəsinə götürür.
+1.2. Göstərilən xidmətlərin həcmi bu Müqaviləyə əlavə edilən təhvil-təslim aktı (aktları) ilə, xidmət haqqının miqdarı isə Müqavilənin tərkib hissəsi olan hesab-faktura ilə müəyyənləşdirilir.
+1.3. Xidmət Müqavilənin 5.2-ci bəndində göstərilən müddət ərzində göstərilir.
+# 2. XİDMƏTLƏRİN GÖSTƏRİLMƏ QAYDASI
+2.1. Xidmət ${s}nin sifarişi əsasında göstərilir.
+2.2. ${i} ${s}nin sifariş verdiyi xidmətləri Müqavilədə nəzərdə tutulan müddət ərzində icra edir.
+2.3. ${i}nın yerinə yetirdiyi işlər təhvil-təslim aktı imzalanmaqla ${s} tərəfindən təhvil alınır.
+# 3. TƏRƏFLƏRİN ÖHDƏLİKLƏRİ
+3.1. ${s}nin vəzifələri:
+3.1.1. Xidmətin icra olunması üçün tələb olunan şəraiti yaratmaq;
+3.1.2. İşi icrasından sonra təhvil almaq;
+3.1.3. Göstərilmiş xidmətin dəyərini ödəmək;
+3.1.4. Xidmətin göstərilməsi ilə bağlı çəkilən zəruri xərclərin əvəzini ${i}ya ödəmək;
+3.1.5. Azərbaycan Respublikasının qanunvericiliyi ilə nəzərdə tutulmuş digər vəzifələr.
+3.2. ${i}nın vəzifələri:
+3.2.1. Müqavilədə nəzərdə tutulan qaydada ${s}nin müəyyən etdiyi xidmətləri həyata keçirmək;
+3.2.2. Xidmətin göstərilməsi ilə əlaqədar ${s}yə məlumat vermək;
+3.2.3. Xidməti vicdanla yerinə yetirib ${s}yə təhvil vermək.
+# 4. HESABLAŞMA QAYDASI
+4.1. Göstərilən xidmətlərin həcmi Tərəflərin razılaşması ilə müəyyən edilir və xidmət haqqı Müqavilənin tərkib hissəsi olan hesab-fakturada qeyd edilir.
+4.2. Hesablaşmalar bank hesabına köçürmə yolu ilə Azərbaycan manatı (AZN) ilə aparılır.
+# 5. MÜQAVİLƏNİN MÜDDƏTİ
+5.1. Bu Müqavilə imzalandığı gündən qüvvəyə minir və Tərəflər öhdəliklərini tam yerinə yetirdikdən sonra qüvvəsini itirir.
+5.2. Müqavilədə nəzərdə tutulan xidmət ${esc(F.muddet)} müddətində göstərilir.
+5.3. Tərəflərin yazılı razılığı ilə Müqavilənin müddəti dəyişdirilə və ya yeni müqavilə bağlana bilər.
+# 6. TƏRƏFLƏRİN MƏSULİYYƏTİ
+6.1. ${i} Müqavilədə nəzərdə tutulan xidmətin vaxtında və lazımınca icra edilməsi üçün məsuliyyət daşıyır.
+6.2. ${i}nın təqsiri nəticəsində ${s}nin əmlakının məhv olması və ya zədələnməsi riski icranın ${s}yə təhvil verildiyi vaxtadək ${i}nın üzərinə düşür.
+# 7. FORS-MAJOR
+7.1. Öhdəliyini yerinə yetirməyən Tərəf bunun fors-major halları — təbii fəlakətlər (zəlzələ, daşqın, torpaq sürüşməsi və s.), icra hakimiyyəti orqanlarının moratoriumları və Tərəflərin fövqəladə hal kimi müəyyən etdikləri digər qarşısıalınmaz hallar — səbəbindən baş verdiyini sübut etdikdə məsuliyyət daşımır.
+7.2. Fors-major hallarının təsirinə düşən Tərəf bu barədə digər Tərəfi 10 (on) təqvim günündən gec olmayaraq xəbərdar etməlidir; vaxtında xəbərdar etməmək fors-major halına istinad hüququ vermir.
+# 8. MÜQAVİLƏYƏ DƏYİŞİKLİK VƏ XİTAM
+8.1. Müqaviləyə bütün əlavə və dəyişikliklər Tərəflərin qarşılıqlı razılığı ilə, Müqavilənin ayrılmaz hissəsi sayılan əlavə razılaşma ilə rəsmiləşdirilir.
+8.2. Müqaviləyə Azərbaycan Respublikasının Mülki Məcəlləsində nəzərdə tutulan qaydada və hallarda xitam verilə bilər.
+# 9. MÜBAHİSƏLƏRİN HƏLLİ
+9.1. Müqavilədən irəli gələn mübahisələr danışıqlar və pretenziya qaydası ilə həll edilir.
+9.2. Mübahisələr 9.1-ci bənddə göstərilən qaydada həll edilmədikdə, onlara Azərbaycan Respublikasının müvafiq məhkəmələrində baxılır.
+# 10. YEKUN MÜDDƏALAR
+10.1. Müqavilə ilə tənzimlənməyən məsələlər Azərbaycan Respublikasının qanunvericiliyi ilə nizamlanır.
+10.2. Müqavilə eyni hüquqi qüvvəyə malik 2 (iki) nüsxədə, hər Tərəf üçün bir nüsxə olmaqla tərtib edilmişdir.`) + imzaBlok(D, '11. TƏRƏFLƏRİN ÜNVANLARI VƏ REKVİZİTLƏRİ'); } },
+  podrat: { ad: 'Podrat müqaviləsi', qisa: 'Tikinti, təmir və digər işlər', rol: ['Podratçı', 'Sifarişçi'],
+    f: [['is', 'Görüləcək işlər', 'Naxçıvan Muxtar Respublikası ərazisində yolun qazılması və mexanizmlə düzlənməsi işləri'], ['sehife', 'Səhifə sayı', '3']],
+    body: (D, F, q) => { const p = q(D.rA), s = q(D.rB);
+      return metn(`
+# 1. MÜQAVİLƏNİN PREDMETİ
+1.1. ${p} özünə məxsus maşın-mexanizmlərlə və işçi qüvvəsi ilə ${s}nin tapşırığı ilə ${esc(F.is)} görməyi öhdəsinə götürür.
+1.2. İşlər ${s} tərəfindən təqdim olunmuş layihəyə uyğun aparılır.
+1.3. İşlər Müqavilənin 4.2-ci bəndində göstərilən müddət ərzində yerinə yetirilir.
+# 2. TƏRƏFLƏRİN ÖHDƏLİKLƏRİ
+2.1. ${s}nin öhdəlikləri:
+2.1.1. İşlərin icrası üçün tələb olunan şəraiti yaratmaq, lazım olan materiallarla təmin edib ${p}nın sərəncamına vermək;
+2.1.2. İşi icrasından sonra təhvil almaq;
+2.1.3. Görülmüş işin dəyərini ödəmək;
+2.1.4. İşlərin görülməsi ilə bağlı çəkilən zəruri xərclərin əvəzini ${p}ya ödəmək;
+2.1.5. Azərbaycan Respublikasının qanunvericiliyi ilə nəzərdə tutulmuş digər vəzifələr.
+2.2. ${p}nın öhdəlikləri:
+2.2.1. ${s}nin təqdim etdiyi materialları sahədə təhvil almaq və işləri Müqavilədə nəzərdə tutulan qaydada həyata keçirmək;
+2.2.2. Layihə müddətində sağlamlıq, əməyin təhlükəsizliyi və ətraf mühit (SƏTƏM) standartlarına əməl etmək, sahədə çalışan hər bir işçi ilə əmək müqaviləsi bağlamaq, işçiləri xüsusi fərdi mühafizə vasitələri ilə təmin etmək; bu məsələlər üzrə bütün məsuliyyət ${p}nın üzərinə düşür;
+2.2.3. Sahədə istifadə olunan texnikanın saz vəziyyətdə olmasını, vaxtında texniki baxışdan keçirilməsini və texnikanı idarə edən işçilərin müvafiq icazə sənədlərinə malik olmasını təmin etmək;
+2.2.4. İşlərin gedişi barədə ${s}yə məlumat vermək;
+2.2.5. İşləri layihəyə və qəbul olunmuş standartlara müvafiq yerinə yetirib ${s}yə təhvil vermək;
+2.2.6. Sahədə baş verən istehsalat qəzalarına görə məsuliyyət daşımaq.
+# 3. HESABLAŞMA QAYDASI
+3.1. Görülən işlərin həcmi Tərəflərin razılaşması ilə müəyyən edilir; işlərin dəyəri Müqavilənin tərkib hissəsi olan hesab-fakturada və təhvil-təslim aktında qeyd edilir.
+3.2. Hesablaşmalar bank köçürməsi yolu ilə Azərbaycan manatı (AZN) ilə aparılır.
+# 4. MÜQAVİLƏNİN MÜDDƏTİ
+4.1. Müqavilə imzalandığı gündən qüvvəyə minir və Tərəflər öhdəliklərini tam yerinə yetirdikdən sonra qüvvəsini itirir.
+4.2. İşlər hər bir iş üçün hazırlanan əlavə razılaşmada göstərilən müddətdə yerinə yetirilir.
+4.3. Tərəflərin yazılı razılığı ilə Müqavilənin müddəti dəyişdirilə və ya yeni müqavilə bağlana bilər.
+# 5. TƏRƏFLƏRİN MƏSULİYYƏTİ
+5.1. ${p} işlərin vaxtında və lazımınca icra edilməməsinə görə məsuliyyət daşıyır.
+5.2. ${p}nın təqsiri ilə ${s}nin əmlakının məhv olması və ya zədələnməsi riski işlərin ${s}yə təhvil verildiyi vaxtadək ${p}nın üzərinə düşür.
+5.3. ${p} ${s}nin əmlakı barəsində diqqətsizlik üzündən həmin əmlakın məhv olması və ya zədələnməsinə görə məsuliyyət daşıyır.
+# 6. FORS-MAJOR
+6.1. Öhdəliyini yerinə yetirməyən Tərəf bunun qarşısıalınmaz fövqəladə hallar — təbii fəlakətlər (zəlzələ, daşqın, torpaq sürüşməsi və s.), icra yerində normal fəaliyyəti istisna edən hava şəraiti, icra hakimiyyəti orqanlarının moratoriumları — səbəbindən baş verdiyini sübut etdikdə məsuliyyət daşımır.
+6.2. Fors-major halının təsirinə düşən Tərəf digər Tərəfi 10 (on) təqvim günündən gec olmayaraq xəbərdar etməlidir; vaxtında xəbərdar etməmək fors-major halına istinad hüququ vermir.
+# 7. MÜQAVİLƏYƏ DƏYİŞİKLİK VƏ XİTAM
+7.1. Müqaviləyə əlavə və dəyişikliklər maraqlı Tərəfin rəsmi müraciəti və Tərəflərin qarşılıqlı razılığı ilə, Müqavilənin ayrılmaz hissəsi sayılan Əlavə Razılaşma ilə rəsmiləşdirilir.
+7.2. Müqaviləyə Azərbaycan Respublikasının Mülki Məcəlləsində nəzərdə tutulan qaydada və hallarda xitam verilə bilər.
+# 8. MÜBAHİSƏLƏRİN HƏLLİ
+8.1. Müqavilədən irəli gələn mübahisələr danışıqlar və pretenziya irəli sürülməsi qaydası ilə həll edilir.
+8.2. Mübahisələr 8.1-ci bənddə göstərilən qaydada həll edilmədikdə, onlara Azərbaycan Respublikasının müvafiq məhkəmələrində baxılır.
+# 9. YEKUN MÜDDƏALAR
+9.1. Müqavilə ilə tənzimlənməyən məsələlər Azərbaycan Respublikasının qanunvericiliyi ilə nizamlanır.
+9.2. Müqavilə hər biri ${esc(F.sehife)} (${sozle(F.sehife)}) səhifədən ibarət olmaqla, eyni hüquqi qüvvəyə malik 2 (iki) nüsxədə tərtib edilmişdir.`) + imzaBlok(D, '10. TƏRƏFLƏRİN REKVİZİTLƏRİ'); } },
+  cercive: { ad: 'Xidmət üzrə çərçivə müqaviləsi', qisa: 'Limitli, sifariş ərizələri ilə', rol: ['İcraçı', 'Sifarişçi'],
+    f: [['limit', 'Ümumi dəyər — limit (AZN)', '10000'], ['muddet', 'Müddət (il)', '2'], ['ceza_i', 'İcraçının gecikmə cəriməsi (% gündə)', '0.05'], ['ceza_s', 'Sifarişçinin gecikmə cəriməsi (% gündə)', '0.05'], ['ceza_max', 'Cərimənin həddi (%)', '10']],
+    body: (D, F, q) => { const i = q(D.rA), s = q(D.rB);
+      return metn(`
+# 1. MÜQAVİLƏNİN PREDMETİ
+1.1. ${i} bu Müqavilənin ayrılmaz tərkib hissəsi sayılan əlavələrində (bundan sonra “Əlavə”) qeyd olunan xidmət(lər)i (bundan sonra “Xidmət”) göstərməyi, ${s} isə razılaşdırılmış xidmət haqqını ödəməyi öz öhdəsinə götürür.
+1.2. Xidmətin təsviri, dəyəri, zəmanəti və digər vacib şərtləri Əlavədə öz əksini tapır.
+1.3. Xidmətin sifarişi Müqavilənin ayrılmaz tərkib hissəsi hesab olunan Sifariş Ərizələri ilə tənzimlənir; Sifariş Ərizəsində Xidmətin təsviri, miqdarı, dəyəri, təhvil müddəti və digər vacib şərtlər qeyd olunur.
+# 2. XİDMƏTLƏRİN GÖSTƏRİLMƏ QAYDASI
+2.1. ${i} Xidməti Əlavə ilə müəyyənləşdirilmiş şərtlərlə qüsursuz həyata keçirir və razılaşdırılmış müddətdə ${s}yə təhvil verir.
+2.2. Xidmət müvafiq təhvil sənədi (təhvil-təslim aktı və ya e-qaimə) ${s} tərəfindən təsdiqləndikdə təhvil alınmış hesab edilir.
+2.3. ${i}nın hərəkəti və ya hərəkətsizliyi nəticəsində ${s} Müqaviləyə vaxtından əvvəl xitam verərsə, Tərəflər təhvil sənədi əsasında hesablaşma aparır və göstərilməmiş Xidmət üçün əvvəlcədən ödənilmiş vəsait ${i} tərəfindən tam həcmdə geri qaytarılır.
+# 3. TƏRƏFLƏRİN HÜQUQ VƏ ÖHDƏLİKLƏRİ
+3.1. ${s} Xidmətin vaxtında və qüsursuz yerinə yetirilməsini tələb etmək, aşkar olunan qüsurların aradan qaldırılması üçün müddət təyin etmək, həmin müddət nəticəsiz bitdikdə çəkdiyi xərclərin əvəzini və ya Xidmətin dəyərinin mütənasib azaldılmasını tələb etmək, keyfiyyətsiz xidmət göstərildikdə və ya təhvil müddəti pozulduqda Müqaviləyə birtərəfli qaydada xitam vermək hüququna malikdir.
+3.2. ${s} xidmət haqqını Müqavilə və Əlavələrlə müəyyən olunmuş şərtlərlə vaxtında ödəməyi, qüsursuz yerinə yetirilmiş Xidməti təhvil almağı və Xidmətin icrası üçün zəruri şəraiti yaratmağı öhdəsinə götürür.
+3.3. ${i} göstərilmiş Xidmətin dəyərinin vaxtında ödənilməsini tələb etmək hüququna malikdir.
+3.4. ${i} Xidməti qüsursuz və keyfiyyətlə yerinə yetirməyi, aşkar olunan qüsurları öz hesabına aradan qaldırmağı, təsis sənədlərində və rekvizitlərində baş verən dəyişikliklər barədə 15 (on beş) iş günü ərzində ${s}yə yazılı məlumat verməyi, milli və beynəlxalq standartlara əməl etməyi və fəaliyyəti üçün tələb olunan lisenziya və icazələrə malik olmağı öhdəsinə götürür.
+# 4. MÜQAVİLƏNİN ÜMUMİ DƏYƏRİ VƏ HESABLAŞMA QAYDASI
+4.1. Bu Müqavilənin ümumi dəyəri (limit), bütün vergilər və digər məcburi ödənişlər daxil olmaqla ${fmt(F.limit, 2)} AZN (${manatSoz(F.limit).toLocaleLowerCase('az')}) həddində müəyyən olunur.
+4.2. Sifariş edilən Xidmətin dəyəri və ödəniş qaydası Əlavədə və Sifariş Ərizələrində müəyyən olunur.
+# 5. MÜQAVİLƏNİN MÜDDƏTİ
+5.1. Bu Müqavilə imzalandığı andan qüvvəyə minir və ${F.muddet} (${sozle(F.muddet)}) il müddətində qüvvədədir.
+5.2. Müddətin bitməsinə 1 (bir) ay qalmış Tərəflərdən heç biri xitam barədə yazılı niyyətini bildirməzsə, Müqavilə 4.1-ci bənddə göstərilən limit çərçivəsində eyni şərtlərlə uzadılmış hesab olunur.
+5.3. Tərəflərin qarşılıqlı razılığı ilə Müqaviləyə istənilən vaxt, Tərəflərdən birinin təşəbbüsü ilə isə digərini 1 (bir) ay qabaqcadan xəbərdar etməklə xitam verilə bilər.
+5.4. 4.1-ci bənddə göstərilən limit tam istifadə olunduqda Müqavilə qüvvədən düşmüş hesab olunur. Müqavilənin qüvvədən düşməsi Tərəfləri həmin vaxtadək yaranmış öhdəliklərdən azad etmir.
+# 6. TƏRƏFLƏRİN MƏSULİYYƏTİ
+6.1. Tərəflər öhdəliklərin vaxtında və lazımınca yerinə yetirilməməsinə görə Müqaviləyə və Azərbaycan Respublikasının qanunvericiliyinə uyğun məsuliyyət daşıyırlar.
+6.2. ${i} Sifariş Ərizəsində göstərilən müddətdə işləri təhvil vermədikdə hər gecikdirilmiş gün üçün ümumi dəyərin ${String(F.ceza_i).replace('.', ',')}%-i məbləğində ${s}yə cərimə ödəyir; həmin məbləğ ${i}ya ödəniləcək məbləğdən tutula bilər.
+6.3. ${s} xidmət haqqını vaxtında ödəmədikdə gecikdirilmiş məbləğin hər gün üçün ${String(F.ceza_s).replace('.', ',')}%-i məbləğində, lakin gecikdirilmiş məbləğin ${F.ceza_max}%-dən çox olmamaqla ${i}ya cərimə ödəyir.
+6.4. ${i} göstərdiyi Xidmətin keyfiyyətsizliyi nəticəsində ${s}nin, onun əməkdaşlarının və ya üçüncü şəxslərin həyatına, sağlamlığına və əmlakına dəyən zərərə görə tam məsuliyyət daşıyır.
+# 7. FORS-MAJOR
+7.1. Tərəflərin iradəsindən asılı olmayan hallar (müharibə, təbii fəlakət, epidemiya və s.) nəticəsində öhdəliklər yerinə yetirilə bilmədikdə, onların icra müddəti həmin hallar aradan qalxanadək uzadılır.
+7.2. Fors-major halının təsirinə düşən Tərəf müvafiq dövlət orqanının təsdiqedici sənədini təqdim etməklə digər Tərəfi xəbərdar etməlidir; vaxtında xəbərdar etməmək fors-major halına istinad hüququ vermir.
+# 8. MƏXFİ MƏLUMAT
+8.1. Tərəflər Müqavilənin qüvvədə olduğu müddətdə və ondan sonra digər Tərəf barədə əldə etdikləri konfidensial məlumatı həmin Tərəfin yazılı razılığı, müvafiq rəsmi orqanın tələbi və ya məhkəmə qərarı ilə nəzərdə tutulmuş hallar istisna olmaqla üçüncü şəxslərə verməməli və yaymamalıdırlar.
+8.2. Bu bəndin şərtləri Müqavilə qüvvədən düşdükdən sonra da qüvvədə qalır.
+# 9. MÜBAHİSƏLƏRİN HƏLLİ
+9.1. Müqavilədən irəli gələn mübahisələr danışıqlar yolu ilə həll edilir.
+9.2. Mübahisələr 9.1-ci bənddə göstərilən qaydada həll edilmədikdə, onlara Azərbaycan Respublikasının müvafiq məhkəmələrində baxılır.
+# 10. KORRUPSİYAYA VƏ RƏQABƏTİN MƏHDUDLAŞDIRILMASINA QARŞI ŞƏRTLƏR
+10.1. Tərəflər, onların nümayəndələri və işçiləri Müqavilə üzrə öhdəliklərini yerinə yetirərkən qanunsuz maddi və sair nemətlər, imtiyazlar və ya güzəştlər istəmir, almır, təklif və ya vəd etmir, korrupsiyaya qarşı qanunvericiliyin tələblərini pozan hərəkətlər etmirlər.
+10.2. Tərəflər rəqabət qanunvericiliyinə tam əməl etdiklərini və rəqabəti məhdudlaşdıran hərəkətlərə yol verməyəcəklərini bəyan edirlər.
+# 11. YEKUN MÜDDƏALAR
+11.1. Müqavilə eyni hüquqi qüvvəyə malik 2 (iki) nüsxədə, hər Tərəf üçün bir nüsxə olmaqla tərtib edilmişdir.
+11.2. Müqaviləyə əlavə və dəyişikliklər Tərəflərin qarşılıqlı razılığı ilə, Müqavilənin ayrılmaz hissəsi sayılan Əlavə Razılaşma ilə rəsmiləşdirilir.`) + imzaBlok(D, '12. TƏRƏFLƏRİN ÜNVANI VƏ REKVİZİTLƏRİ'); } },
+  // ---- bağlı sənədlər (müqaviləyə əlavə) ----
+  protokol: { ad: 'Qiymət razılaşma protokolu', qisa: 'Malların vahid qiymətləri', bag: 1, el: 'protokol', f: [['edv', 'ƏDV dərəcəsi (%)', '18', ['18', '0']]],
+    body: (D, F, q, M) => `<p>${esc(tQisa(D.B))} (${D.rB}) ilə ${esc(tQisa(D.A))} (${D.rA}) arasında bağlanmış ${muqIst(M)} əsasən Tərəflər aşağıdakı vahid qiymətləri razılaşdırdılar:</p>
+      ${malCedvel(D, 'protokol', +F.edv)}<p>Razılaşdırılmış qiymətlər müqavilənin ayrılmaz hissəsidir və hesab-fakturada, təhvil-təslim aktında tətbiq olunur. Qiymətlər Azərbaycan manatı (AZN) ilə göstərilib${+F.edv ? `, ƏDV dərəcəsi ${F.edv}%-dir` : ''}.</p><p>Bu protokol 2 (iki) nüsxədə tərtib edilmişdir.</p>${qisaImza(D)}` },
+  akt: { ad: 'Təhvil-təslim aktı', qisa: 'Göstərilmiş xidmət / təhvil verilmiş mal', bag: 1, el: 'akt', f: [['dovr', 'Xidmətin dövrü (yazılmasa göstərilmir)', ''], ['edv', 'ƏDV dərəcəsi (%)', '18', ['18', '0']], ['sutun', 'Birinci sütunun adı', 'Malın (işin, xidmətin) adı']],
+    body: (D, F, q, M) => { const t = malTop(D.el || [], +F.edv);
+      return `<p>Tərəflər arasında bağlanmış ${muqIst(M)} əsasən “${D.rA}” tərəfindən ${F.dovr ? esc(F.dovr) + ' ' : ''}“${D.rB}”yə aşağıdakı ${M && M.nov === 'alqi' ? 'mallar təhvil verilmişdir' : 'xidmətlər göstərilmiş (mallar təhvil verilmişdir)'}:</p>
+      ${malCedvel(D, 'akt', +F.edv, F.sutun)}${t.cem ? `<p><b>Cəmi ödəniləcək məbləğ${+F.edv ? ' (ƏDV daxil)' : ''}: ${fmt(t.cem, 2)} AZN — ${manatSoz(t.cem)}.</b></p>` : ''}
+      <p>“${D.rA}” tərəfindən göstərilən xidmətlər (təhvil verilən mallar) tam həcmdə və müqavilədə nəzərdə tutulmuş keyfiyyət standartlarına uyğun yerinə yetirilmişdir. “${D.rB}” tərəfindən keyfiyyət və həcmlə bağlı heç bir etiraz yoxdur.</p><p>Bu akt 2 (iki) nüsxədə tərtib edilmişdir.</p>${qisaImza(D)}`; } },
+  faktura: { ad: 'Hesab-faktura', qisa: 'Ödəniş üçün hesab', bag: 1, el: 'faktura', f: [['edv', 'ƏDV dərəcəsi (%)', '18', ['18', '0']], ['qeyd', 'Qeyd (məs. dövr)', '']],
+    body: (D, F) => { const t = malTop(D.el || [], +F.edv), P = D.A;
+      return `<table class="hf"><tr><td style="width:170px">Hesabı təqdim edən:</td><td><b>${esc(tAd(P))}</b></td></tr><tr><td>VÖEN:</td><td>${esc(P.voen)}</td></tr>
+        ${P.bank ? `<tr><td>Bank:</td><td>${esc(P.bank)}</td></tr>` : ''}${P.bank_voen ? `<tr><td>Bankın VÖEN-i:</td><td>${esc(P.bank_voen)}</td></tr>` : ''}${P.bank_kod ? `<tr><td>Kodu:</td><td>${esc(P.bank_kod)}</td></tr>` : ''}
+        ${P.swift ? `<tr><td>SWIFT:</td><td>${esc(P.swift)}</td></tr>` : ''}${P.mh ? `<tr><td>M/h:</td><td>${esc(P.mh)}</td></tr>` : ''}${P.hh ? `<tr><td>H/h:</td><td>${esc(P.hh)}</td></tr>` : ''}
+        <tr><td style="padding-top:10px">Hesabı alan:</td><td style="padding-top:10px"><b>${esc(tAd(D.B))}</b></td></tr><tr><td>VÖEN:</td><td>${esc(D.B.voen)}</td></tr></table>
+        ${malCedvel(D, 'faktura', +F.edv)}<p><b>*Ödəniləcək məbləğ: ${fmt(t.cem, 2)} AZN — ${manatSoz(t.cem)}</b></p>${F.qeyd ? `<p>QEYD: ${esc(F.qeyd)}</p>` : ''}
+        <table class="rk im"><tr><td>${P.fs ? 'Sahibkar' : esc(P.vezife || 'Direktor')}: _______________ ${esc(soyadIn(P.fs ? P.ad : P.rehber))}</td><td>Baş mühasib: _______________</td></tr></table>`; } },
+  legv: { ad: 'Müqavilənin ləğvi haqqında razılaşma', qisa: 'Xitam — tərəflərin razılığı ilə', bag: 1, f: [['legv_tarix', 'Xitam tarixi', '', 'date'], ['iddia', 'Qarşılıqlı iddia', 'Tərəflərin bir-birinə qarşı heç bir iddia və tələbi yoxdur.'],
+      ['hesab', 'Hesablaşma', 'Tərəflər arasında hesablaşmalar xitam tarixinə tam aparılmışdır.']],
+    body: (D, F, q, M) => metn(`
+1. ${tPre(D.A, D.rA)} və ${tPre(D.B, D.rB)} aralarında bağlanmış ${muqIst(M)} qarşılıqlı razılıq əsasında ${F.legv_tarix ? tarixYazi(F.legv_tarix) + ' tarixdən' : 'bu razılaşmanın imzalandığı tarixdən'} xitam verirlər.
+2. ${esc(F.hesab)}
+3. ${esc(F.iddia)}
+4. Bu razılaşma imzalandığı andan qüvvəyə minir və müqavilənin ayrılmaz tərkib hissəsidir.
+5. Razılaşma Azərbaycan dilində, eyni hüquqi qüvvəyə malik 2 (iki) nüsxədə tərtib edilmişdir.`) + qisaImza(D) }
+};
+const MQ_ESAS = ['alqi', 'xidmet', 'podrat', 'cercive', 'qisa'], MQ_BAG = ['protokol', 'akt', 'faktura', 'legv'];
+// Mallar: [{ad, vahid, miqdar, qiymet}] — qiymət ƏDV-siz
+const malTop = (el, edv) => { const t = r2(el.reduce((s, x) => s + r2(num(x.miqdar) * num(x.qiymet)), 0)), e = r2(t * edv / 100); return { t, e, cem: r2(t + e) }; };
+const q4 = v => fmt(num(v), 4);
+function malCedvel(D, nov, edv, sutun) {
+  const el = (D.el || []).filter(x => x.ad), qiy = el.some(x => num(x.qiymet)), t = malTop(el, edv);
+  if (nov === 'protokol') return `<table class="ml"><thead><tr><th>S/S</th><th>Malın (işin, xidmətin) adı</th><th>Ölçü vahidi</th><th>Qiyməti (ƏDV-siz)</th>${edv ? `<th>ƏDV (${edv}%)</th><th>Qiyməti (ƏDV daxil)</th>` : ''}</tr></thead><tbody>
+    ${el.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.ad)}</td><td>${esc(x.vahid || 'ədəd')}</td><td class="n">${q4(x.qiymet)}</td>${edv ? `<td class="n">${q4(num(x.qiymet) * edv / 100)}</td><td class="n">${fmt(num(x.qiymet) * (1 + edv / 100), 2)}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  return `<table class="ml"><thead><tr><th>S/S</th><th>${esc(sutun || 'Malın (işin, xidmətin) adı')}</th>${el.some(x => x.vahid) ? '<th>Ölçü vahidi</th>' : ''}<th>Miqdarı</th>${qiy ? `<th>Qiyməti${edv ? ' (ƏDV-siz)' : ''}</th><th>Cəmi${edv ? ' (ƏDV-siz)' : ''}</th>` : ''}</tr></thead><tbody>
+    ${el.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.ad)}</td>${el.some(y => y.vahid) ? `<td>${esc(x.vahid || '')}</td>` : ''}<td class="n">${fmt(x.miqdar)}</td>${qiy ? `<td class="n">${q4(x.qiymet)}</td><td class="n">${fmt(num(x.miqdar) * num(x.qiymet), 2)}</td>` : ''}</tr>`).join('')}
+    ${qiy ? `<tr class="b"><td colspan="${3 + (el.some(x => x.vahid) ? 1 : 0)}">Cəmi${edv ? ' (ƏDV-siz)' : ''}:</td><td class="n">${fmt(t.t, 2)}</td></tr>
+      ${edv ? `<tr><td colspan="${3 + (el.some(x => x.vahid) ? 1 : 0)}">ƏDV (${edv}%):</td><td class="n">${fmt(t.e, 2)}</td></tr><tr class="b"><td colspan="${3 + (el.some(x => x.vahid) ? 1 : 0)}">Cəmi (ƏDV ilə):</td><td class="n">${fmt(t.cem, 2)}</td></tr>` : ''}` : ''}</tbody></table>`;
+}
+const MQ_CSS = `body{font:13px/1.5 "Times New Roman",serif;color:#000}.mq-doc h1{text-align:center;font-size:17px;margin:0 0 4px}.mq-doc .bas{display:flex;justify-content:space-between;margin:10px 0 14px}
+  .mq-doc h3{font-size:13.5px;text-align:center;margin:16px 0 6px}.mq-doc p{text-align:justify;margin:0 0 6px}.mq-doc table{border-collapse:collapse;width:100%}
+  .mq-doc table.ml th,.mq-doc table.ml td{border:1px solid #000;padding:3px 6px;vertical-align:top;font-size:12.5px}.mq-doc table.ml td.n{text-align:right;white-space:nowrap}.mq-doc tr.b td{font-weight:700}
+  .mq-doc table.rk td{width:50%;vertical-align:top;padding:6px 10px 6px 0;font-size:12.5px}.mq-doc table.rk.im td{padding-top:18px}.mq-doc table.hf td{padding:1px 6px 1px 0;font-size:13px}`;
+// Sənədin tam HTML-i (önizləmə, çap, Word)
+function mqHtml(r, A, M) {
+  const S_ = MQ_SABLON[r.nov] || MQ_SABLON.xidmet, d = r.data || {}, biz = bizTeraf(A), onlar = { ...(d.onlar || {}), fs: fsVoen((d.onlar || {}).voen) };
+  const rol = [d.rA || (M && M.data && M.data.rA) || (S_.rol || ['İcraçı', 'Sifarişçi'])[0], d.rB || (M && M.data && M.data.rB) || (S_.rol || ['İcraçı', 'Sifarişçi'])[1]];
+  const bizA = (d.biz || (M && M.data && M.data.biz) || 'A') === 'A';
+  const D = { tarix: r.tarix, nomre: r.nomre, A: bizA ? biz : onlar, B: bizA ? onlar : biz, rA: rol[0], rB: rol[1], el: d.el || [] };
+  const F = {}; (S_.f || []).forEach(([k, , def]) => { F[k] = d.f && d.f[k] != null && d.f[k] !== '' ? d.f[k] : def; });
+  const q = x => `“${x}”`;
+  const ust = S_.bag ? `<h1>${esc(S_.ad.toLocaleUpperCase('az'))}${r.nomre ? ' № ' + esc(r.nomre) : ''}</h1>` : `<h1>${esc(S_.ad.toLocaleUpperCase('az'))} № ${esc(r.nomre || '___')}</h1>`;
+  const pre = S_.bag ? '' : `<p>Bu Müqavilə bir tərəfdən ${tPre(D.A, D.rA)} və digər tərəfdən ${tPre(D.B, D.rB)}, birlikdə “Tərəflər” adlandırılacaq, aşağıdakı şərtlərlə bağladılar:</p>`;
+  const body = d.html || ekDuzelt(pre + S_.body(D, F, q, M));
+  return `<div class="mq-doc">${ust}<div class="bas"><span>${esc(d.sehir || A.firma_sehir || 'Bakı şəhəri')}</span><span>${tarixYazi(r.tarix)}</span></div>${body}</div>`;
+}
+function mqEndir(r, A, M, word) {
+  const ad = `${(MQ_SABLON[r.nov] || {}).ad || 'Müqavilə'} ${r.nomre || ''} ${r.kontragent || ''}`.trim();
+  const html = `<!doctype html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(ad)}</title>
+    <style>@page{size:A4;margin:18mm 16mm}${MQ_CSS}</style></head><body>${mqHtml(r, A, M)}${word ? '' : '<script>onload=()=>setTimeout(()=>print(),300)<\/script>'}</body></html>`;
+  if (word) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿', html], { type: 'application/msword' })); a.download = ad.replace(/[\\/:*?"<>|]/g, '') + '.doc'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return; }
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000); w.document.write(html); w.document.close();
+}
+// Saxlama: şirkətin ayarlarında, hər sənəd ayrıca açarla (muq:<id>) — əlavə cədvəl tələb etmir
+const MQDB = {
+  hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').gte('acar', 'muq:').lt('acar', 'muq;').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(4) }; } catch (_) { return null; } }).filter(Boolean),
+  yaz: async (id, row) => { const v = JSON.stringify(row), k = 'muq:' + id;
+    const u = await q(sb.from('ayarlar').update({ deyer: v }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: v })); S.cache.ayar = null; },
+  sil: async ids => { await q(sb.from('ayarlar').delete().in('acar', ids.map(i => 'muq:' + i))); S.cache.ayar = null; } };
+// Siyahı
+async function pageMuqlar(params) {
+  const id = +params.get('id'); if (id) return pageMuqRed(id, params);
+  const yeni = params.get('yeni'); if (yeni) return pageMuqRed(0, params);
+  const w = canWrite();
+  shell('muqlar', 'Müqavilələr', '', w ? `<button class="btn primary" id="mqyeni">${ico('plus')}Yeni müqavilə</button>` : '');
+  const L = (await MQDB.hamisi()).sort((a, b) => (b.tarix || '').localeCompare(a.tarix || '') || b.id - a.id);
+  const ana = L.filter(x => !x.ana_id), bag = id_ => L.filter(x => x.ana_id === id_);
+  let axt = '';
+  const ciz = () => { const t = azLow(axt.trim()), l = ana.filter(x => !t || azLow(`${x.kontragent} ${x.voen} ${x.nomre}`).includes(t));
+    $('#mqsiy').innerHTML = l.length ? `<table class="t" data-flt="0"><thead><tr><th>Nömrə</th><th>Tarix</th><th>Növ</th><th>Qarşı tərəf</th><th>Bağlı sənədlər</th></tr></thead><tbody>
+      ${l.map(x => `<tr data-id="${x.id}" style="cursor:pointer"><td><b>${esc(x.nomre || '—')}</b></td><td>${fd(x.tarix)}</td><td>${esc((MQ_SABLON[x.nov] || {}).ad || x.nov)}</td>
+        <td>${esc(qisaAd(x.kontragent || ''))}<div class="cell-sub">${esc(x.voen || '')}</div></td><td>${bag(x.id).map(b => `<span class="badge">${esc((MQ_SABLON[b.nov] || {}).ad || b.nov)}</span>`).join(' ') || '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="empty muted" style="padding:30px">${ana.length ? 'Tapılmadı' : 'Hələ müqavilə yoxdur — "Yeni müqavilə" ilə başlayın.'}</div>`;
+    $$('#mqsiy [data-id]').forEach(tr => tr.onclick = () => { location.hash = '#/muqlar?id=' + tr.dataset.id; }); };
+  $('#page').innerHTML = `<div class="ced-ust"><input class="in" id="mqax" placeholder="Axtar: qarşı tərəf, VÖEN, nömrə…" style="max-width:320px"></div><div class="card" style="padding:0" id="mqsiy"></div>
+    <p class="muted" style="font-size:12.5px">Şirkətin öz məlumatları <a href="#/ayarlar?t=rekv">Ayarlar → Rekvizitlər</a>dən götürülür. Qarşı tərəfin rekvizitləri bir dəfə yazılır, növbəti müqavilələrdə özü dolur.</p>`;
+  $('#mqax').oninput = e => { axt = e.target.value; ciz(); }; ciz();
+  if ($('#mqyeni')) $('#mqyeni').onclick = () => { const m = modal('Yeni müqavilə — şablonu seçin', `<div class="mq-sec">${MQ_ESAS.map(k => `<button class="mq-kart" data-sb="${k}"><b>${MQ_SABLON[k].ad}</b><span>${MQ_SABLON[k].qisa}</span></button>`).join('')}</div>
+      <p class="muted" style="font-size:12.5px;margin:12px 0 0">Qiymət protokolu, təhvil-təslim aktı, hesab-faktura və ləğv razılaşması müqavilənin içindən əlavə olunur.</p>`, '', true);
+    $$('[data-sb]', m).forEach(b => b.onclick = () => { closeModal(); location.hash = '#/muqlar?yeni=' + b.dataset.sb; }); };
+}
+// Redaktor: müqavilə və ya bağlı sənəd
+async function pageMuqRed(id, params) {
+  const w = canWrite(), A = await ayarlar();
+  const [kont, hamisi] = await Promise.all([all(() => sb.from('kontragentler').select('voen,ad,unvan,telefon,hesab').order('ad')), MQDB.hamisi()]);
+  let r = id ? hamisi.find(x => x.id === id) || null : null;
+  if (id && !r) { toast('Sənəd tapılmadı'); location.hash = '#/muqlar'; return; }
+  const anaId = r ? r.ana_id : +params.get('ana') || null;
+  const M = anaId ? hamisi.find(x => x.id === anaId) || null : null;
+  if (!r) { const nov = params.get('yeni'), S_ = MQ_SABLON[nov] || MQ_SABLON.xidmet;
+    const nomreler = hamisi.filter(x => x.nov === nov).map(x => parseInt(String(x.nomre || '').replace(/\D/g, '')) || 0);
+    r = { nov, tarix: today(), nomre: S_.bag ? (M ? M.nomre : '') : String((nomreler.length ? Math.max(...nomreler) : 0) + 1).padStart(2, '0'), voen: M ? M.voen : '', kontragent: M ? M.kontragent : '',
+      data: M ? { onlar: { ...(M.data.onlar || {}) }, el: [] } : { onlar: {}, el: [] } };
+    // bağlı sənəd: protokoldan və ya aktdan malları götür
+    if (M && ['akt', 'faktura'].includes(nov)) { const kay = hamisi.filter(x => x.ana_id === M.id && (nov === 'faktura' ? ['akt', 'protokol'] : ['protokol']).includes(x.nov)).sort((a, b) => b.id - a.id)[0];
+      if (kay) r.data.el = (kay.data.el || []).map(x => ({ ...x, miqdar: kay.nov === 'protokol' ? '' : x.miqdar })); }
+  }
+  const S_ = MQ_SABLON[r.nov] || MQ_SABLON.xidmet, d = r.data = r.data || {}; d.onlar = d.onlar || {}; d.f = d.f || {}; d.el = d.el || [];
+  shell('muqlar', S_.ad + (r.nomre ? ' № ' + r.nomre : ''), M ? `${(MQ_SABLON[M.nov] || {}).ad} № ${M.nomre || ''} əlavəsi` : (r.kontragent || ''),
+    `<a class="btn" href="#/muqlar${M ? '?id=' + M.id : ''}">← Geri</a><button class="btn" id="mqword">${ico('down')}Word</button><button class="btn primary" id="mqpdf">${ico('print')}Çap / PDF</button>`);
+  const dis = w ? '' : 'disabled';
+  const bagli = r.id ? hamisi.filter(x => x.ana_id === r.id) : [];
+  const xana = (ad, nm, v, tip, ops) => `<div class="field"><label class="f">${ad}</label>${ops ? `<select class="in" data-k="${nm}" ${dis}>${ops.map(o => `<option ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : `<input class="in" data-k="${nm}" ${tip === 'date' ? 'type="date"' : ''} value="${esc(v || '')}" ${dis}>`}</div>`;
+  const yaz = () => {
+    const rol = S_.rol || [M && M.data.rA || 'İcraçı', M && M.data.rB || 'Sifarişçi'];
+    $('#page').innerHTML = `<div class="mq-red"><div class="mq-sol">
+      <div class="card" style="padding:14px 16px"><h3 style="margin:0 0 10px">Əsas</h3><div class="row2">${xana('Nömrə', 'nomre', r.nomre)}${xana('Tarix', 'tarix', r.tarix, 'date')}</div>
+        ${xana('Şəhər', 'sehir', d.sehir || A.firma_sehir || '')}
+        ${S_.bag ? '' : `<div class="row2">${xana('Birinci tərəfin adı', 'rA', d.rA || rol[0])}${xana('İkinci tərəfin adı', 'rB', d.rB || rol[1])}</div>
+          ${xana('Biz hansı tərəfik?', 'biz', d.biz === 'B' ? `${d.rB || rol[1]} (ikinci)` : `${d.rA || rol[0]} (birinci)`, null, [`${d.rA || rol[0]} (birinci)`, `${d.rB || rol[1]} (ikinci)`])}`}</div>
+      <div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 10px">Qarşı tərəf</h3>
+        ${S_.bag && M ? `<div class="muted" style="font-size:13px">${esc(d.onlar.ad || '')} · VÖEN ${esc(d.onlar.voen || '')} — müqavilədən götürülür.</div>` : `
+        <div class="field"><label class="f">Kontragentdən seç</label><input class="in" id="mqkn" list="mqkl" placeholder="Ad və ya VÖEN yazın…" ${dis}><datalist id="mqkl">${kont.map(k => `<option value="${esc(k.voen || '')} — ${esc(k.ad)}">`).join('')}</datalist></div>
+        ${TERAF_XANA.map(([k, ad]) => xana(ad, 'o_' + k, d.onlar[k] || '')).join('')}
+        <div class="muted" style="font-size:12px">VÖEN-in son rəqəmi 2-dirsə, tərəf fərdi sahibkar kimi yazılır.</div>`}</div>
+      ${(S_.f || []).length ? `<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 10px">Şərtlər</h3>${S_.f.map(([k, ad, def, tip]) => xana(ad, 'f_' + k, d.f[k] != null ? d.f[k] : def, Array.isArray(tip) ? null : tip, Array.isArray(tip) ? tip : null)).join('')}</div>` : ''}
+      ${S_.el ? `<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 6px">Mallar (işlər, xidmətlər)</h3><div class="muted" style="font-size:12px;margin-bottom:8px">Qiymət ƏDV-siz yazılır. Excel-dən sütunları (ad, vahid, miqdar, qiymət) kopyalayıb "Yapışdır"la əlavə edin.</div>
+        <div style="max-height:420px;overflow:auto"><table class="t mq-el" data-flt="0"><thead><tr><th>Ad</th><th style="width:70px">Vahid</th>${S_.el === 'protokol' ? '' : '<th style="width:80px">Miqdar</th>'}<th style="width:95px">Qiymət</th><th></th></tr></thead><tbody>
+          ${d.el.map((x, i) => `<tr><td><input class="in" data-e="${i}:ad" value="${esc(x.ad || '')}" ${dis}></td><td><input class="in" data-e="${i}:vahid" value="${esc(x.vahid || '')}" ${dis}></td>
+            ${S_.el === 'protokol' ? '' : `<td><input class="in" data-e="${i}:miqdar" value="${esc(x.miqdar || '')}" style="text-align:right" ${dis}></td>`}<td><input class="in" data-e="${i}:qiymet" value="${esc(x.qiymet || '')}" style="text-align:right" ${dis}></td>
+            <td>${w ? `<button class="btn sm" data-es="${i}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+        ${w ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" id="mqe1">+ Sətir</button><button class="btn sm" id="mqyap">Excel-dən yapışdır</button>${d.el.length ? '<button class="btn sm" id="mqetem">Hamısını sil</button>' : ''}</div>` : ''}
+        ${S_.el !== 'protokol' && d.el.length ? `<div style="margin-top:8px;font-size:13px">${(() => { const t = malTop(d.el, +(d.f.edv || 18)); return `Cəmi: <b>${fmt(t.t, 2)}</b> · ƏDV: ${fmt(t.e, 2)} · Yekun: <b>${fmt(t.cem, 2)} ₼</b>`; })()}</div>` : ''}</div>` : ''}
+      ${r.id && !S_.bag ? `<div class="card" style="padding:14px 16px;margin-top:12px"><h3 style="margin:0 0 10px">Bağlı sənədlər</h3>
+        ${bagli.map(b => `<div class="mq-bag"><a href="#/muqlar?id=${b.id}">${esc((MQ_SABLON[b.nov] || {}).ad || b.nov)}${b.nomre ? ' № ' + esc(b.nomre) : ''}</a><span class="muted">${fd(b.tarix)}</span></div>`).join('') || '<div class="muted" style="font-size:13px">Yoxdur</div>'}
+        ${w ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${MQ_BAG.map(k => `<a class="btn sm" href="#/muqlar?yeni=${k}&ana=${r.id}">+ ${MQ_SABLON[k].ad}</a>`).join('')}</div>` : ''}</div>` : ''}
+      ${w ? `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="mqsax">Yadda saxla</button>${r.id ? '<button class="btn danger" id="mqsil">Sil</button>' : ''}</div>` : ''}
+    </div><div class="mq-sag"><div class="mq-ust"><span class="muted" style="font-size:12.5px">${d.html ? 'Mətn əl ilə düzəldilib' : 'Önizləmə — xanalar dəyişəndə yenilənir'}</span>
+      ${w ? `<button class="btn sm" id="mqduz">${d.html ? 'Şablona qaytar' : 'Mətni düzəlt'}</button>` : ''}</div><div class="mq-kagiz" id="mqon"></div></div></div>`;
+    on();
+    const oxu = () => { $$('[data-k]').forEach(el => { const k = el.dataset.k, v = el.value;
+      if (k === 'nomre') r.nomre = v.trim(); else if (k === 'tarix') r.tarix = v; else if (k === 'sehir') d.sehir = v; else if (k === 'rA') d.rA = v; else if (k === 'rB') d.rB = v;
+      else if (k === 'biz') d.biz = el.selectedIndex === 1 ? 'B' : 'A'; else if (k.startsWith('o_')) d.onlar[k.slice(2)] = v.trim(); else if (k.startsWith('f_')) d.f[k.slice(2)] = v; });
+      $$('[data-e]').forEach(el => { const [i, s] = el.dataset.e.split(':'); d.el[+i][s] = s === 'miqdar' || s === 'qiymet' ? el.value.replace(/\s/g, '').replace(',', '.') : el.value; }); };
+    $$('[data-k],[data-e]').forEach(el => el.addEventListener('input', () => { oxu(); clearTimeout(yaz.t); yaz.t = setTimeout(on, 250); }));
+    if ($('#mqkn')) $('#mqkn').onchange = e => { const v = e.target.value.split(' — ')[0].trim(), k = kont.find(x => (x.voen || '') === v || azLow(x.ad) === azLow(e.target.value)); if (!k) return;
+      const kohne = hamisi.filter(x => x.voen === k.voen && x.data && x.data.onlar).sort((a, b) => b.id - a.id)[0];
+      d.onlar = { ...(kohne ? kohne.data.onlar : {}), ad: (kohne && kohne.data.onlar.ad) || k.ad, voen: k.voen || '', unvan: (kohne && kohne.data.onlar.unvan) || k.unvan || '', telefon: (kohne && kohne.data.onlar.telefon) || k.telefon || '', hh: (kohne && kohne.data.onlar.hh) || k.hesab || '' };
+      setTimeout(yaz, 0); toast(kohne ? 'Rekvizitlər əvvəlki müqavilədən götürüldü' : 'Kontragent seçildi — rekvizitləri tamamlayın'); };
+    $$('[data-es]').forEach(b => b.onclick = () => { oxu(); d.el.splice(+b.dataset.es, 1); yaz(); });
+    if ($('#mqe1')) $('#mqe1').onclick = () => { oxu(); d.el.push({ ad: '', vahid: 'ədəd', miqdar: '', qiymet: '' }); yaz(); };
+    if ($('#mqetem')) $('#mqetem').onclick = async () => { if (await tesdiq('Bütün mallar silinsin?')) { d.el = []; yaz(); } };
+    if ($('#mqyap')) $('#mqyap').onclick = () => { oxu(); const m = modal('Excel-dən yapışdır', `<p class="muted" style="margin-top:0;font-size:13px">Sütunlar: <b>ad, vahid, ${S_.el === 'protokol' ? '' : 'miqdar, '}qiymət</b> (vahid olmasa da olar). Excel-də seçib kopyalayın və bura yapışdırın.</p>
+        <textarea class="in" id="mqtx" rows="10" style="font-family:monospace"></textarea><label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px"><input type="checkbox" id="mqedvli"> Qiymətlər ƏDV daxil yazılıb (18%-i çıxılsın)</label>`,
+        '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="mqtxok">Əlavə et</button>');
+      $('#mqtxok', m).onclick = () => { const edvli = $('#mqedvli', m).checked; let n = 0;
+        $('#mqtx', m).value.split(/\r?\n/).map(s => s.split('\t').map(x => x.trim())).filter(c => c[0]).forEach(c => {
+          const ed = c.map(x => x.replace(/\s/g, '').replace(',', '.')), rq = x => x !== '' && !isNaN(+x);
+          if (/^\d+$/.test(c[0]) && c.length > 2 && !rq(ed[1])) { c.shift(); ed.shift(); }   // S/S sütunu
+          const rs = ed.map((x, i) => rq(x) ? i : -1).filter(i => i > 0), ad = c[0];
+          const qiy = rs.length ? +ed[rs[rs.length - 1]] : 0, miq = S_.el !== 'protokol' && rs.length > 1 ? +ed[rs[rs.length - 2]] : '', vah = c.find((x, i) => i > 0 && !rq(ed[i]) && x) || 'ədəd';
+          d.el.push({ ad, vahid: vah, miqdar: miq === '' ? '' : String(miq), qiymet: String(edvli ? r2(qiy / 1.18 * 10000) / 10000 : qiy) }); n++; });
+        closeModal(); toast(n + ' sətir əlavə edildi'); yaz(); }; };
+    if ($('#mqduz')) $('#mqduz').onclick = async () => { oxu();
+      if (d.html) { if (!await tesdiq('Əl ilə edilən düzəlişlər silinib mətn şablondan yenidən qurulsun?')) return; delete d.html; yaz(); return; }
+      const on_ = $('#mqon .mq-doc'); on_.contentEditable = 'true'; on_.focus(); $('#mqduz').textContent = 'Düzəlişi götür';
+      $('#mqduz').onclick = () => { const kl = on_.cloneNode(true); kl.querySelector('h1') && kl.querySelector('h1').remove(); kl.querySelector('.bas') && kl.querySelector('.bas').remove(); d.html = kl.innerHTML; yaz(); toast('Düzəliş götürüldü — "Yadda saxla"nı basın'); }; };
+    if ($('#mqsax')) $('#mqsax').onclick = async () => { oxu();
+      if (!S_.bag && !d.onlar.ad) return toast('Qarşı tərəfin adını yazın');
+      const t = malTop(d.el, +(d.f.edv || 18)), row = { nov: r.nov, nomre: r.nomre || null, tarix: r.tarix || today(), voen: d.onlar.voen || null, kontragent: d.onlar.ad || null,
+        mebleg: S_.el ? (S_.el === 'protokol' ? 0 : t.cem) : num(d.f.limit), data: d, ana_id: anaId };
+      try { if (!r.id) r.id = Date.now(); await MQDB.yaz(r.id, row);
+        toast('Yadda saxlanıldı'); location.hash = '#/muqlar?id=' + r.id; route(); } catch (er) { fail(er); } };
+    if ($('#mqsil')) $('#mqsil').onclick = async () => { if (!await tesdiq(`${S_.ad} silinsin?${bagli.length ? ' Bağlı sənədlər də silinəcək.' : ''}`)) return;
+      try { await MQDB.sil([r.id, ...bagli.map(b => b.id)]); toast('Silindi'); location.hash = '#/muqlar' + (M ? '?id=' + M.id : ''); } catch (er) { fail(er); } };
+  };
+  const on = () => { const el = $('#mqon'); if (el) el.innerHTML = mqHtml(r, A, M); };
+  yaz();
+  $('#mqpdf').onclick = () => mqEndir(r, A, M, false);
+  $('#mqword').onclick = () => mqEndir(r, A, M, true);
+}
+
 /* ---------- Kontragentlər ---------- */
 /* ---------- Gələn qaimələr: mal / xidmət təsnifatı (mənfəət-zərər üçün) ---------- */
 const NOV_AD = { mal: 'Mal', xidmet: 'Xidmət', qarisiq: 'Qarışıq' };
@@ -4316,8 +4794,8 @@ function mUstBagla() {
   if ($('#mb-yuk')) $('#mb-yuk').onclick = async () => { const bh = await bankHesablari(); bankIdxal(bh[0] && bh[0].id, bh); };
   if ($('#mg-yen')) $('#mg-yen').onclick = () => gomrukForm('idxal', null);
 }
-const REKVIZIT = [['firma_adi', 'Hüquqi ad'], ['firma_voen', 'VÖEN'], ['firma_unvan', 'Hüquqi ünvan'], ['firma_telefon', 'Telefon'], ['direktor', 'Direktor'],
-  ['bas_muhasib', 'Baş mühasib'], ['bank_adi', 'Bank'], ['bank_kod', 'Bank kodu / SWIFT'], ['iban', 'Hesab (IBAN)'], ['edv_payer', 'ƏDV ödəyicisi'], ['vergi_rejimi', 'Vergi rejimi'], ['huquqi_forma', 'Hüquqi forma']];
+const REKVIZIT = [['firma_adi', 'Hüquqi ad'], ['firma_voen', 'VÖEN'], ['firma_unvan', 'Hüquqi ünvan'], ['firma_telefon', 'Telefon'], ['direktor', 'Direktor'], ['rehber_vezife', 'Rəhbərin vəzifəsi (müqavilələr üçün)'], ['firma_sehir', 'Şəhər (müqavilələr üçün)'],
+  ['bas_muhasib', 'Baş mühasib'], ['bank_adi', 'Bank'], ['bank_kod', 'Bank kodu'], ['bank_voen', 'Bankın VÖEN-i'], ['bank_swift', 'SWIFT'], ['bank_mh', 'Müxbir hesab'], ['iban', 'Hesab (IBAN)'], ['edv_payer', 'ƏDV ödəyicisi'], ['vergi_rejimi', 'Vergi rejimi'], ['huquqi_forma', 'Hüquqi forma']];
 // VÖEN-in son rəqəmi: 1 — hüquqi şəxs, 2 — fiziki şəxs (fərdi sahibkar)
 const fsMi = A => A.huquqi_forma ? A.huquqi_forma === 'Fərdi sahibkar' : String(A.firma_voen || '').replace(/\D/g, '').slice(-1) === '2';
 async function sirketKarti() {
@@ -4330,7 +4808,7 @@ async function sirketKarti() {
 // Şirkət kartı — rekvizitlər PDF kimi (çap pəncərəsində "PDF kimi saxla")
 function rekvizitPdf(A) {
   const v = k => String(A[k] || (k === 'firma_adi' ? S.magaza.ad : '') || '').trim();
-  const sirket = ['firma_adi', 'huquqi_forma', 'firma_voen', 'firma_unvan', 'firma_telefon', 'direktor', 'bas_muhasib', 'edv_payer', 'vergi_rejimi'], bank = ['bank_adi', 'bank_kod', 'iban'];
+  const sirket = ['firma_adi', 'huquqi_forma', 'firma_voen', 'firma_unvan', 'firma_telefon', 'direktor', 'bas_muhasib', 'edv_payer', 'vergi_rejimi'], bank = ['bank_adi', 'bank_kod', 'bank_voen', 'bank_swift', 'bank_mh', 'iban'];
   const ad = Object.fromEntries(REKVIZIT), set = L => L.filter(k => v(k)).map(k => `<tr><th>${esc(ad[k])}</th><td>${esc(v(k))}</td></tr>`).join('');
   const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərəni bloklayıb — icazə verin', 5000);
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(v('firma_adi'))} — rekvizitlər</title><style>
@@ -6434,7 +6912,7 @@ async function pageMenfeet() {
 /* =====================================================================
    JURNAL
    ===================================================================== */
-const JC = { satislar: 'Satış', satis_odenisleri: 'Müştəri ödənişi', musteriler: 'Müştəri', rasxodlar: 'Xərc', isciler: 'İşçi', isci_odenisleri: 'İşçi ödənişi',
+const JC = { muqavileler: 'Müqavilə', satislar: 'Satış', satis_odenisleri: 'Müştəri ödənişi', musteriler: 'Müştəri', rasxodlar: 'Xərc', isciler: 'İşçi', isci_odenisleri: 'İşçi ödənişi',
   maas_deyisiklikleri: 'Maaş dəyişikliyi', kassa_diger: 'Kassa əməliyyatı', sifarisler: 'Sifariş', ayarlar: 'Ayar',
   qaimeler: 'Qaimə', qaime_odenisleri: 'Qaimə ödənişi', bank_emeliyyatlari: 'Bank / kassa əməliyyatı', bank_hesablari: 'Bank hesabı', gomruk: 'Gömrük bəyannaməsi',
   emekdaslar: 'Əməkdaş', emek_haqqi: 'Əmək haqqı', alis_aktlari: 'Alış aktı', mal_kataloq: 'Mal kataloqu', yazilan_qaimeler: 'Yazılan qaimə', uzvler: 'İstifadəçi' };
