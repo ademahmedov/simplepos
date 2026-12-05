@@ -4,39 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f2c56">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="../ikon/ledgera-180.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Ledgera">
 <title>Ledgera</title>
-<script>window.BREND = 'ledgera';</script>
+<!-- Giriş bir ünvandadır: köhnə /ledgera/ keçidi əsas səhifəyə yönləndirilir -->
+<script>location.replace('../' + location.search + location.hash);</script>
 </head>
-<body class="br-ledgera muh">
-<div id="app">
-  <div class="loading-screen"><div class="spinner"></div></div>
-</div>
-<div id="modal-root"></div>
-<div id="toast"></div>
-<script>
-/* Yeni versiya həmişə yüklənsin: versiya nömrəsi keşsiz oxunur, fayllar ona görə çağırılır */
-(function () {
-  var V = '146', P = '../', d = document;
-  function yukle(v) {
-    var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = P + 'style.css?v=' + v; d.head.appendChild(l);
-    ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', P + 'config.js?v=' + v, P + 'app.js?v=' + v].forEach(function (s) {
-      var e = d.createElement('script'); e.src = s; e.async = false; d.body.appendChild(e); });
-  }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register(P + 'sw.js').catch(function () {});
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.QURASDIR = e; });
-  var t = setTimeout(function () { t = 0; yukle(V); }, 2500);
-  fetch(P + 'ver.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; })
-    .then(function (x) { if (!t) return; clearTimeout(t); x = (x || '').trim(); yukle(/^\d+$/.test(x) ? x : V); });
-})();
-</script>
-</body>
+<body></body>
 </html>

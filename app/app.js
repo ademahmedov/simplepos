@@ -314,7 +314,8 @@ function kodView(email, msg) {
   $('#kgeri').onclick = e => { e.preventDefault(); loginView(''); };
 }
 function loginView(msg, rejim, bilgi) {
-  brendQur(GIRIS_BREND); document.title = CFG.FIRMA_ADI;
+  brendQur('ledgera'); document.title = BREND_AD; document.body.classList.add('muh');   // giriş hamı üçün ümumidir; içəridə görünüş hesaba görə seçilir
+  const MUH_YALNIZ = false;
   rejim = rejim || 'giris';
   const ilk = rejim === 'ilk'; if (ilk) rejim = 'yeni';   // işçinin ilk girişi: parolu özü təyin edir
   const sinaq = S.sistem.sinaq_gun || '14';
@@ -326,13 +327,13 @@ function loginView(msg, rejim, bilgi) {
   let isciRej = !!urlKod; try { if (!urlKod) isciRej = localStorage.getItem('giris_nov') === 'isci'; } catch (_) {}
   const kod0 = urlKod || (() => { try { return localStorage.getItem('giris_kodu') || ''; } catch (_) { return ''; } })();
   if (rejim === 'giris') form = `
-    <div class="seg" id="gnov" style="display:${BREND ? 'none' : 'flex'};margin:0 0 16px"><button type="button" data-gn="" class="${isciRej ? '' : 'on'}" style="flex:1">Şəxsi hesab</button><button type="button" data-gn="isci" class="${isciRej ? 'on' : ''}" style="flex:1">İşçi girişi</button></div>
+    <div class="seg" id="gnov" style="display:none;margin:0 0 16px"><button type="button" data-gn="" class="${isciRej ? '' : 'on'}" style="flex:1">Şəxsi hesab</button><button type="button" data-gn="isci" class="${isciRej ? 'on' : ''}" style="flex:1">İşçi girişi</button></div>
     <div class="field" id="kodsah" ${isciRej ? '' : 'hidden'}><label class="f">Şirkət kodu</label><input class="in" name="sk" inputmode="numeric" maxlength="6" value="${esc(kod0)}" placeholder="6 rəqəm" style="letter-spacing:4px;font-weight:600;font-size:16px">
       <div class="cell-sub" style="margin-top:4px">Kodu şirkətin adminindən alın</div></div>
     <div class="field"><label class="f" id="elbl">${isciRej ? 'İstifadəçi adı' : 'E-poçt'}</label><input class="in" type="text" name="e" autocomplete="username" autocapitalize="off" required></div>
     <div class="field"><div style="display:flex;justify-content:space-between;align-items:baseline"><label class="f">Şifrə</label><a href="#" data-rj="unut" id="unutl" style="font-size:12.5px" ${isciRej ? 'hidden' : ''}>Şifrəni unutmusunuz?</a></div><input class="in" type="password" name="p" autocomplete="current-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Daxil ol</button>
-    ${BREND ? `<div class="lg-isci"><a href="#" id="iscikec">${isciRej ? '← Şəxsi hesabla daxil olun' : 'Şirkət işçisisiniz? <b>İşçi girişi</b>'}</a></div>` : ''}`;
+    ${true ? `<div class="lg-isci"><a href="#" id="iscikec">${isciRej ? '← Şəxsi hesabla daxil olun' : 'Şirkət işçisisiniz? <b>İşçi girişi</b>'}</a></div>` : ''}`;
   else if (rejim === 'unut') form = `
     <p class="muted" style="font-size:13px;margin-top:0">E-poçtunuza şifrə yeniləmə linki göndəriləcək.</p>
     <div class="field"><label class="f">E-poçt</label><input class="in" type="text" name="e" autocapitalize="off" required></div>
@@ -363,16 +364,16 @@ function loginView(msg, rejim, bilgi) {
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Qeydiyyatdan keç</button>
     ${BREND ? '<div style="text-align:center;margin-top:12px"><a href="#" id="kodlink2" style="font-size:13px">Dəvət kodum var</a></div>' : ''}
     <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0" id="sinaqinfo">Yeni dükan ${esc(sinaq)} gün pulsuz işləyir.${S.sistem.qiymet ? ' Sonra: ' + esc(S.sistem.qiymet) + '.' : ''}</p></div>`;
-  if (BREND) {
-    const [bh, ba] = { giris: isciRej ? ['İşçi girişi', 'Şirkət kodu, istifadəçi adı və şifrə ilə daxil olun'] : ['Daxil olun', 'Hesabınıza daxil olmaq üçün məlumatlarınızı yazın'], qeyd: ['Hesab yaradın', `Hər yeni şirkət ${S.sistem.sinaq_gun || 14} gün pulsuz`],
+  if (true) {
+    const [bh, ba] = { giris: isciRej ? ['İşçi girişi', 'Şirkət kodu, istifadəçi adı və şifrə ilə daxil olun'] : ['Daxil olun', 'Hesabınıza daxil olmaq üçün məlumatlarınızı yazın'], qeyd: ['Hesab yaradın', `Sınaq müddəti ${S.sistem.sinaq_gun || 14} gün pulsuzdur`],
       unut: ['Şifrəni bərpa edin', ''], yeni: [ilk ? 'Yeni şifrə təyin edin' : 'Yeni şifrə', ''] }[rejim];
     const alt = rejim === 'giris' && isciRej ? '' : rejim === 'giris' ? 'Hesabınız yoxdur? <a href="#" data-rj="qeyd">Qeydiyyatdan keçin</a>' : rejim === 'qeyd' ? 'Artıq hesabınız var? <a href="#" data-rj="giris">Daxil olun</a>' : '';
     const KILID = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     const QALXAN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
     app.innerHTML = `<div class="lg-wrap"><aside class="lg-brand"><div class="lg-logo">${LOGO}<span>${esc(BREND_AD)}</span></div>
-      <div class="lg-mid"><h1>Şirkətlərinizin mühasibat uçotu vahid platformada</h1>
-        <p class="lg-lead">Qaimə-fakturalar, ƏDV, bank əməliyyatları, əmək haqqı və bəyannamələr bir yerdə, təhlükəsiz mühitdə.</p>
-        <div class="lg-feat">${[['doc', 'Qaimə-fakturalar', 'e-taxes.gov.az ilə uyğun idxal və yükləmə paketi'], ['chart', 'ƏDV və bəyannamələr', 'Əvəzləşmə, aylıq və illik bəyannamələrin hazırlanması'], ['wallet', 'Bank və ödənişlər', 'Çıxarışların idxalı, gözləyən ödənişlərin təsdiqi']]
+      <div class="lg-mid"><h1>Maliyyə, uçot və satış vahid platformada</h1>
+        <p class="lg-lead">Mühasibat uçotu, vergi bəyannamələri, satış və kassa — bir hesabla, təhlükəsiz mühitdə.</p>
+        <div class="lg-feat">${[['doc', 'Mühasibat uçotu', 'Qaimə-fakturalar, bank, əmək haqqı və e-taxes.gov.az ilə uyğunluq'], ['chart', 'Vergi bəyannamələri', 'ƏDV, mənfəət, ÖMV və illik bəyannamələrin hazırlanması'], ['sale', 'Satış və kassa', 'Nisyə və kredit satışı, ödəniş qrafikləri, çek və qəbzlər']]
           .map(([i, b, t]) => `<div><span class="lg-fi">${ico(i)}</span><p><b>${b}</b>${t}</p></div>`).join('')}</div></div>
       <div class="lg-guv">${QALXAN}<span>Bağlantı TLS ilə şifrələnir · hər şirkətin məlumatı ayrıca qorunur · fəaliyyət olmadıqda avtomatik çıxış</span></div></aside>
       <main class="lg-main"><form class="lg-card" id="lf"><div class="lg-mlogo">${LOGO}<span>${esc(BREND_AD)}</span></div>
@@ -395,19 +396,19 @@ function loginView(msg, rejim, bilgi) {
       nv = yeniNv; if (sahe) f.sahe.value = sahe;
       $('#addim1').style.display = 'none'; $('#addim2').style.display = '';
       const M = MEQSEDLER.find(x => x[0] === (nv === 'muh' ? 'muhasib' : f.sahe.value));
-      $('#mqsec').style.display = BREND && nv === 'muh' ? 'none' : '';
+      $('#mqsec').style.display = MUH_YALNIZ && nv === 'muh' ? 'none' : '';
       $('#mqsec').innerHTML = `<span>${nv === 'kod' ? '🔑 <b>Dəvət kodu ilə qoşulma</b>' : `${M[3]} <b>${esc(M[1])}</b> <small>${esc(M[2])}</small>`}</span><a href="#" id="mqdeyis">dəyiş</a>`;
-      $('#mqdeyis').onclick = e => { e.preventDefault(); if (BREND) return addim('muh'); $('#addim2').style.display = 'none'; $('#addim1').style.display = ''; };
-      if ($('#kodlink2')) $('#kodlink2').style.display = BREND && nv === 'muh' ? '' : 'none';
+      $('#mqdeyis').onclick = e => { e.preventDefault(); if (MUH_YALNIZ) return addim('muh'); $('#addim2').style.display = 'none'; $('#addim1').style.display = ''; };
+      if ($('#kodlink2')) $('#kodlink2').style.display = MUH_YALNIZ && nv === 'muh' ? '' : 'none';
       $('#yenidukan').style.display = nv === 'yeni' ? '' : 'none'; $('#kodlu').style.display = nv === 'kod' ? '' : 'none';
-      $('#muhinfo').style.display = nv === 'muh' && !BREND ? '' : 'none'; $('#telsah').style.display = nv === 'kod' ? 'none' : '';
+      $('#muhinfo').style.display = nv === 'muh' && !MUH_YALNIZ ? '' : 'none'; $('#telsah').style.display = nv === 'kod' ? 'none' : '';
       $('#sinaqinfo').style.display = nv === 'yeni' ? '' : 'none';
       if (nv === 'yeni') f.mg.placeholder = 'məs. ' + ({ mebel: 'Ulduz Mebel', elektronika: 'Kamran Elektronika', telefon: 'Nur Telefon', geyim: 'Moda Geyim', tikinti: 'Usta Tikinti', xalca: 'Şirvan Xalça', zinet: 'Qızıl Dünyası', market: 'Bərəkət Market' }[f.sahe.value] || 'Dükanın adı');
       setTimeout(() => (nv === 'yeni' ? f.mg : nv === 'kod' ? f.kod : f.ad).focus(), 30);
     };
     $$('[data-mq]', f).forEach(b => b.onclick = () => b.dataset.mq === 'muhasib' ? addim('muh') : addim('yeni', b.dataset.mq));
     $('#kodlink').onclick = e => { e.preventDefault(); addim('kod'); };
-    if (location.hash === '#muhasib' || BREND) addim('muh');
+    if (location.hash === '#muhasib' || (MUH_YALNIZ && GIRIS_BREND)) addim('muh');
     if ($('#kodlink2')) $('#kodlink2').onclick = e => { e.preventDefault(); addim('kod'); };
     let kodAd = null;
     f.kod.oninput = async () => {
