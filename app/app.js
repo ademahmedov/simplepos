@@ -67,8 +67,36 @@ function fail(e) { console.error(e); const t = sirketMetn((e && (e.message || e.
 async function q(builder) {
   const { data, error } = await builder;
   if (error) throw error;
+  // bazaya yazılış alındısa — yadda saxlanıb, xəbərdarlıq lazım deyil
+  if (builder && builder.method && !/^(GET|HEAD)$/i.test(builder.method) && !OXU_RPC.test(String(builder.url || ''))) temizle();
   return data;
 }
+/* ---------- yadda saxlanmamış dəyişiklik: səhifədən / pəncərədən çıxanda xəbərdarlıq ---------- */
+const OXU_RPC = /\/rpc\/(admin_istifadeciler|admin_magazalar|devet_yoxla|firmalarim|idare_firmalarim|isci_siyahi|kassa_qaliq|uzvluklerim)\b/;
+const KIRLI = { s: false, m: false };
+let SON_HASH = '';
+function temizle(yalnizModal) { KIRLI.m = false; if (!yalnizModal) KIRLI.s = false; }
+function kirliSayilir(el) {
+  if (!el || !el.closest || el.closest('[data-temiz]')) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === 'TEXTAREA') return true;
+  if (el.tagName !== 'INPUT') return false;
+  if (/^(search|month|date|week|checkbox|radio|file|color|range|password|hidden|button|submit)$/i.test(el.type)) return false;
+  if (/axtar/i.test(el.placeholder || '') || el.classList.contains('fp-q')) return false;
+  return true;
+}
+document.addEventListener('input', e => {
+  if (!e.isTrusted || !kirliSayilir(e.target)) return;
+  if (e.target.closest('#modal-root')) KIRLI.m = true; else if (e.target.closest('#app')) KIRLI.s = true;
+}, true);
+async function cixIcaze(yalnizModal) {
+  if (!(yalnizModal ? KIRLI.m : (KIRLI.s || KIRLI.m))) return true;
+  const ok = await sorus('Yazdıqlarınız yadda saxlanmayıb. Çıxsanız, doldurduğunuz məlumatlar itəcək. Həqiqətən çıxırsınız?', { ok: 'Bəli, çıx', legv: 'Qal', danger: true, fokusX: true });
+  if (ok) temizle(yalnizModal);
+  return ok;
+}
+async function modalBagla() { if (await cixIcaze(true)) closeModal(); }
+window.addEventListener('beforeunload', e => { if (KIRLI.s || KIRLI.m) { e.preventDefault(); e.returnValue = ''; return ''; } });
 // 1000 sətirdən çox olanda hissə-hissə oxu
 async function all(make) {
   const out = []; const step = 1000;
@@ -138,8 +166,9 @@ function modal(title, body, foot, wide) {
     <div class="mh"><h3>${title}</h3><button class="x" data-close>×</button></div>
     <div class="mb">${body}</div>${foot ? `<div class="mf">${foot}</div>` : ''}</div></div>`;
   const ov = $('.overlay', root);
-  ov.addEventListener('mousedown', e => { if (e.target === ov) closeModal(); });
-  $$('[data-close]', root).forEach(b => b.onclick = closeModal);
+  temizle(true);
+  ov.addEventListener('mousedown', e => { if (e.target === ov) modalBagla(); });
+  $$('[data-close]', root).forEach(b => b.onclick = modalBagla);
   return $('.modal', root);
 }
 // Sayt daxilində təsdiq / sual pəncərəsi (brauzerin confirm/prompt əvəzinə)
@@ -157,12 +186,12 @@ function sorus(msg, o = {}) {
     document.getElementById('dlgx').onclick = () => bit(o.input != null ? null : false);
     document.getElementById('dlgo').onclick = () => bit(o.input != null ? inp.value : true);
     $('.dlg-ov', root).addEventListener('mousedown', e => { if (e.target.classList.contains('dlg-ov')) bit(o.input != null ? null : false); });
-    setTimeout(() => (inp || document.getElementById('dlgo')).focus(), 30);
+    setTimeout(() => (inp || document.getElementById(o.fokusX ? 'dlgx' : 'dlgo')).focus(), 30);
   });
 }
 const tesdiq = (msg, o) => sorus(msg, o);
-function closeModal() { $('#modal-root').innerHTML = ''; }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function closeModal() { $('#modal-root').innerHTML = ''; temizle(true); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-root').innerHTML) modalBagla(); });
 
 /* ---------------- giriş / qeydiyyat ---------------- */
 const SAYT = () => location.origin + location.pathname;
@@ -564,11 +593,13 @@ function lgBagla() {
 // Telefon "Geri" düyməsi: proqram daxilində gəzilən səhifələrin siyahısı
 const YOL = [];
 function yolQeyd() { const h = location.hash || '#/'; if (YOL[YOL.length - 1] !== h) YOL.push(h); if (YOL.length > 60) YOL.shift(); }
-function geri() { YOL.pop(); location.hash = YOL.pop() || '#/menyu'; }
+async function geri() { if (!await cixIcaze()) return; YOL.pop(); location.hash = YOL.pop() || '#/menyu'; }
 
 function route() {
   if (!S.user) return;
-  closeModal(); yolQeyd();
+  closeModal(); temizle(); SON_HASH = location.hash; yolQeyd();
+  // tarix qeydinə sıra nömrəsi: "Geri" ilə yoxsa irəli keçidlə gəlindiyini bilmək üçün
+  const st = history.state || {}; if (!st.n) history.replaceState({ ...st, n: Date.now() }, ''); TARIX_N = history.state.n;
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
   const params = new URLSearchParams(qs || '');
@@ -588,7 +619,18 @@ function route() {
   if (p === 'admin' && !S.admin) { location.hash = '#/panel'; return; }
   Promise.resolve(run()).catch(fail);
 }
-window.addEventListener('hashchange', route);
+let TARIX_N = 0;
+window.addEventListener('hashchange', async () => {
+  if (SON_HASH && location.hash === SON_HASH) return;   // xəbərdarlıqdan sonra əvvəlki səhifəyə qayıdış — səhifə yerindədir
+  // yazılmamış məlumat varsa: əvvəl əvvəlki səhifəyə qayıt, soruş, razı olsa get
+  if ((KIRLI.s || KIRLI.m) && SON_HASH) {
+    const yeni = location.hash, n = history.state && history.state.n, geriye = n && n < TARIX_N;
+    if (geriye) history.forward(); else history.back();
+    if (await cixIcaze()) { if (geriye) history.back(); else location.hash = yeni; }
+    return;
+  }
+  route();
+});
 
 /* =====================================================================
    FİRMALARIM — bir hesabda bir neçə dükan (mühasib rejimi)
@@ -1565,7 +1607,7 @@ async function satisModal(id) {
       <div class="field"><label class="f">Qeyd (istəyə bağlı)</label><input class="in" name="q"></div></div>
       <button class="btn green">Ödənişi yaz</button></form>` : ''}`,
     `${w ? '<button class="btn" id="qyt">Qaytarma</button>' : ''}<a class="btn" href="#/cek/${s.id}">${ico('print')}Çek</a><a class="btn" href="#/muqavile/${s.id}">Müqavilə (PDF)</a><a class="btn" href="#/musteri/${s.musteri_id}">Müştəriyə bax</a>${w ? '<button class="btn" id="ed">Satışı düzəlt</button>' : ''}<button class="btn" data-close>Bağla</button>`, true);
-  $$('[data-close]', m).forEach(b => b.onclick = closeModal);
+  $$('[data-close]', m).forEach(b => b.onclick = modalBagla);
   const pf = $('#pf', m);
   if (pf) pf.onsubmit = async e => {
     e.preventDefault();
@@ -1709,7 +1751,7 @@ async function yeniSatis(musteriId, pref) {
     f.ad.value = pref.ad || ''; f.un.value = pref.unvan || ''; f.tel.value = pref.tel || '';
     f.mal.value = pref.mal || ''; if (pref.deyer) f.d.value = pref.deyer; qal();
   }
-  $$('[data-close]', m).forEach(b => b.onclick = closeModal);
+  $$('[data-close]', m).forEach(b => b.onclick = modalBagla);
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
     if (tip === 'kohne' && !secilen) { toast('Müştərini seçin və ya "Yeni müştəri" yazın'); return; }
@@ -2175,7 +2217,7 @@ async function pageQaimeler(ist, params) {
 function qaimeForm(ist, r) {
   const gelen = ist === 'gelen';
   const m = modal(r ? 'Qaiməni düzəlt' : (gelen ? 'Gələn qaiməni əl ilə əlavə et' : 'Gedən qaiməni əl ilə əlavə et'), `<form id="qf">
-    ${!r && !gelen ? '<div class="banner b-amber-bg" style="margin:0 0 12px;font-size:13px">Mallarla qaimə yazmaq və e-taxes üçün paket almaq üçün <a href="#/yaz/yeni" onclick="document.getElementById(\'modal-root\').innerHTML=\'\'">Qaimə yaz</a> bölməsindən istifadə edin. Bu forma yalnız yekun məbləğləri qeyd edir.</div>' : ''}
+    ${!r && !gelen ? '<div class="banner b-amber-bg" style="margin:0 0 12px;font-size:13px">Mallarla qaimə yazmaq və e-taxes üçün paket almaq üçün <a href="#/yaz/yeni">Qaimə yaz</a> bölməsindən istifadə edin. Bu forma yalnız yekun məbləğləri qeyd edir.</div>' : ''}
     <div class="row2"><div class="field"><label class="f">${gelen ? 'Təchizatçının' : 'Alıcının'} VÖEN-i</label><input class="in" name="voen" value="${esc(r && r.voen || '')}" inputmode="numeric" maxlength="10"></div>
       <div class="field"><label class="f">${gelen ? 'Təchizatçı' : 'Alıcı'}</label><input class="in" name="kontr" value="${esc(r && r.kontragent || '')}" list="kontrlist"><datalist id="kontrlist"></datalist></div></div>
     <div class="row3"><div class="field"><label class="f">Seriya</label><input class="in" name="seriya" value="${esc(r && r.seriya || '')}"></div>
