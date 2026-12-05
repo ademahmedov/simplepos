@@ -2266,19 +2266,26 @@ const GOZL = {
   hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'gozl:%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(5) }; } catch (_) { return null; } }).filter(Boolean),
   yaz: async g => { const id = g.id || Date.now(), v = { ...g }; delete v.id; await q(sb.from('ayarlar').insert({ acar: 'gozl:' + id, deyer: JSON.stringify(v) })); S.cache.ayar = null; S.gozlSay = null; return id; },
   sil: async id => { await q(sb.from('ayarlar').delete().eq('acar', 'gozl:' + id)); S.cache.ayar = null; S.gozlSay = null; },
+  // tapşırıqdan yalnız bir qaiməni çıxar (qalanları gözləmədə qalır)
+  cixar: async (g, qid) => { const qalan = (g.setir || []).filter(x => x.qaime_id !== qid);
+    if (!qalan.length) return GOZL.sil(g.id);
+    const v = { ...g, setir: qalan }; delete v.id;
+    await q(sb.from('ayarlar').update({ deyer: JSON.stringify(v) }).eq('acar', 'gozl:' + g.id)); S.cache.ayar = null; S.gozlSay = null; },
   // qaimə üzrə gözləyən məbləğ (yeni ödəniş paylananda çıxılır)
   qaimeUzre: async () => { const M = new Map(); (await GOZL.hamisi()).forEach(g => (g.setir || []).forEach(x => { const o = M.get(x.qaime_id) || { m: 0, e: 0 }; o.m += num(x.mebleg); o.e += num(x.edv); M.set(x.qaime_id, o); })); return M; },
-  tesdiq: async (g, tarix) => {
+  // butov verilibsə: g tapşırığın bir hissəsidir — yalnız həmin qaimələr tapşırıqdan çıxarılır
+  tesdiq: async (g, tarix, butov) => {
     await q(sb.from('qaime_odenisleri').insert((g.setir || []).map(x => ({ qaime_id: x.qaime_id, tarix, mebleg: r2(x.mebleg), edv: r2(x.edv), hesab_id: g.hesab_id || null, qeyd: g.qeyd || null }))));
-    await GOZL.sil(g.id); S.cache.bh = null; } };
-async function gozlTesdiqModal(g, sonra) {
+    if (butov) { let b = butov; for (const x of g.setir) { await GOZL.cixar(b, x.qaime_id); b = { ...b, setir: b.setir.filter(y => y.qaime_id !== x.qaime_id) }; } } else await GOZL.sil(g.id);
+    S.cache.bh = null; } };
+async function gozlTesdiqModal(g, sonra, butov) {
   const cem = r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
   const m = modal('Ödənişi təsdiqlə', `<p style="margin-top:0">${esc(qisaAd(g.kontragent || ''))} — <b>${fmt(cem, 2)} ₼</b>, ${(g.setir || []).length} qaimə.</p>
     <div class="field"><label class="f">Ödəniş tarixi (bankda təsdiq edildiyi tarix)</label><input class="in" type="date" id="gzt" value="${today()}"></div>
     <p class="muted" style="font-size:12.5px">Təsdiqdən sonra ödəniş qaimə-fakturalar üzrə uçota alınır, əvəzləşmə və qalıq hesabatlarında əks olunur.</p>`,
     '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="gzok">Təsdiqlə</button>');
   $('#gzok', m).onclick = async () => { $('#gzok', m).disabled = true;
-    try { await GOZL.tesdiq(g, $('#gzt', m).value || today()); closeModal(); toast('Ödəniş təsdiqləndi'); sonra && sonra(); } catch (er) { fail(er); $('#gzok', m).disabled = false; } };
+    try { await GOZL.tesdiq(g, $('#gzt', m).value || today(), butov); closeModal(); toast('Ödəniş təsdiqləndi'); sonra && sonra(); } catch (er) { fail(er); $('#gzok', m).disabled = false; } };
 }
 async function topluOdenis(ist, voen0, opt = {}) {
   ist = ist === 'geden' ? 'geden' : 'gelen';
@@ -2397,10 +2404,12 @@ async function qaimeKart(r) {
   const f = $('#of', m);
   if (f) f.m.oninput = () => { const v = num(f.m.value); f.e.value = Math.abs(v - qal) < 0.005 ? Math.max(0, edvQal) : r2(qal ? v * Math.max(0, edvQal) / qal : 0); };
   if ($('#qed', m)) $('#qed', m).onclick = () => { closeModal(); qaimeForm(r.istiqamet, r); };
-  $$('[data-kgt]', m).forEach(b => b.onclick = () => gozlTesdiqModal(gzL[+b.dataset.kgt].g, () => { S.cache.bh = null; refresh(); }));
+  // qaimə kartında təsdiq və ləğv yalnız bu qaiməyə aiddir; tapşırığın digər qaimələri gözləmədə qalır
+  $$('[data-kgt]', m).forEach(b => b.onclick = () => { const g = gzL[+b.dataset.kgt].g;
+    gozlTesdiqModal({ ...g, setir: g.setir.filter(x => x.qaime_id === r.id) }, () => { S.cache.bh = null; refresh(); }, g); });
   $$('[data-kgs]', m).forEach(b => b.onclick = async () => { const g = gzL[+b.dataset.kgs].g;
-    if (!await tesdiq(g.setir.length > 1 ? `Bu ödəniş tapşırığı ${g.setir.length} qaiməni əhatə edir və tam ləğv ediləcək. Davam edilsin?` : 'Bu ödəniş tapşırığı ləğv edilsin?')) return;
-    try { await GOZL.sil(g.id); toast('Ləğv edildi'); closeModal(); refresh(); } catch (er) { fail(er); } });
+    if (!await tesdiq(g.setir.length > 1 ? `Bu qaimə üzrə gözləyən ödəniş ləğv edilsin? Tapşırığın digər ${g.setir.length - 1} qaiməsi gözləmədə qalacaq.` : 'Bu qaimə üzrə gözləyən ödəniş ləğv edilsin?')) return;
+    try { await GOZL.cixar(g, r.id); toast('Ləğv edildi'); closeModal(); refresh(); } catch (er) { fail(er); } });
   if ($('#qnov', m)) $('#qnov', m).onchange = async e => { try { await q(sb.from('qaimeler').update({ nov: e.target.value || null }).eq('id', r.id)); toast('Növ yadda saxlanıldı'); } catch (er) { fail(er); } };
   $$('[data-os]', m).forEach(b => b.onclick = async () => {
     if (!await tesdiq('Ödəniş silinsin?')) return;
@@ -5303,7 +5312,7 @@ async function pageOdenis(params) {
         <tfoot><tr>${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
-    $$('[data-gzs]').forEach(b => b.onclick = async () => { if (!await tesdiq('Bu ödəniş tapşırığı ləğv edilsin? Müvafiq qaimə-fakturalar ödənilməmiş kimi qalacaq.')) return;
+    $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
     return;
   }
