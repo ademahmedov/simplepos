@@ -541,10 +541,11 @@ function lgBagla() {
   function userMenyu(btn) {
     const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
     const d = lgMenyu(btn, `<div class="lg-dd-bas"><b>${esc(S.ad)}</b><small>${esc(girisAd(S.user.email))}</small></div>
-      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><hr><button data-cix>Çıxış</button>`);
+      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a>${quraşdırılıb() ? '' : '<button data-qur>📲 Proqram kimi quraşdır</button>'}<hr><button data-cix>Çıxış</button>`);
     if (!d) return;
     $$('a', d).forEach(a => a.addEventListener('click', () => d.remove()));
     $('[data-cix]', d).onclick = () => { d.remove(); $('#out').click(); };
+    if ($('[data-qur]', d)) $('[data-qur]', d).onclick = () => { d.remove(); proqramQur(); };
   }
   const inp = $('#lgax'), pop = $('#lgaxn');
   const yerler = () => [...(S.magaza ? (muhFirma() ? NAV_M : NAV).filter(n => navGorunur(n[0])) : []), ['firmalar', 'Şirkətlər', 'bina']];
@@ -4564,6 +4565,17 @@ async function pageMuqRed(id, params) {
   $('#mqword').onclick = () => mqEndir(r, A, M, true);
 }
 
+// Saytı telefonda / kompüterdə ayrıca proqram kimi quraşdırmaq (PWA)
+const quraşdırılıb = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+async function proqramQur() {
+  const ad = BREND === 'ledgera' ? 'Ledgera' : 'SimplePOS';
+  if (window.QURASDIR) { const e = window.QURASDIR; window.QURASDIR = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome === 'accepted') toast(ad + ' quraşdırıldı — ikonu iş masasında / ekranda tapın', 5000); return; }
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  const addim = ios ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Safari</b>-də açın (Chrome-da yox).</li><li>Aşağıdakı <b>Paylaş</b> düyməsinə basın (kvadrat və yuxarı ox ⬆️).</li><li>Siyahıdan <b>“Ana ekrana əlavə et”</b> (Add to Home Screen) seçin.</li><li><b>Əlavə et</b>ə basın — ekranda ${ad} ikonu çıxacaq.</li></ol>`
+    : android ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Chrome</b>-da açın.</li><li>Yuxarı sağdakı <b>⋮</b> menyusuna basın.</li><li><b>“Proqramı quraşdır”</b> və ya <b>“Ana ekrana əlavə et”</b> seçin.</li></ol>`
+    : `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Google Chrome</b> və ya <b>Microsoft Edge</b>-də açın.</li><li>Ünvan sətrinin sağındakı <b>quraşdırma ikonuna</b> (⊕ və ya monitor) basın — yoxdursa, <b>⋮ → Yayımla, saxla və paylaş → Səhifəni proqram kimi quraşdır</b>.</li><li>${ad} ayrıca pəncərədə açılacaq, iş masasında və Başlat menyusunda ikonu olacaq.</li></ol>`;
+  modal(`${ad} — proqram kimi quraşdırın`, `<p style="margin-top:0">Quraşdırandan sonra ${ad} ayrıca ikonla, öz pəncərəsində açılır. Yeniləmələr özü gəlir — yenidən yükləmək lazım deyil.</p>${addim}`, '<button class="btn primary" data-close>Aydındır</button>');
+}
 /* ---------- Kontragentlər ---------- */
 /* ---------- Gələn qaimələr: mal / xidmət təsnifatı (mənfəət-zərər üçün) ---------- */
 const NOV_AD = { mal: 'Mal', xidmet: 'Xidmət', qarisiq: 'Qarışıq' };
@@ -7050,6 +7062,7 @@ async function pageAyarlar(params) {
           <div class="field" ${BREND ? 'style="display:none"' : ''}><label class="f">Sahə</label><select class="in" name="sahe" ${yaz ? '' : 'disabled'}>${saheOpt(S.magaza.sahe || 'mebel')}</select></div>
           <div class="field"><label class="f">Telefon</label><input class="in" name="tel" value="${esc(S.magaza.telefon || '')}" ${yaz ? '' : 'disabled'}></div>
           ${yaz ? '<div><button class="btn primary">Yadda saxla</button></div>' : ''}</form></div>
+      ${quraşdırılıb() ? '' : `<div class="card" style="margin-top:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">📲 Telefonda və kompüterdə proqram kimi</h3><p class="muted" style="font-size:13px;margin:0">iPhone, Android və Windows-da ayrıca ikonla, öz pəncərəsində açılır. Yeniləmələr özü gəlir.</p></div><button class="btn primary" id="qurb">Proqram kimi quraşdır</button></div>`}
       <div class="card" id="dovrk"><h3 style="margin-bottom:4px">Dövrün bağlanması ${A.bagli_tarix ? `<span class="badge b-amber">🔒 ${fd(A.bagli_tarix)}-dək bağlıdır</span>` : '<span class="badge b-green">açıqdır</span>'}</h3>
         <p class="muted" style="font-size:13px;margin:0 0 10px">Bəyannamə verildikdən sonra həmin dövrü bağlayın: bağlı tarixədək olan qaimə, ödəniş, bank, gömrük, əmək haqqı${muh ? '' : ', satış və xərc'} məlumatı əlavə edilə, dəyişdirilə və silinə bilməz.</p>
         ${S.rol === 'admin' || S.magaza.sahib_id === S.user.id || S.admin ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="in" type="date" id="dovrt" value="${A.bagli_tarix || ayinSonu(ayBasi(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)))}" style="width:auto">
@@ -7099,6 +7112,7 @@ async function pageAyarlar(params) {
   };
   $('#page').innerHTML = `<div class="ay-lay"><nav class="ay-nav">${BOL.map(([k, n]) => `<a href="#/ayarlar?t=${k}" class="${k === t ? 'on' : ''}">${n}</a>`).join('')}</nav><div class="ay-ic">${icerik[t]}</div></div>`;
   // --- hadisələr
+  if ($('#qurb')) $('#qurb').onclick = proqramQur;
   if ($('#dovrok')) $('#dovrok').onclick = async () => {
     const t = $('#dovrt').value; if (!t) return toast('Tarixi seçin');
     if (!await tesdiq(`${fd(t)} tarixinədək (daxil) olan bütün məlumat bağlansın? Bundan sonra o dövrə heç kim yaza, dəyişə və silə bilməyəcək.`)) return;
