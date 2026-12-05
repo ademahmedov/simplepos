@@ -12,7 +12,7 @@ if (!CFG.FIRMA_ADI) CFG.FIRMA_ADI = 'SimplePOS';
 // Giriş səhifəsinin görünüşü ünvana görədir (/app/ledgera/ — Ledgera, /app/ — SimplePOS).
 const GIRIS_BREND = window.BREND === 'ledgera' ? 'ledgera' : '';
 const POS_AD = CFG.FIRMA_ADI;
-const BREND_AD = 'Ledgera';   // mühasibat görünüşünün adı — dəyişmək üçün yalnız bu sətir (+ ledgera/index.html, manifest)
+const BREND_AD = 'FACTS';   // mühasibat görünüşünün adı — dəyişmək üçün yalnız bu sətir (+ ledgera/index.html, manifest)
 let BREND = GIRIS_BREND, SUAR = '';
 function brendQur(b) {
   BREND = b ? 'ledgera' : '';
@@ -134,7 +134,7 @@ const ICON = {
   print: '<path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/>'
 };
 const LOGO_POS = `<svg class="logo-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21v17h30V21"/><path d="M6 13l4-7h28l4 7v2a5 5 0 0 1-9 3 5 5 0 0 1-9 0 5 5 0 0 1-9 0 5 5 0 0 1-9-3z"/><path d="M20 38v-9h8v9"/></svg>`;
-const LOGO_LEDGERA = `<svg class="logo-ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 8v31h21" stroke-width="5.5"/><path d="M23 29l5-6 4 3 7-9" stroke-width="3" opacity=".75"/></svg>`;
+const LOGO_LEDGERA = `<svg class="logo-ico fx-logo" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="fxg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6db4ff"/><stop offset="1" stop-color="#1d6fe8"/></linearGradient><linearGradient id="fxg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d8bff"/><stop offset="1" stop-color="#0f4fbf"/></linearGradient></defs><path d="M15.5 6H45l-4.2 9.5H11.3z" fill="url(#fxg1)"/><path d="M11 20h22.5l-4.2 9.5H6.8z" fill="url(#fxg1)" opacity=".92"/><path d="M15.5 6h9.2L13.2 42H4z" fill="url(#fxg2)"/></svg>`;
 const LEDGERA_ART = `<svg class="lg-art" viewBox="0 0 420 300" fill="none" aria-hidden="true">
   <defs><linearGradient id="lgb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa0ff"/><stop offset="1" stop-color="#1660d6" stop-opacity=".35"/></linearGradient></defs>
   <g opacity=".22" stroke="#9fc2f5" stroke-width="1"><path d="M20 260h380M20 200h380M20 140h380M20 80h380"/></g>
@@ -370,22 +370,14 @@ function loginView(msg, rejim, bilgi) {
     const alt = rejim === 'giris' && isciRej ? '' : rejim === 'giris' ? 'Hesabınız yoxdur? <a href="#" data-rj="qeyd">Qeydiyyatdan keçin</a>' : rejim === 'qeyd' ? 'Artıq hesabınız var? <a href="#" data-rj="giris">Daxil olun</a>' : '';
     const KILID = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     const QALXAN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
-    app.innerHTML = `<div class="lg-wrap"><aside class="lg-brand"><div class="lg-logo">${LOGO}<span>${esc(BREND_AD)}</span></div>
-      <div class="lg-mid"><h1>Maliyyə, uçot və satış vahid platformada</h1>
-        <p class="lg-lead">Mühasibat uçotu, vergi bəyannamələri, satış və kassa — bir hesabla, təhlükəsiz mühitdə.</p>
-        <div class="lg-feat">${[['doc', 'Mühasibat uçotu', 'Qaimə-fakturalar, bank, əmək haqqı və e-taxes.gov.az ilə uyğunluq'], ['chart', 'Vergi bəyannamələri', 'ƏDV, mənfəət, ÖMV və illik bəyannamələrin hazırlanması'], ['sale', 'Satış və kassa', 'Nisyə və kredit satışı, ödəniş qrafikləri, çek və qəbzlər']]
-          .map(([i, b, t]) => `<div><span class="lg-fi">${ico(i)}</span><p><b>${b}</b>${t}</p></div>`).join('')}</div></div>
-      <div class="lg-guv">${QALXAN}<span>Bağlantı TLS ilə şifrələnir · hər şirkətin məlumatı ayrıca qorunur · fəaliyyət olmadıqda avtomatik çıxış</span></div></aside>
-      <main class="lg-main"><form class="lg-card" id="lf"><div class="lg-mlogo">${LOGO}<span>${esc(BREND_AD)}</span></div>
-        <h2>${bh}</h2>${ba ? `<p class="lg-alt-p">${ba}</p>` : ''}${bilgi ? `<div class="banner b-amber-bg" style="margin:0 0 14px;font-size:13px">${esc(bilgi)}</div>` : ''}${form}
-        <div class="err">${esc(msg || '')}</div>${alt ? `<div class="lg-alt">${alt}</div>` : ''}
-        <div class="lg-foot">${KILID}<span>Təhlükəsiz bağlantı · © ${new Date().getFullYear()} ${esc(BREND_AD)}</span></div></form></main></div>`;
+    app.innerHTML = fxSehife({ bh, ba, bilgi, form, msg, alt, KILID, tam: rejim !== 'yeni' });
+    fxBagla();
   } else app.innerHTML = `<div class="login-wrap"><form class="login-card" id="lf">
     <div class="login-logo">${LOGO}</div><h1>${esc(CFG.FIRMA_ADI)}</h1><p>${esc(SUAR)}</p>
     ${rejim === 'yeni' ? '' : tabs}${bilgi ? `<div class="banner b-amber-bg" style="margin:0 0 14px;font-size:13px">${esc(bilgi)}</div>` : ''}${form}
     <div class="err">${esc(msg || '')}</div></form></div>`;
   const f = $('#lf');
-  $$('[data-rj]', f).forEach(x => x.onclick = e => { e.preventDefault(); loginView('', x.dataset.rj); });
+  $$('[data-rj]', app).forEach(x => x.onclick = e => { e.preventDefault(); loginView('', x.dataset.rj); if (x.closest('.fx-nav') || x.closest('.fx-cta')) setTimeout(() => { const c = $('#lf'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); });
   const err = t => { $('.err', f).textContent = t; $('.err', f).style.color = ''; };
   const ok = t => { $('.err', f).textContent = t; $('.err', f).style.color = 'var(--green)'; };
   const btn = () => $('button.primary', f);
@@ -491,6 +483,92 @@ function loginView(msg, rejim, bilgi) {
   }
 }
 
+/* ---------- FACTS açılış (giriş) səhifəsi ---------- */
+const FX_ART = `<svg class="fx-art" viewBox="0 0 560 420" fill="none" aria-hidden="true">
+  <defs><linearGradient id="fa1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8cc6ff" stop-opacity=".55"/><stop offset="1" stop-color="#2d7ff0" stop-opacity=".12"/></linearGradient>
+  <linearGradient id="fa2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#1d6fe8"/><stop offset="1" stop-color="#7cc0ff"/></linearGradient>
+  <linearGradient id="fa3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd0ff"/><stop offset="1" stop-color="#2a76e6"/></linearGradient>
+  <radialGradient id="fa4" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#4aa3ff" stop-opacity=".55"/><stop offset="1" stop-color="#4aa3ff" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="290" cy="345" rx="250" ry="62" fill="url(#fa4)"/>
+  <path d="M60 330 L290 395 L520 330 L290 268 Z" fill="#1b4f9e" fill-opacity=".35" stroke="#6fb4ff" stroke-opacity=".45"/>
+  <path d="M95 322 L290 377 L485 322 L290 270 Z" fill="none" stroke="#8fc6ff" stroke-opacity=".35"/>
+  <g transform="translate(150 70) skewY(-12)"><rect width="250" height="190" rx="14" fill="url(#fa1)" stroke="#a8d4ff" stroke-opacity=".6"/>
+    <rect x="18" y="20" width="70" height="8" rx="4" fill="#cfe6ff" fill-opacity=".7"/><rect x="18" y="36" width="44" height="6" rx="3" fill="#cfe6ff" fill-opacity=".45"/>
+    ${[0, 1, 2, 3, 4, 5].map(i => `<rect x="${108 + i * 22}" y="${150 - [30, 44, 38, 62, 80, 104][i]}" width="14" height="${[30, 44, 38, 62, 80, 104][i]}" rx="3" fill="url(#fa2)"/>`).join('')}
+    <path d="M104 112 L130 96 L152 104 L176 78 L198 70 L230 34" stroke="#d9efff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M216 34h14v14" stroke="#d9efff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="52" cy="122" r="30" fill="#2a76e6" fill-opacity=".55"/><path d="M52 92 A30 30 0 0 1 81 114 L52 122 Z" fill="#9fd0ff"/>
+    <rect x="18" y="164" width="76" height="6" rx="3" fill="#cfe6ff" fill-opacity=".4"/></g>
+  <g transform="translate(360 168)"><path d="M58 0 L112 20 V66 C112 104 88 130 58 142 C28 130 4 104 4 66 V20 Z" fill="url(#fa3)" fill-opacity=".9" stroke="#e3f2ff" stroke-opacity=".8" stroke-width="2"/>
+    <rect x="38" y="62" width="40" height="34" rx="6" fill="#eaf5ff"/><path d="M45 62 V52 a13 13 0 0 1 26 0 V62" stroke="#eaf5ff" stroke-width="6" fill="none"/><circle cx="58" cy="77" r="5" fill="#2a76e6"/><rect x="56" y="78" width="4" height="10" rx="2" fill="#2a76e6"/></g>
+</svg>`;
+function fxIkon(k) {
+  const P = { qalxan: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>', bina: '<rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h5v12h-5M8 7h3M8 11h3M8 15h3"/>',
+    cihaz: '<rect x="2" y="4" width="15" height="11" rx="1.5"/><path d="M6 19h7M9.5 15v4"/><rect x="17" y="9" width="5" height="11" rx="1"/>', qaime: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
+    vergi: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3"/>', bank: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
+    maas: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 7h5M18.5 4.5v5"/>', satis: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/>',
+    muqavile: '<path d="M7 3h8l4 4v14H7z"/><path d="M10 14l2 2 4-4"/>', bulud: '<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/>', qrafik: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    tel: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/>', poct: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c.3 2 2.5 4.2 4.5 4.5l1-1.2 2 .8c-.3 1.3-1.4 2-2.6 1.8C10.8 15 8.9 13.1 8.5 10.2 8.3 9 9 7.8 10.3 7.6l.8 2z"/>', kilid: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    saat: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', jurnal: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>', istifadeci: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 11l1.5 1.5L21 10"/>' }[k] || '';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P}</svg>`;
+}
+function fxSehife(o) {
+  const sis = S.sistem || {}, gun = sis.sinaq_gun || 14, il = new Date().getFullYear();
+  const tel = sis.elaqe_telefon, wa = (sis.elaqe_whatsapp || '').replace(/\D/g, ''), em = sis.elaqe_email;
+  const kart = `<form class="fx-kart" id="lf"><h2>${o.bh}</h2>${o.ba ? `<p class="fx-kart-alt">${o.ba}</p>` : ''}${o.bilgi ? `<div class="banner b-amber-bg" style="margin:0 0 14px;font-size:13px">${esc(o.bilgi)}</div>` : ''}${o.form}
+      <div class="err">${esc(o.msg || '')}</div>${o.alt ? `<div class="lg-alt">${o.alt}</div>` : ''}</form>
+    <div class="fx-qoruma">${fxIkon('qalxan')}<div><b>Hesabınız qorunur</b><span>Güclü şifrə tələbi, səhv cəhdlərin məhdudlaşdırılması və fəaliyyət olmadıqda avtomatik çıxış</span></div></div>`;
+  if (!o.tam) return `<div class="fx fx-sade"><header class="fx-nav"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div></header><div class="fx-sade-ic">${kart}</div></div>`;
+  const ACR = [['F', 'Finance', 'Maliyyə', 'Pul vəsaitlərinin hərəkəti, bank, kassa və maliyyə nəticələri'], ['A', 'Accounting', 'Mühasibat uçotu', 'Qaimə-fakturalar, əvəzləşmə, kontragentlər və uçot registrləri'],
+    ['C', 'Commerce', 'Ticarət', 'Alış və satış əməliyyatları, müqavilələr və sənəd dövriyyəsi'], ['T', 'Taxes', 'Vergilər', 'ƏDV, mənfəət, ÖMV və digər bəyannamələrin hazırlanması'], ['S', 'Sales', 'Satış', 'Nağd, nisyə və kredit satışı, ödəniş qrafikləri, kassa']];
+  const IMK = [['qaime', 'Elektron qaimə-fakturalar', 'e-taxes.gov.az faylının idxalı, qaimə yazılması və portala yükləmə paketinin hazırlanması.'],
+    ['vergi', 'Vergi bəyannamələri', 'ƏDV, mənfəət (gəlir), ÖMV və illik bəyannamələr qaimə və ödəniş məlumatları əsasında avtomatik doldurulur.'],
+    ['bank', 'Bank və ödənişlər', 'Bank çıxarışlarının idxalı, qaimələr üzrə ödənişlər, gözləyən ödənişlərin rəhbər tərəfindən təsdiqi.'],
+    ['qrafik', 'ƏDV əvəzləşməsi', 'Ödənilmiş gələn qaimələr üzrə əvəzləşmə, depozit hesabının hərəkəti və aylıq cədvəllər.'],
+    ['maas', 'Əmək haqqı və büdcə ödənişləri', 'Əmək haqqının hesablanması, DSMF, işsizlikdən sığorta, İTS və gəlir vergisi ödənişləri.'],
+    ['muqavile', 'Müqavilələr', 'Alqı-satqı, xidmət, podrat və icarə müqavilələri şablonları; təhvil-təslim aktı, faktura və protokollar.'],
+    ['satis', 'Satış və kassa', 'Nağd, nisyə və kredit satışı, ödəniş qrafikləri, müştəri borcları, çek və qəbz çapı.'],
+    ['bina', 'Bir hesabda bütün şirkətlər', 'Mühasib bir hesabla bir neçə şirkətin uçotunu aparır; şirkətlər arasında keçid bir kliklə.']];
+  const KIM = [['📒', 'Mühasiblər və mühasibat firmaları', 'Bir neçə şirkətin vergi və mühasibat uçotu bir yerdə: qaimələr, ödənişlər, bəyannamələr, xəbərdarlıqlar.'],
+    ['🏪', 'Mağaza və ticarət müəssisələri', 'Mebel, elektronika, telefon, geyim, tikinti materialları, market və digər pərakəndə satış sahələri.'],
+    ['💼', 'Sahibkarlar və rəhbərlər', 'Şirkətin vəziyyətinə istənilən yerdən baxış, gözləyən ödənişlərin təsdiqi, borcların və satışın izlənməsi.']];
+  const TEH = [['kilid', 'Şifrələnmiş bağlantı', 'Brauzerlə server arasındakı bütün məlumat TLS ilə şifrələnir.'], ['bina', 'Şirkətlər üzrə ayrılıq', 'Hər şirkətin məlumatı verilənlər bazası səviyyəsində ayrıca qorunur; istifadəçi yalnız icazə verilmiş şirkəti görür.'],
+    ['istifadeci', 'İstifadəçi hüquqları', 'İşçilərə yalnız lazım olan bölmələr açılır: baxış, yazma, silmə hüquqları ayrıca təyin edilir.'], ['jurnal', 'Dəyişiklik jurnalı', 'Kim, nə vaxt, hansı məlumatı daxil edib, dəyişib və ya silib — hamısı qeydə alınır.'],
+    ['saat', 'Avtomatik çıxış', 'Proqram müəyyən müddət istifadə olunmadıqda hesabdan avtomatik çıxış edilir.'], ['qalxan', 'Şifrə siyasəti', 'Güclü şifrə tələbi və ardıcıl səhv cəhdlərdə girişin müvəqqəti bağlanması.']];
+  const ela = [tel && `<a class="fx-ela-i" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">${fxIkon('tel')}<div><small>Telefon</small><b>${esc(tel)}</b></div></a>`,
+    wa && `<a class="fx-ela-i" href="https://wa.me/${wa}" target="_blank" rel="noopener">${fxIkon('wa')}<div><small>WhatsApp</small><b>+${esc(wa)}</b></div></a>`,
+    em && `<a class="fx-ela-i" href="mailto:${esc(em)}">${fxIkon('poct')}<div><small>E-poçt</small><b>${esc(em)}</b></div></a>`].filter(Boolean).join('');
+  return `<div class="fx">
+  <header class="fx-nav"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div>
+    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}</nav>
+    <div class="fx-nav-d"><button type="button" class="fx-nav-gir" data-fxk="lf">Daxil ol</button><button type="button" class="btn primary sm" data-rj="qeyd">Qeydiyyat</button></div></header>
+  <section class="fx-hero">${FX_ART}
+    <div class="fx-sol"><h1>Bütün biznesiniz,<br><span>bir platformada</span></h1>
+      <p class="fx-tag">Mühasibatlıq <i>•</i> Satış <i>•</i> Vergi <i>•</i> İdarəetmə</p>
+      <p class="fx-lead">${esc(BREND_AD)} — maliyyə, mühasibat uçotu, ticarət, vergi və satış əməliyyatlarını vahid sistemdə birləşdirən onlayn platformadır.</p>
+      <ul class="fx-guven">${[['qalxan', 'Məlumatlarınız qorunur'], ['bina', 'Bütün şirkətləriniz bir hesabda'], ['cihaz', 'İstənilən cihazdan təhlükəsiz giriş']].map(([i, t]) => `<li><span>${fxIkon(i)}</span>${t}</li>`).join('')}</ul></div>
+    <div class="fx-sag">${kart}</div></section>
+  <section class="fx-bolme fx-acr" id="fx-ad"><div class="fx-bas"><small>Platforma</small><h2>${esc(BREND_AD)} nə deməkdir?</h2><p>Adın hər hərfi platformanın bir istiqamətini ifadə edir.</p></div>
+    <div class="fx-acr-g">${ACR.map(([h, en, az, t]) => `<div class="fx-acr-k"><span class="fx-h">${h}</span><b>${en}</b><em>${az}</em><p>${t}</p></div>`).join('')}</div></section>
+  <section class="fx-bolme" id="fx-imk"><div class="fx-bas"><small>İmkanlar</small><h2>Gündəlik işin hamısı bir yerdə</h2><p>Excel cədvəlləri, ayrı-ayrı proqramlar və əl ilə hesablamalar əvəzinə vahid, ardıcıl iş axını.</p></div>
+    <div class="fx-imk-g">${IMK.map(([i, b, t]) => `<div class="fx-imk-k"><span class="fx-ik">${fxIkon(i)}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div></section>
+  <section class="fx-bolme fx-acr" id="fx-kim"><div class="fx-bas"><small>Kimlər üçün</small><h2>Hər istifadəçiyə öz iş sahəsi</h2><p>Giriş hamı üçün ümumidir; daxil olduqdan sonra hesabınızın növünə uyğun bölmələr açılır.</p></div>
+    <div class="fx-kim-g">${KIM.map(([e, b, t]) => `<div class="fx-kim-k"><span>${e}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div></section>
+  <section class="fx-bolme" id="fx-bas"><div class="fx-bas"><small>Başlanğıc</small><h2>Üç addımda işə başlayın</h2></div>
+    <div class="fx-add">${[['Qeydiyyatdan keçin', `Hesab yaradın — ilk ${esc(String(gun))} gün pulsuzdur, kart məlumatı tələb olunmur.`], ['Şirkətinizi əlavə edin', 'Şirkətin rekvizitlərini daxil edin; bir hesaba istənilən sayda şirkət əlavə etmək olar.'], ['Məlumatları yükləyin', 'e-taxes.gov.az-dan qaimə fayllarını və bank çıxarışlarını idxal edin — qalanını sistem hesablayır.']]
+      .map(([b, t], i) => `<div class="fx-add-k"><span>${i + 1}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div>
+    <div class="fx-cta"><div><b>Sınaq müddəti ${esc(String(gun))} gün pulsuzdur</b>${sis.qiymet ? `<span>Sonra: ${esc(sis.qiymet)}</span>` : ''}</div><button type="button" class="btn primary" data-rj="qeyd">Pulsuz başlayın</button></div></section>
+  <section class="fx-bolme fx-acr" id="fx-teh"><div class="fx-bas"><small>Təhlükəsizlik</small><h2>Məlumatlarınız etibarlı qorunur</h2><p>Maliyyə məlumatları həssasdır — sistem bunu nəzərə alınaraq qurulub.</p></div>
+    <div class="fx-imk-g fx-teh-g">${TEH.map(([i, b, t]) => `<div class="fx-imk-k"><span class="fx-ik">${fxIkon(i)}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div></section>
+  <section class="fx-bolme" id="fx-ela"><div class="fx-bas"><small>Əlaqə</small><h2>Bizimlə əlaqə</h2><p>Sualınız, təklifiniz və ya təqdimat istəyiniz varsa, bizə yazın — qısa müddətdə cavab veririk.</p></div>
+    ${ela ? `<div class="fx-ela">${ela}</div>` : '<p class="muted" style="text-align:center">Əlaqə məlumatları tezliklə əlavə olunacaq.</p>'}</section>
+  <footer class="fx-alt"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div><p>Finance · Accounting · Commerce · Taxes · Sales</p>
+    <div>${o.KILID}<span>Təhlükəsiz bağlantı · © ${il} ${esc(BREND_AD)}. Bütün hüquqlar qorunur.</span></div></footer>
+</div>`;
+}
+function fxBagla() {
+  $$('[data-fxk]', app).forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.fxk); if (t) t.scrollIntoView({ behavior: 'smooth', block: b.dataset.fxk === 'lf' ? 'center' : 'start' }); });
+}
 async function start() {
   if (!S.sistem || !Object.keys(S.sistem).length) await sistemOxu();
   const { data } = await sb.auth.getSession();
@@ -7520,6 +7598,7 @@ async function pageAdmin(params) {
       <div class="card" style="margin-top:16px;max-width:720px"><h3>Sistem ayarları</h3><p class="muted" style="margin-top:-6px;font-size:13px">Qeydiyyat səhifəsində və abunə xəbərdarlıqlarında görünür.</p>
         <form id="sf"><div class="row2"><div class="field"><label class="f">Əlaqə telefonu</label><input class="in" name="elaqe_telefon" value="${esc(sis.elaqe_telefon || '')}"></div>
         <div class="field"><label class="f">WhatsApp nömrəsi (994…)</label><input class="in" name="elaqe_whatsapp" value="${esc(sis.elaqe_whatsapp || '')}"></div></div>
+        <div class="field"><label class="f">Əlaqə e-poçtu (giriş səhifəsində göstərilir)</label><input class="in" type="email" name="elaqe_email" value="${esc(sis.elaqe_email || '')}"></div>
         <div class="row2"><div class="field"><label class="f">Qiymət (məs. "ayda 20 ₼")</label><input class="in" name="qiymet" value="${esc(sis.qiymet || '')}"></div>
         <div class="field"><label class="f">Pulsuz sınaq (gün)</label><input class="in" type="number" min="0" name="sinaq_gun" value="${esc(sis.sinaq_gun || '14')}"></div></div>
         <button class="btn primary">Yadda saxla</button></form></div>`;
@@ -7569,7 +7648,8 @@ async function pageAdmin(params) {
     });
     $('#sf').onsubmit = async e => {
       e.preventDefault(); const f = e.target;
-      try { for (const k of ['elaqe_telefon', 'elaqe_whatsapp', 'qiymet', 'sinaq_gun']) if ((sis[k] || '') !== f[k].value.trim()) await q(sb.from('sistem').update({ deyer: f[k].value.trim() }).eq('acar', k));
+      try { for (const k of ['elaqe_telefon', 'elaqe_whatsapp', 'elaqe_email', 'qiymet', 'sinaq_gun']) if ((sis[k] || '') !== f[k].value.trim()) {
+          if (k in sis) await q(sb.from('sistem').update({ deyer: f[k].value.trim() }).eq('acar', k)); else await q(sb.from('sistem').insert({ acar: k, deyer: f[k].value.trim() })); }
         await sistemOxu(); toast('Yadda saxlanıldı'); } catch (er) { fail(er); }
     };
   };
