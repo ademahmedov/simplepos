@@ -2818,14 +2818,25 @@ function bankBagla(root, x) {
   if (!document.getElementById('bankl')) { const d = document.createElement('datalist'); d.id = 'bankl'; d.innerHTML = BANKLAR.map(b => `<option value="${esc(b.ad)}">`).join(''); document.body.appendChild(d); }
   const el = k => x[k] && root.querySelector(x[k]);
   if (el('ad')) el('ad').setAttribute('list', 'bankl');
-  const doldur = b => { if (!b) return; [['ad', b.ad], ['kod', b.kod], ['voen', b.voen], ['swift', b.swift], ['mh', b.mh]].forEach(([k, v]) => { const e = el(k); if (e && !e.disabled && e.value !== v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }); };
-  if (el('iban')) el('iban').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.replace(/\s/g, ''); if (v.length < 8) return;
+  let auto = null;   // proqramın sonuncu dəfə avtomatik doldurduğu bank
+  { const k = el('kod') && el('kod').value.trim(), b0 = k && bankTap(k); if (b0 && (!el('ad') || el('ad').value === b0.ad)) auto = b0; }
+  const yaz = (k, v) => { const e = el(k); if (e && !e.disabled && e.value !== v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } };
+  const ipucu = (k, t) => { const e = el(k); if (!e) return; let h = e.parentNode.querySelector('.bank-ip'); if (!t) { if (h) h.remove(); return; }
+    if (!h) { h = document.createElement('div'); h.className = 'bank-ip cell-sub'; h.style.marginTop = '3px'; e.parentNode.appendChild(h); } h.textContent = t; };
+  const doldur = (b, saxla) => { if (!b) return; [['ad', b.ad], ['kod', b.kod], ['voen', b.voen], ['swift', b.swift], ['mh', b.mh]].forEach(([k, v]) => { if (k !== saxla) yaz(k, v); }); auto = b; };
+  // səhv kod/IBAN yazılanda əvvəlki avtomatik məlumat qalmasın — yalnız proqramın doldurduğu xanalar təmizlənir
+  const temizle = saxla => { if (!auto) return; ['ad', 'kod', 'voen', 'swift', 'mh'].forEach(k => { const e = el(k); if (k !== saxla && e && e.value === String(auto[k] || '')) yaz(k, ''); }); auto = null; };
+  if (el('iban')) el('iban').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.replace(/\s/g, '').toUpperCase();
+    if (v.length < 8) { ipucu('iban', ''); return; }
     let b = bankTap(v); const k = el('kod') && el('kod').value.trim(), fb = k && bankTap(k);
     if (b && fb && fb.swift === b.swift) b = fb;   // filial kodu artıq yazılıbsa, saxlanılır
-    doldur(b); });
-  if (el('ad')) el('ad').addEventListener('change', e => { if (e.isTrusted) doldur(BANKLAR.find(b => b.ad === e.target.value.trim())); });
-  if (el('kod')) el('kod').addEventListener('input', e => { if (e.isTrusted && /^\d{6}$/.test(e.target.value.trim())) doldur(bankTap(e.target.value.trim())); });
-  if (el('swift')) el('swift').addEventListener('input', e => { if (e.isTrusted && e.target.value.trim().length >= 8) doldur(bankTap(e.target.value.trim())); });
+    if (b) { ipucu('iban', ''); if (!auto || auto.kod !== b.kod || auto.ad !== b.ad) doldur(b, 'iban'); }
+    else { ipucu('iban', /^AZ\d{2}[A-Z]{4}/.test(v) ? `"${v.slice(4, 8)}" kodlu bank siyahıda yoxdur — bank məlumatlarını əl ilə yazın` : ''); temizle('iban'); } });
+  if (el('kod')) el('kod').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.trim();
+    if (!/^\d{6}$/.test(v)) { ipucu('kod', ''); temizle('kod'); return; }
+    const b = bankTap(v); if (b) { ipucu('kod', ''); doldur(b, 'kod'); } else { ipucu('kod', 'Bu kod siyahıda tapılmadı — yoxlayın və ya məlumatları əl ilə yazın'); temizle('kod'); } });
+  if (el('swift')) el('swift').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.trim(); if (v.length < 8) return; const b = bankTap(v); if (b && (!auto || auto.swift !== b.swift)) doldur(b, 'swift'); });
+  if (el('ad')) el('ad').addEventListener('change', e => { if (e.isTrusted) { const b = BANKLAR.find(b => b.ad === e.target.value.trim()); if (b) doldur(b, 'ad'); } });
 }
 function bankHesabForm(h) {
   const m = modal(h ? 'Bank hesabını düzəlt' : 'Yeni bank hesabı', `<form id="bf">
