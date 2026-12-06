@@ -2760,7 +2760,7 @@ async function pageBank(params) {
   $('.topbar .sub').textContent = `Cəmi qalıq: ${man(H.reduce((a, x) => a + (x.h.valyuta === 'AZN' ? x.qaliq : 0), 0))}`;
   $('#page').innerHTML = `<div class="bank-kartlar">${H.map(x => `<a class="bank-kart ${x === cari ? 'on' : ''} ${/^Kassa/.test(x.h.bank) ? 'kassa' : ''}" href="#/${dep ? 'depozit' : 'bank'}?h=${x.h.id}"><small>${/^Kassa/.test(x.h.bank) ? '💵 ' : ''}${esc(x.h.bank)}${x.h.edv_depozit ? ' · ƏDV depozit' : ''}</small>
       <b>${fmt(x.qaliq, 2)} ${esc(x.h.valyuta)}</b><span class="muted">${esc(x.h.hesab_no || '')}</span></a>`).join('')}</div>
-    <div class="card" style="padding:0;margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0"><h3 style="margin:0">${esc(cari.h.bank)} — çıxarış</h3>${w ? '<button class="btn sm" id="bhed">Hesabı düzəlt</button>' : ''}</div>
+    <div class="card" style="padding:0;margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0"><h3 style="margin:0">${esc(cari.h.bank)} — çıxarış</h3><span style="display:flex;gap:6px">${/^Kassa/.test(cari.h.bank) ? '' : '<button class="btn sm" id="bhrk">Rekvizitlər</button>'}${w ? '<button class="btn sm" id="bhed">Hesabı düzəlt</button>' : ''}</span></div>
     ${cari.l.length ? `<table class="t"><thead><tr><th>Tarix</th><th>Kateqoriya</th><th>Kontragent</th><th>Təyinat</th><th class="n">Mədaxil</th><th class="n">Məxaric</th><th class="n">Qalıq</th></tr></thead><tbody>
       <tr><td></td><td colspan="5" class="muted">İlkin qalıq${cari.h.ilkin_tarix ? ' — ' + fd(cari.h.ilkin_tarix) : ''}</td><td class="n">${fmt(cari.h.ilkin_qaliq, 2)}</td></tr>
       ${cari.l.map((x, i) => `<tr class="${x.em && w ? 'click' : ''}" data-bi="${i}"><td>${fd(x.t)}</td><td>${esc(x.kat || '')}</td><td>${esc(x.kontr || '')}</td><td>${esc(x.tey || '')}</td>
@@ -2769,6 +2769,12 @@ async function pageBank(params) {
       : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>
     <p class="muted" style="font-size:12.5px">Bank hesabı göstərilmiş qaimə-faktura ödənişləri çıxarışda avtomatik əks olunur.</p>`;
   if ($('#bhed')) $('#bhed').onclick = () => bankHesabForm(cari.h);
+  if ($('#bhrk')) $('#bhrk').onclick = async () => { const A = await ayarlar(), R = bhRekv(A, cari.h.id), h = cari.h;
+    const L = [['Hesab sahibi', A.firma_adi || S.magaza.ad], ['VÖEN', A.firma_voen], ['Hesab (IBAN)', h.hesab_no], ['Valyuta', h.valyuta], ['Bank', h.bank], ['Bank kodu', R.kod], ['Bankın VÖEN-i', R.voen], ['SWIFT', R.swift], ['Müxbir hesab', R.mh]].filter(x => x[1]);
+    const m = modal('Bank rekvizitləri', `<table class="t"><tbody>${L.map(([k, v]) => `<tr><td class="muted" style="width:150px">${k}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table>
+      ${!R.kod && !R.swift ? '<div class="cell-sub" style="margin-top:8px">Bank kodu, SWIFT və müxbir hesab yazılmayıb — "Hesabı düzəlt" ilə əlavə edin.</div>' : ''}`,
+      '<button class="btn" data-close>Bağla</button><button class="btn primary" id="rkop">Kopyala</button>');
+    $('#rkop', m).onclick = () => { navigator.clipboard && navigator.clipboard.writeText(L.map(([k, v]) => `${k}: ${v}`).join('\n')); toast('Rekvizitlər kopyalandı'); }; };
   $$('[data-bi]').forEach(tr => tr.onclick = () => { const x = cari.l[+tr.dataset.bi]; if (x.em && w) bankEmForm(x.em, cari.h.id); });
 }
 /* ---------- Azərbaycan bankları: kod, VÖEN, SWIFT, müxbir hesab ----------
@@ -2840,23 +2846,39 @@ function bankBagla(root, x) {
   if (el('swift')) el('swift').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.trim(); if (v.length < 8) return; const b = bankTap(v); if (b && (!auto || auto.swift !== b.swift)) doldur(b, 'swift'); });
   if (el('ad')) el('ad').addEventListener('change', e => { if (e.isTrusted) { const b = BANKLAR.find(b => b.ad === e.target.value.trim()); if (b) doldur(b, 'ad'); } });
 }
-function bankHesabForm(h) {
-  const m = modal(h ? 'Bank hesabını düzəlt' : 'Yeni bank hesabı', `<form id="bf">
-    <div class="row2"><div class="field"><label class="f">Bank</label><input class="in" name="b" value="${esc(h && h.bank || '')}" required placeholder="məs. Kapital Bank"></div>
-      <div class="field"><label class="f">Hesab nömrəsi (IBAN)</label><input class="in" name="n" value="${esc(h && h.hesab_no || '')}"></div></div>
-    <div class="row3"><div class="field"><label class="f">Valyuta</label><select class="in" name="v">${['AZN', 'USD', 'EUR', 'RUB', 'TRY'].map(x => `<option ${(h ? h.valyuta : 'AZN') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+// Bank hesabının tam rekvizitləri (kod, VÖEN, SWIFT, müxbir hesab, filial) — ayarlar: bh:<hesab id>
+const bhRekv = (A, id) => { try { return JSON.parse(A['bh:' + id] || '{}'); } catch (_) { return {}; } };
+async function bankHesabForm(h) {
+  const A = await ayarlar(), R = h ? bhRekv(A, h.id) : {}, kassa = h && /^Kassa/.test(h.bank);
+  const m = modal(h ? (kassa ? 'Kassanı düzəlt' : 'Bank hesabını düzəlt') : 'Yeni bank hesabı', `<form id="bf">
+    <div class="field"><label class="f">Hesab nömrəsi (IBAN)</label><input class="in" name="n" value="${esc(h && h.hesab_no || '')}" placeholder="AZ00XXXX0000000000000000000" autocomplete="off"></div>
+    ${kassa ? '' : `<div class="row2"><div class="field"><label class="f">Bank kodu</label><input class="in" name="kod" value="${esc(R.kod || '')}" inputmode="numeric" placeholder="6 rəqəm"></div>
+      <div class="field"><label class="f">Bankın VÖEN-i</label><input class="in" name="voen" value="${esc(R.voen || '')}" inputmode="numeric"></div></div>`}
+    <div class="field"><label class="f">${kassa ? 'Ad' : 'Bank (filialı ilə)'}</label><input class="in" name="b" value="${esc(h && h.bank || '')}" required placeholder="məs. Kapital Bank ASC"></div>
+    ${kassa ? '' : `<div class="row2"><div class="field"><label class="f">SWIFT</label><input class="in" name="swift" value="${esc(R.swift || '')}" autocomplete="off"></div>
+      <div class="field"><label class="f">Müxbir hesab</label><input class="in" name="mh" value="${esc(R.mh || '')}" autocomplete="off"></div></div>`}
+    <div class="row3"><div class="field"><label class="f">Valyuta</label><select class="in" name="v">${['AZN', 'USD', 'EUR', 'RUB', 'TRY', 'GBP'].map(x => `<option ${(h ? h.valyuta : 'AZN') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label class="f">İlkin qalıq</label><input class="in" type="number" step="0.01" name="q" value="${h ? h.ilkin_qaliq : 0}"></div>
       <div class="field"><label class="f">Qalıq tarixi</label><input class="in" type="date" name="t" value="${h && h.ilkin_tarix || ''}"></div></div>
-    <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" name="d" ${h && h.edv_depozit ? 'checked' : ''}> ƏDV depozit hesabıdır</label>
-    ${h ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="a" ${h.aktiv ? 'checked' : ''}> Aktivdir</label>` : ''}</form>`,
+    ${kassa ? '' : `<label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" name="d" ${h && h.edv_depozit ? 'checked' : ''}> ƏDV depozit hesabıdır</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" name="esas" ${h && A.iban && A.iban === h.hesab_no ? 'checked' : ''}> Şirkətin əsas hesabıdır (rekvizitlərdə, müqavilə və hesab-fakturalarda göstərilsin)</label>`}
+    ${h ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="a" ${h.aktiv ? 'checked' : ''}> Aktivdir</label>` : ''}</form>
+    ${kassa ? '' : '<div class="cell-sub" style="margin-top:8px">IBAN, bank kodu və ya SWIFT yazılanda bankın digər məlumatları Mərkəzi Bankın siyahısından avtomatik doldurulur.</div>'}`,
     `${h ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#bf', m);
-  bankBagla(f, { ad: '[name=b]', iban: '[name=n]' });
+  if (!kassa) bankBagla(f, { ad: '[name=b]', iban: '[name=n]', kod: '[name=kod]', voen: '[name=voen]', swift: '[name=swift]', mh: '[name=mh]' });
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
-    const v = { bank: f.b.value.trim(), hesab_no: f.n.value.trim() || null, valyuta: f.v.value, ilkin_qaliq: r2(f.q.value), ilkin_tarix: f.t.value || null, edv_depozit: f.d.checked };
+    const v = { bank: f.b.value.trim(), hesab_no: f.n.value.trim().replace(/\s/g, '').toUpperCase() || null, valyuta: f.v.value, ilkin_qaliq: r2(f.q.value), ilkin_tarix: f.t.value || null, edv_depozit: !!(f.d && f.d.checked) };
+    if (kassa) v.hesab_no = f.n.value.trim() || h.hesab_no;
+    if (v.hesab_no && /^AZ/.test(v.hesab_no) && v.hesab_no.length !== 28) return toast('Azərbaycan IBAN-ı 28 simvoldan ibarət olmalıdır');
     if (h) v.aktiv = f.a.checked;
-    try { if (h) await q(sb.from('bank_hesablari').update(v).eq('id', h.id)); else await q(sb.from('bank_hesablari').insert(v)); S.cache.bh = null; closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
+    try {
+      const row = h ? (await q(sb.from('bank_hesablari').update(v).eq('id', h.id).select()))[0] || h : await q(sb.from('bank_hesablari').insert(v).select().single());
+      if (!kassa) { const rk = { kod: f.kod.value.trim(), voen: f.voen.value.trim(), swift: f.swift.value.trim().toUpperCase(), mh: f.mh.value.trim().replace(/\s/g, '').toUpperCase() };
+        await ayarYaz(A, 'bh:' + row.id, JSON.stringify(rk));
+        if (f.esas.checked) { for (const [k, val] of [['bank_adi', v.bank], ['iban', v.hesab_no || ''], ['bank_kod', rk.kod], ['bank_voen', rk.voen], ['bank_swift', rk.swift], ['bank_mh', rk.mh]]) await ayarYaz(A, k, val); } }
+      S.cache.bh = null; S.cache.ayar = null; closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Hesab və onun əməliyyatları silinsin?')) return;
     try { await q(sb.from('bank_hesablari').delete().eq('id', h.id)); S.cache.bh = null; closeModal(); location.hash = '#/bank'; } catch (er) { fail(er); } };
