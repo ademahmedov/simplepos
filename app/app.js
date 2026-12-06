@@ -687,6 +687,8 @@ function shell(active, title, sub, tools, body) {
   </div>`;
   const out = async () => { await sb.auth.signOut(); S.user = null; S.magaza = null; S.cache = {}; YOL.length = 0; history.replaceState(null, '', SAYT()); loginView(); };
   $('#out').onclick = out; $('#out2').onclick = out;
+  { const w_ = $('.side .who'); if (w_ && !document.body.classList.contains('br-ledgera')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'whotema'; b.style.marginLeft = '6px'; b.textContent = 'Görünüş';
+      w_.appendChild(b); b.onclick = () => { const d = lgMenyu(b, temaSecHtml()); if (d) { d.style.minWidth = '300px'; temaBagla(d); const r = b.getBoundingClientRect(); d.style.top = Math.max(8, r.top - d.offsetHeight - 6 + window.scrollY) + 'px'; } }; } }
   $('#geri').onclick = geri;
   if ($('#admgeri')) $('#admgeri').onclick = adminPaneleQayit;
   document.body.classList.toggle('muh', !!BREND || muhFirma());
@@ -706,9 +708,19 @@ function lgUst() {
   const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
   return `<div class="lg-ust no-print"><div class="lg-axtar">${AXTAR}<input id="lgax" placeholder="Bölmə axtar…" autocomplete="off"><div class="lg-pop" id="lgaxn" hidden></div></div><span style="flex:1"></span>
     ${S.magaza ? `<span class="mpill ${S.aktiv ? 'ok' : 'xeta'}">${S.magaza.dayandirilib ? 'Dayandırılıb' : S.aktiv ? `Abunə: ${S.qalan} gün` : 'Abunə bitib'}</span>${muhFirma() ? '<button class="btn sm" id="lgkart">Şirkət kartı</button>' : ''}` : ''}
+    <button type="button" class="lg-zeng" id="lgtema" title="Görünüş: Gündüz, Gecə, Şüşə" aria-label="Görünüşü dəyiş" style="border:0;background:none;cursor:pointer">${TEMA_IKON}</button>
     ${S.magaza && muhFirma() ? `<a class="lg-zeng" href="#/xeber" title="Xəbərdarlıqlar">${ZENG}<i id="lgzs" ${say ? '' : 'hidden'}>${say}</i></a>` : ''}
     <button class="lg-user" id="lguser" type="button"><span class="lg-ini">${esc(basHerf(S.ad))}</span><div><b>${esc(S.ad)}</b><small>${S.admin && !S.magaza ? 'Super admin' : S.magaza && S.magaza.sahib_id === S.user.id ? 'Şirkət sahibi' : VEZIFE_AD[S.rol] || ''}</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>`;
 }
+/* ---------- Görünüş mövzusu: Gündüz / Gecə / Şüşə / Klassik ---------- */
+const TEMALAR = [['gunduz', 'Gündüz'], ['gece', 'Gecə'], ['suse', 'Şüşə'], ['klassik', 'Klassik']];
+const TEMA_RENG = { gunduz: '#f5f6fb', gece: '#070816', suse: '#1b1145', klassik: '#0f2c56' };
+function temaCari() { try { return localStorage.getItem('tema') || 'gunduz'; } catch (_) { return 'gunduz'; } }
+function temaSec(t) { if (!TEMA_RENG[t]) t = 'gunduz'; document.documentElement.dataset.tema = t; try { localStorage.setItem('tema', t); } catch (_) {}
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = TEMA_RENG[t]; }
+const temaSecHtml = () => `<div class="lg-dd-bas" style="padding-bottom:2px"><small>Görünüş</small></div><div class="tm-sec">${TEMALAR.map(([k, a]) => `<button type="button" data-tm="${k}" class="${temaCari() === k ? 'on' : ''}"><i class="tm-${k}"></i>${a}</button>`).join('')}</div>`;
+const temaBagla = d => $$('[data-tm]', d).forEach(b => b.onclick = e => { e.stopPropagation(); temaSec(b.dataset.tm); $$('[data-tm]', d).forEach(x => x.classList.toggle('on', x === b)); });
+const TEMA_IKON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 function lgMenyu(btn, html) {
   // eyni düyməyə təkrar basanda menyu bağlanır
   const acan = lgMenyu.acan; $$('.lg-dd').forEach(x => x.remove()); lgMenyu.acan = null;
@@ -742,6 +754,7 @@ function lgBagla() {
   // mobil: "Çıxış" əvəzinə istifadəçi menyusu
   const o2 = $('#out2'); if (o2) { o2.innerHTML = `<span class="lg-ini">${esc(basHerf(S.ad))}</span>`; o2.classList.add('lg-mav'); o2.onclick = e => { e.stopPropagation(); userMenyu(o2); }; }
   $('#lguser').onclick = () => userMenyu($('#lguser'));
+  if ($('#lgtema')) $('#lgtema').onclick = () => { const d = lgMenyu($('#lgtema'), temaSecHtml()); if (d) { d.style.minWidth = '300px'; temaBagla(d); } };
   function userMenyu(btn) {
     const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
     const d = lgMenyu(btn, `<div class="lg-dd-bas"><b>${esc(S.ad)}</b><small>${esc(girisAd(S.user.email))}</small></div>
@@ -751,6 +764,7 @@ function lgBagla() {
     $('[data-cix]', d).onclick = () => { d.remove(); $('#out').click(); };
     if ($('[data-qur]', d)) $('[data-qur]', d).onclick = () => { d.remove(); proqramQur(); };
     if ($('[data-teh]', d)) $('[data-teh]', d).onclick = () => { d.remove(); tehlukesizlikModal(); };
+    d.insertAdjacentHTML('beforeend', '<hr>' + temaSecHtml()); temaBagla(d);
   }
   const inp = $('#lgax'), pop = $('#lgaxn');
   const yerler = () => [...(S.magaza ? (muhFirma() ? NAV_M : NAV).filter(n => navGorunur(n[0])) : []), ['firmalar', 'Şirkətlər', 'bina']];
@@ -2318,7 +2332,7 @@ async function pageMPanel() {
       ${ki('Əmək haqqı fondu — bu ay', man(sum(eh, 'hesablanan')), `işəgötürən payı ${man(sum(eh, 'dsmf_isveren') + sum(eh, 'issizlik_isveren') + sum(eh, 'tibbi_isveren'))}`)}
       ${ki('Bu ay ödənilib (gələn)', man(sum(od.filter(x => x.istiqamet === 'gelen'), 'mebleg')), `o cümlədən ƏDV ${man(sum(od.filter(x => x.istiqamet === 'gelen'), 'edv'))}`)}</div>
     <div class="pk-iki">
-      <div class="card"><div class="pk-bas"><h3>Aylar üzrə alış və satış</h3><div class="pk-leg"><span><i style="background:#1660d6"></i>Alış (gələn)</span><span><i style="background:#c96a0c"></i>Satış (gedən)</span></div></div>
+      <div class="card"><div class="pk-bas"><h3>Aylar üzrə alış və satış</h3><div class="pk-leg"><span><i class="pk-l1" style="background:#1660d6"></i>Alış (gələn)</span><span><i class="pk-l2" style="background:#c96a0c"></i>Satış (gedən)</span></div></div>
         <div class="pk-chart" id="pkc">${ayQrafik(ayS)}<div class="pk-tip" id="pktip"></div></div>
         <details class="pk-cedvel"><summary>Cədvəl kimi</summary><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Alış</th><th class="n">Satış</th></tr></thead>
           <tbody>${ayS.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n">${fmt(x.al, 2)}</td><td class="n">${fmt(x.sat, 2)}</td></tr>`).join('')}</tbody></table></details></div>
@@ -2347,14 +2361,14 @@ function ayQrafik(ayS) {
   const p10 = 10 ** Math.floor(Math.log10(mx)), adim = [1, 2, 2.5, 5, 10].map(k => k * p10).find(s => mx / s <= 4) || p10 * 10, top = Math.ceil(mx / adim) * adim;
   const y = v => pt + ih - (v / top) * ih, slot = iw / ayS.length, bw = Math.min(16, (slot - 10) / 2);
   const qisa = v => v >= 1e6 ? fmt(v / 1e6, 1) + ' mln' : v >= 1e3 ? fmt(v / 1e3, v >= 1e4 ? 0 : 1) + ' min' : fmt(v, 0);
-  const sut = (x, v, c) => { if (v <= 0) return ''; const yy = y(v), h = pt + ih - yy, r = Math.min(4, h);
-    return `<path d="M${x} ${pt + ih}V${yy + r}Q${x} ${yy} ${x + r} ${yy}H${x + bw - r}Q${x + bw} ${yy} ${x + bw} ${yy + r}V${pt + ih}Z" fill="${c}"/>`; };
+  const sut = (x, v, c, k) => { if (v <= 0) return ''; const yy = y(v), h = pt + ih - yy, r = Math.min(4, h);
+    return `<path class="${k}" d="M${x} ${pt + ih}V${yy + r}Q${x} ${yy} ${x + r} ${yy}H${x + bw - r}Q${x + bw} ${yy} ${x + bw} ${yy + r}V${pt + ih}Z" fill="${c}"/>`; };
   const AY = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'İyn', 'İyl', 'Avq', 'Sen', 'Okt', 'Noy', 'Dek'];
-  let s = `<svg viewBox="0 0 ${W} ${H}" class="pk-svg" role="img" aria-label="Son 12 ay üzrə alış və satış">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="pk-svg" role="img" aria-label="Son 12 ay üzrə alış və satış"><defs><linearGradient id="pkg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient><linearGradient id="pkg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>`;
   for (let v = 0; v <= top + 1e-9; v += adim) s += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#e8edf4' : '#c9d3e0'}"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end" class="pk-ax">${qisa(v)}</text>`;
   ayS.forEach((m, i) => { const x0 = pl + i * slot, c = x0 + slot / 2;
     s += `<rect class="pk-hov" data-pm="${i}" x="${x0 + 2}" y="${pt}" width="${slot - 4}" height="${ih}" rx="6"/>`;
-    s += sut(c - bw - 1, m.al, '#1660d6') + sut(c + 1, m.sat, '#c96a0c');
+    s += sut(c - bw - 1, m.al, '#1660d6', 'pk-b1') + sut(c + 1, m.sat, '#c96a0c', 'pk-b2');
     s += `<text x="${c}" y="${H - 8}" text-anchor="middle" class="pk-ax">${AY[+m.a.slice(5, 7) - 1]}</text>`; });
   return s + '</svg>';
 }

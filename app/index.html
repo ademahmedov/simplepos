@@ -22,9 +22,13 @@
 <div id="modal-root"></div>
 <div id="toast"></div>
 <script>
+/* görünüş mövzusu — səhifə çəkilməzdən əvvəl */
+(function () { var t = 'gunduz'; try { t = localStorage.getItem('tema') || 'gunduz'; } catch (e) {}
+  document.documentElement.dataset.tema = t; var c = { gunduz: '#f5f6fb', gece: '#070816', suse: '#1b1145', klassik: '#0f2c56' }[t];
+  var m = document.querySelector('meta[name=theme-color]'); if (m && c) m.content = c; })();
 /* Yeni versiya həmişə yüklənsin: versiya nömrəsi keşsiz oxunur, fayllar ona görə çağırılır */
 (function () {
-  var V = '165', P = '', d = document;
+  var V = '166', P = '', d = document;
   function yukle(v) {
     var l = d.createElement('link'); l.rel = 'stylesheet'; l.href = P + 'style.css?v=' + v; d.head.appendChild(l);
     ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2', P + 'config.js?v=' + v, P + 'app.js?v=' + v].forEach(function (s) {
