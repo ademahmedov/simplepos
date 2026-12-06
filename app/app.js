@@ -1340,7 +1340,7 @@ async function qaimeYazForm(id) {
       <div class="field"><label class="f">Alıcının VÖEN-i</label><input class="in" name="voen" value="${esc(x ? x.voen : '')}" required maxlength="10" inputmode="numeric" list="ktgl" ${oxu ? 'disabled' : ''}><datalist id="ktgl">${ktg.filter(k => k.voen).map(k => `<option value="${esc(k.voen)}">${esc(qisaAd(k.ad || ''))}</option>`).join('')}</datalist></div>
       <div class="field" style="grid-column:span 2"><label class="f">Alıcının adı</label><input class="in" name="kontragent" value="${esc(x ? x.kontragent || '' : '')}" ${oxu ? 'disabled' : ''}></div></div>
     <div class="row3"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="tarix" value="${x ? x.tarix : today()}" ${oxu ? 'disabled' : ''}></div>
-      <div class="field" style="grid-column:span 2"><label class="f">Əsas qeyd <span class="muted" style="font-weight:400">(paket üçün vacibdir)</span></label><input class="in" name="qeyd" value="${esc(x ? x.qeyd || '' : '')}" placeholder="məs. 01.11.2026 tarixli №1 saylı müqaviləyə əsasən" ${oxu ? 'disabled' : ''}></div></div>
+      <div class="field" style="grid-column:span 2"><label class="f">Əsas qeyd <span class="neg" style="font-weight:400">*</span> <span class="muted" style="font-weight:400">(mütləqdir)</span></label><input class="in" name="qeyd" value="${esc(x ? x.qeyd || '' : '')}" placeholder="məs. 01.11.2026 tarixli №1 saylı müqaviləyə əsasən" ${oxu ? 'disabled' : ''}></div></div>
     <details ${x && (x.qeyd2 || x.obyekt_ad || x.obyekt_kod) ? 'open' : ''}><summary class="muted" style="cursor:pointer;font-size:13px">Əlavə qeyd, obyekt</summary><div class="row3" style="margin-top:8px">
       <div class="field"><label class="f">Əlavə qeyd</label><input class="in" name="qeyd2" value="${esc(x ? x.qeyd2 || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin adı</label><input class="in" name="obyekt_ad" value="${esc(x ? x.obyekt_ad || '' : '')}" ${oxu ? 'disabled' : ''}></div>
@@ -1401,7 +1401,7 @@ async function qaimeYazForm(id) {
     };
     const saxla = async paket => {
       if (!f.reportValidity()) return null;
-      if (paket && !f.qeyd.value.trim()) { toast('"Əsas qeyd" xanası doldurulmayıb. Qeydsiz qaimə paketə daxil edilə bilməz', 5000); f.qeyd.focus(); return null; }
+      if (!f.qeyd.value.trim()) { toast('"Əsas qeyd" xanasını doldurun — qeydsiz qaimə nə yadda saxlanılır, nə də paketlənir', 6000); f.qeyd.classList.add('xeta'); f.qeyd.focus(); f.qeyd.addEventListener('input', () => f.qeyd.classList.remove('xeta'), { once: true }); return null; }
       const voen = f.voen.value.replace(/\D/g, ''); if (voen.length !== 10) { toast('Alıcının VÖEN-i 10 rəqəm olmalıdır'); f.voen.focus(); return null; }
       const L = S_.filter(s => String(s.ad).trim());
       if (!L.length) { toast('Ən azı bir mal sətri yazın'); return null; }
