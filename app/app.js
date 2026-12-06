@@ -2769,6 +2769,51 @@ async function pageBank(params) {
   if ($('#bhed')) $('#bhed').onclick = () => bankHesabForm(cari.h);
   $$('[data-bi]').forEach(tr => tr.onclick = () => { const x = cari.l[+tr.dataset.bi]; if (x.em && w) bankEmForm(x.em, cari.h.id); });
 }
+/* ---------- Azərbaycan bankları: kod, VÖEN, SWIFT, müxbir hesab ----------
+   Mənbə: Azərbaycan Respublikası Mərkəzi Bankı, "Azərbaycan Respublikasında fəaliyyət göstərən maliyyə institutlarının
+   məlumat kitabçası" (2026), AZIPS üzvlərinin rekvizitləri. IBAN-ın 5–8-ci simvolları bankın SWIFT kodunun ilk 4 hərfidir. */
+const BANKLAR = [
+  ['Kapital Bank ASC', '200004', '9900003611', 'AIIBAZ2X', 'AZ37NABZ01350100000000001944'],
+  ['Azərbaycan Beynəlxalq Bankı ASC', '805250', '9900001881', 'IBAZAZ2X', 'AZ03NABZ01350100000000002944'],
+  ['Paşa Bank ASC', '505141', '1700767721', 'PAHAAZ22', 'AZ82NABZ01350100000000071944'],
+  ['AccessBank QSC', '505000', '1400057421', 'ACABAZ22', 'AZ10NABZ01350100000000056944'],
+  ['Unibank KB ASC', '505754', '1300017201', 'UBAZAZ22', 'AZ46NABZ01350100000000015944'],
+  ['Bank Respublika ASC', '505668', '9900001901', 'BRESAZ22', 'AZ80NABZ01350100000000014944'],
+  ['Xalq Bank ASC', '505055', '2000296061', 'HAJCAZ22', 'AZ24NABZ01350100000000067944'],
+  ['Yelo Bank ASC', '507064', '9900014901', 'NICBAZ22', 'AZ98NABZ01350100000000042944'],
+  ['Rabitəbank ASC', '506399', '9900001061', 'RBTAAZ22', 'AZ61NABZ01350100000000006944'],
+  ['Bank of Baku ASC', '506924', '1700038881', 'JBBKAZ22', 'AZ27NABZ01350100000000007944'],
+  ['Expressbank ASC', '505099', '1500031691', 'AZENAZ22', 'AZ11NABZ01350100000000036944'],
+  ['Azərbaycan Sənaye Bankı ASC', '509664', '9900007981', 'CAPNAZ22', 'AZ12NABZ01350100000000016944'],
+  ['Yapı Kredi Bank Azərbaycan QSC', '509987', '9900009021', 'KABAAZ22', 'AZ51NABZ01350100000000012944'],
+  ['Bank VTB (Azərbaycan) ASC', '506623', '1400117231', 'VTBAAZ22', 'AZ15NABZ01350100000000053944'],
+  ['Turanbank ASC', '507462', '1300016391', 'TURAAZ22', 'AZ26NABZ01350100000000027944'],
+  ['Premium Bank ASC', '507473', '9900006241', 'AZALAZ22', 'AZ70NABZ01350100000000020944'],
+  ['Azər-Türk Bank ASC', '507699', '9900006111', 'AZRTAZ22', 'AZ02NABZ01350100000000022944'],
+  ['Bank Avrasiya ASC', '505129', '1700792251', 'AVRAAZ22', 'AZ48NABZ01350100000000072944'],
+  ['AFB Bank ASC', '503217', '1301703781', 'AZFIAZ22', 'AZ81NABZ01350100000000091944'],
+  ['Ziraat Bank Azərbaycan ASC', '512372', '1303953611', 'TCZBAZ22', 'AZ42NABZ01350100000000095944'],
+  ['Bank Melli İran Bakı filialı', '509761', '1300036291', 'MELIAZ22', 'AZ74NABZ01350100000000037944']]
+  .map(([ad, kod, voen, swift, mh]) => ({ ad, kod, voen, swift, mh }));
+const bankSade = t => azLow(String(t || '')).replace(/["“”«»]/g, '').replace(/\b(asc|qsc|kb|ojsc|cjsc|bank|bankı|banki)\b/g, '').replace(/[^a-zəöüğıçş0-9]/g, '');
+function bankTap(t) {
+  t = String(t || '').trim(); if (!t) return null;
+  const iban = t.replace(/\s/g, '').toUpperCase();
+  if (/^AZ\d{2}[A-Z]{4}/.test(iban)) return BANKLAR.find(b => b.swift.startsWith(iban.slice(4, 8))) || null;
+  if (/^\d{6}$/.test(t)) return BANKLAR.find(b => b.kod === t) || null;
+  if (/^[A-Z]{6}[A-Z0-9]{2,5}$/i.test(t)) return BANKLAR.find(b => b.swift.slice(0, 6) === t.slice(0, 6).toUpperCase()) || null;
+  const s0 = bankSade(t); return s0.length >= 3 ? BANKLAR.find(b => bankSade(b.ad) === s0) || BANKLAR.find(b => bankSade(b.ad).startsWith(s0)) || null : null;
+}
+// Bank xanalarını birləşdir: IBAN və ya bank adı yazılanda kod, VÖEN, SWIFT və müxbir hesab özü dolur.
+// x = { iban, ad, kod, voen, swift, mh } — hər biri xananın selektoru (olmayanlar buraxıla bilər)
+function bankBagla(root, x) {
+  if (!document.getElementById('bankl')) { const d = document.createElement('datalist'); d.id = 'bankl'; d.innerHTML = BANKLAR.map(b => `<option value="${esc(b.ad)}">`).join(''); document.body.appendChild(d); }
+  const el = k => x[k] && root.querySelector(x[k]);
+  if (el('ad')) el('ad').setAttribute('list', 'bankl');
+  const doldur = b => { if (!b) return; [['ad', b.ad], ['kod', b.kod], ['voen', b.voen], ['swift', b.swift], ['mh', b.mh]].forEach(([k, v]) => { const e = el(k); if (e && !e.disabled && e.value !== v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }); };
+  if (el('iban')) el('iban').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.replace(/\s/g, ''); if (v.length >= 8) doldur(bankTap(v)); });
+  if (el('ad')) el('ad').addEventListener('change', e => { if (e.isTrusted) doldur(BANKLAR.find(b => b.ad === e.target.value.trim())); });
+}
 function bankHesabForm(h) {
   const m = modal(h ? 'Bank hesabını düzəlt' : 'Yeni bank hesabı', `<form id="bf">
     <div class="row2"><div class="field"><label class="f">Bank</label><input class="in" name="b" value="${esc(h && h.bank || '')}" required placeholder="məs. Kapital Bank"></div>
@@ -2780,6 +2825,7 @@ function bankHesabForm(h) {
     ${h ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="a" ${h.aktiv ? 'checked' : ''}> Aktivdir</label>` : ''}</form>`,
     `${h ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#bf', m);
+  bankBagla(f, { ad: '[name=b]', iban: '[name=n]' });
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
     const v = { bank: f.b.value.trim(), hesab_no: f.n.value.trim() || null, valyuta: f.v.value, ilkin_qaliq: r2(f.q.value), ilkin_tarix: f.t.value || null, edv_depozit: f.d.checked };
@@ -4779,6 +4825,7 @@ async function pageMuqRed(id, params) {
       else if (k === 'biz') d.biz = el.selectedIndex === 1 ? 'B' : 'A'; else if (k.startsWith('o_')) d.onlar[k.slice(2)] = v.trim(); else if (k.startsWith('f_')) d.f[k.slice(2)] = v; });
       $$('[data-e]').forEach(el => { const [i, s] = el.dataset.e.split(':'); d.el[+i][s] = s === 'miqdar' || s === 'qiymet' ? el.value.replace(/\s/g, '').replace(',', '.') : el.value; }); };
     $$('[data-k],[data-e]').forEach(el => el.addEventListener('input', () => { oxu(); clearTimeout(yaz.t); yaz.t = setTimeout(on, 250); }));
+    bankBagla(document, { iban: '[data-k="o_hh"]', ad: '[data-k="o_bank"]', kod: '[data-k="o_bank_kod"]', voen: '[data-k="o_bank_voen"]', swift: '[data-k="o_swift"]', mh: '[data-k="o_mh"]' });
     if ($('#mqkn')) $('#mqkn').onchange = e => { const v = e.target.value.split(' — ')[0].trim(), k = kont.find(x => (x.voen || '') === v || azLow(x.ad) === azLow(e.target.value)); if (!k) return;
       const kohne = hamisi.filter(x => x.voen === k.voen && x.data && x.data.onlar).sort((a, b) => b.id - a.id)[0];
       d.onlar = { ...(kohne ? kohne.data.onlar : {}), ad: (kohne && kohne.data.onlar.ad) || k.ad, voen: k.voen || '', unvan: (kohne && kohne.data.onlar.unvan) || k.unvan || '', telefon: (kohne && kohne.data.onlar.telefon) || k.telefon || '', hh: (kohne && kohne.data.onlar.hh) || k.hesab || '' };
@@ -7828,6 +7875,7 @@ async function pageAyarlar(params) {
         S.magaza.ad = f.ad.value.trim(); S.magaza.sahe = f.sahe.value; S.magaza.telefon = f.tel.value.trim(); S.firmalar.forEach(x => { if (x.id === S.magaza.id) x.ad = S.magaza.ad; }); toast('Yadda saxlanıldı'); route(); } catch (er) { fail(er); }
     };
   }
+  if ($('#rf') && w) bankBagla($('#rf'), { iban: '[name=iban]', ad: '[name=bank_adi]', kod: '[name=bank_kod]', voen: '[name=bank_voen]', swift: '[name=bank_swift]', mh: '[name=bank_mh]' });
   if ($('#rf') && w) $('#rf').onsubmit = async e => { e.preventDefault(); const f = e.target;
     try { for (const el of f.elements) if (el.name) await ayarYaz(A, el.name, el.value.trim()); S.cache = {}; toast('Rekvizitlər yadda saxlanıldı'); } catch (er) { fail(er); } };
   if ($('#kartac')) $('#kartac').onclick = e => { e.preventDefault(); sirketKarti().catch(fail); };
