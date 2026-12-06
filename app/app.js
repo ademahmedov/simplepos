@@ -167,7 +167,9 @@ function modal(title, body, foot, wide) {
     <div class="mh"><h3>${title}</h3><button class="x" data-close>×</button></div>
     <div class="mb">${body}</div>${foot ? `<div class="mf">${foot}</div>` : ''}</div></div>`;
   const ov = $('.overlay', root);
-  temizle(true);
+  temizle(true); document.body.classList.add('modal-acik');
+  // telefonda geniş cədvəllər pəncərədən çıxmasın — öz içində sağa-sola sürüşsün
+  $$('.mb table', root).forEach(t => { if (t.closest('.tbl-wrap,.m-tbl')) return; const r = t.rows[0]; if (r && r.cells.length <= 2) t.classList.add('kv'); const w = document.createElement('div'); w.className = 'm-tbl'; t.parentNode.insertBefore(w, t); w.appendChild(t); });
   ov.addEventListener('mousedown', e => { if (e.target === ov) modalBagla(); });
   $$('[data-close]', root).forEach(b => b.onclick = modalBagla);
   return $('.modal', root);
@@ -191,7 +193,7 @@ function sorus(msg, o = {}) {
   });
 }
 const tesdiq = (msg, o) => sorus(msg, o);
-function closeModal() { $('#modal-root').innerHTML = ''; temizle(true); }
+function closeModal() { $('#modal-root').innerHTML = ''; temizle(true); document.body.classList.remove('modal-acik'); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-root').innerHTML) modalBagla(); });
 
 /* ---------------- giriş / qeydiyyat ---------------- */
