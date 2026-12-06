@@ -4344,7 +4344,7 @@ function sozle(n) {
   if (n) s.push(uc(n));
   return s.join(' ');
 }
-const manatSoz = v => { const t = Math.round(num(v) * 100), m = Math.floor(t / 100), q = t % 100; const s = sozle(m); return `${s[0].toUpperCase() + s.slice(1)} manat, ${String(q).padStart(2, '0')} qəpik`; };
+const manatSoz = v => { const t = Math.round(num(v) * 100), m = Math.floor(t / 100), q = t % 100; const s = sozle(m); return `${s[0].toLocaleUpperCase('az') + s.slice(1)} manat, ${String(q).padStart(2, '0')} qəpik`; };
 // "2026-cı il" şəkilçisi — rəqəmin oxunuşunun son sözünə görə
 function ilSekilci(y) {
   y = +y; const b = y % 10, o = Math.floor(y % 100 / 10);
@@ -4887,9 +4887,10 @@ async function pageKontragent(params) {
     d.innerHTML = `<div class="seg" id="kist">${[['gelen', 'Təchizatçılar (531)'], ['geden', 'Alıcılar (211)']].map(([k, t]) => `<button data-i="${k}" class="${k === ist ? 'on' : ''}">${t}</button>`).join('')}</div>
 <select class="in" id="kay" style="width:auto">${tamAy ? '' : '<option value="" selected>Tarix aralığı</option>'}${ayOpt(tamAy ? ay : '')}</select>
     <span class="dovr" style="margin:0"><input class="in" type="date" id="kda" value="${ay}"><span>—</span><input class="in" type="date" id="kdb" value="${son}"></span>
-    ${canWrite() ? '<button class="btn" id="kilkin">İlkin qalıqlar</button>' : ''}<button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`;
+    ${canWrite() ? '<button class="btn" id="kilkin">İlkin qalıqlar</button>' : ''}<button class="btn" id="kuzla">${ico('doc')}Üzləşmə aktı</button><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`;
     pg.parentElement.insertBefore(d, pg); }
   if ($('#kilkin')) $('#kilkin').onclick = () => ilkinQaliqlar(ist);
+  $('#kuzla').onclick = () => uzlesmeAkti('', '');
   const go = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); location.hash = '#/kontragent?' + p; };
   const dovr = (x, y, hansi) => { if (!x || !y) return; if (y < x) { if (hansi === 'b') x = ayBasi(y); else y = ayinSonu(ayBasi(x)); } const p = new URLSearchParams(params); p.delete('ay'); p.set('a', x); p.set('b', y); location.hash = '#/kontragent?' + p; };
   $('#kay').onchange = e => { if (e.target.value) dovr(e.target.value, ayinSonu(e.target.value)); };
@@ -4925,6 +4926,69 @@ async function pageKontragent(params) {
       : `<div class="card empty">${ist === 'gelen' ? 'Gələn qaimə yoxdur — Qaimələr bölməsində "İdxal: gələn" ilə yükləyin.' : 'Gedən qaimə yoxdur.'}</div>`}`;
   $$('#kf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
   $$('[data-kv]').forEach(tr => tr.onclick = () => { const o = L.find(z => z.voen === tr.dataset.kv); kontragentAyAy(ist, o.voen, o.ad, ayBasi(ay)); });
+}
+/* ---------- Qarşılıqlı hesablaşmaların üzləşdirilməsi aktı ----------
+   Bizim tərəfdən: Debet — kontragentin bizə borcunu artırır (gedən qaimə, ona etdiyimiz ödəniş),
+   Kredit — azaldır (gələn qaimə, ondan aldığımız ödəniş). Saldo > 0: kontragent bizə borcludur; < 0: biz ona borcluyuq. */
+async function uzlesmeHesabla(voen, a, b) {
+  const [qm, od] = await Promise.all([all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,tarix,esas,edv,edvsiz,qaytarma,ilkin,kontragent').eq('voen', voen).lte('tarix', b).order('tarix').order('id')),
+    all(() => sb.from('v_qaime_odenisleri').select('qaime_id,tarix,mebleg,istiqamet,voen').eq('voen', voen).lte('tarix', b).order('tarix').order('id'))]);
+  const Q = new Map(qm.map(x => [x.id, x]));
+  let ilk = 0; const S2 = [];
+  qm.forEach(x => { const c = r2(num(x.esas) + num(x.edv) + num(x.edvsiz)), d = x.istiqamet === 'geden';
+    if (x.tarix < a) { ilk += d ? c : -c; return; }
+    S2.push({ t: x.tarix, s: x.ilkin ? 'İlkin qalıq' : `${x.qaytarma ? 'Qaytarma qaiməsi' : d ? 'Satış (gedən qaimə)' : 'Alış (gələn qaimə)'} ${[x.seriya, x.nomre].filter(Boolean).join(' ')}`.trim(), d: d ? c : 0, k: d ? 0 : c }); });
+  od.forEach(p => { const m = r2(num(p.mebleg)), q0 = Q.get(p.qaime_id), ist = p.istiqamet || (q0 && q0.istiqamet), d = ist === 'gelen';
+    if (p.tarix < a) { ilk += d ? m : -m; return; }
+    S2.push({ t: p.tarix, s: `${d ? 'Ödəniş (bizdən)' : 'Ödəniş (bizə)'}${q0 ? ` — qaimə ${[q0.seriya, q0.nomre].filter(Boolean).join(' ')}` : ''}`, d: d ? m : 0, k: d ? 0 : m }); });
+  S2.sort((x, y) => x.t < y.t ? -1 : x.t > y.t ? 1 : 0);
+  const D = r2(S2.reduce((t, x) => t + x.d, 0)), K = r2(S2.reduce((t, x) => t + x.k, 0)); ilk = r2(ilk);
+  return { ilk, S: S2, D, K, son: r2(ilk + D - K), ad: (qm.find(x => x.kontragent) || {}).kontragent || '' };
+}
+function uzlesmeHtml(R, o) {
+  const biz = o.biz, f = n => Math.abs(n) < 0.005 ? '' : fmt(n, 2), sd = n => n > 0.004 ? [fmt(n, 2), ''] : n < -0.004 ? ['', fmt(-n, 2)] : ['', ''];
+  const [iD, iK] = sd(R.ilk), [sD, sK] = sd(R.son), onlar = esc(o.ad || R.ad || o.voen);
+  const netice = Math.abs(R.son) < 0.005 ? `${fd(o.b)} tarixinə tərəflər arasında borc yoxdur.`
+    : `${fd(o.b)} tarixinə saldo: <b>${fmt(Math.abs(R.son), 2)} manat</b> (${manatSoz(Math.abs(R.son))}).<br>Borclu tərəf: <b>${R.son > 0 ? onlar : esc(biz.ad)}</b>. Kreditor tərəf: <b>${R.son > 0 ? esc(biz.ad) : onlar}</b>.`;
+  const imza = (ad, rehber, muh) => `<td style="width:50%;vertical-align:top;padding-top:6px"><b>${ad}</b><br><br>Rəhbər: ____________ ${esc(soyadIn(rehber || ''))}<br><br>Baş mühasib: ____________ ${esc(soyadIn(muh || ''))}<br><br>M.Y.</td>`;
+  return `<div class="mq-doc uz"><h1>QARŞILIQLI HESABLAŞMALARIN ÜZLƏŞDİRİLMƏSİ AKTI</h1>
+    <p style="text-align:center;margin:0 0 12px">${fd(o.a)} — ${fd(o.b)} dövrü üzrə</p>
+    <p>Biz, aşağıda imza edənlər, bir tərəfdən <b>${esc(biz.ad)}</b> (VÖEN ${esc(biz.voen || '—')}) və digər tərəfdən <b>${onlar}</b> (VÖEN ${esc(o.voen)}),
+      qarşılıqlı hesablaşmaların vəziyyətini üzləşdirərək bu aktı tərtib etdik:</p>
+    <table class="uzt"><thead><tr><th colspan="4">${esc(biz.ad)} məlumatlarına görə, manat</th><th colspan="4">${onlar} məlumatlarına görə, manat</th></tr>
+      <tr><th style="width:11%">Tarix</th><th>Sənəd</th><th style="width:11%">Debet</th><th style="width:11%">Kredit</th><th style="width:9%">Tarix</th><th>Sənəd</th><th style="width:9%">Debet</th><th style="width:9%">Kredit</th></tr></thead>
+    <tbody><tr class="b"><td></td><td>Dövrün əvvəlinə saldo</td><td class="n">${iD}</td><td class="n">${iK}</td><td></td><td></td><td></td><td></td></tr>
+      ${R.S.map(x => `<tr><td>${fd(x.t)}</td><td>${esc(x.s)}</td><td class="n">${f(x.d)}</td><td class="n">${f(x.k)}</td><td></td><td></td><td></td><td></td></tr>`).join('')}
+      <tr class="b"><td></td><td>Dövr üzrə dövriyyə</td><td class="n">${f(R.D)}</td><td class="n">${f(R.K)}</td><td></td><td></td><td></td><td></td></tr>
+      <tr class="b"><td></td><td>Dövrün sonuna saldo</td><td class="n">${sD}</td><td class="n">${sK}</td><td></td><td></td><td></td><td></td></tr></tbody></table>
+    <p>${netice}</p>
+    <table style="width:100%;margin-top:22px;border:0"><tr>${imza(esc(biz.ad), biz.rehber, o.A.bas_muhasib)}${imza(onlar, '', '')}</tr></table></div>`;
+}
+const UZ_CSS = `.uz h1{font-size:15px}.uzt{width:100%;border-collapse:collapse;font-size:11.5px;margin:8px 0 12px}.uzt th,.uzt td{border:1px solid #000;padding:3px 5px;vertical-align:top}.uzt th{background:#f1f1f1;font-weight:600;text-align:center}.uzt td.n{text-align:right;white-space:nowrap}.uzt tr.b td{font-weight:700}`;
+async function uzlesmeAkti(voen, ad) {
+  const il = today().slice(0, 4), kt = await all(() => sb.from('qaimeler').select('voen,kontragent').not('voen', 'is', null).order('kontragent')).catch(() => []);
+  const KT = new Map(); kt.forEach(x => { if (x.voen && !KT.has(x.voen)) KT.set(x.voen, x.kontragent || ''); });
+  const m = modal('Üzləşmə aktı', `<div class="row3"><div class="field" style="grid-column:span 3"><label class="f">Kontragent (VÖEN və ya ad)</label><input class="in" id="uzk" list="uzkl" value="${esc(voen ? `${voen} — ${ad || KT.get(voen) || ''}` : '')}" placeholder="Yazmağa başlayın…"><datalist id="uzkl">${[...KT].map(([v, a]) => `<option value="${esc(v)} — ${esc(a)}">`).join('')}</datalist></div></div>
+    <div class="row2"><div class="field"><label class="f">Dövrün əvvəli</label><input class="in" type="date" id="uza" value="${il}-01-01"></div><div class="field"><label class="f">Dövrün sonu</label><input class="in" type="date" id="uzb" value="${today()}"></div></div>
+    <div id="uzon" style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff;display:none"></div>`,
+    `<button class="btn" data-close>Bağla</button><button class="btn" id="uzw" disabled>Word</button><button class="btn" id="uzp" disabled>${ico('print')}PDF / Çap</button><button class="btn primary" id="uzh">Hazırla</button>`, true);
+  let son = null;
+  const hazirla = async () => {
+    const v = ($('#uzk', m).value.match(/^\s*(\d{6,10})/) || [])[1]; if (!v) return toast('Kontragentin VÖEN-ini seçin');
+    const a = $('#uza', m).value, b = $('#uzb', m).value; if (!a || !b || b < a) return toast('Dövrü düzgün seçin');
+    $('#uzh', m).disabled = true;
+    try { const A = await ayarlar(), R = await uzlesmeHesabla(v, a, b), o = { voen: v, ad: KT.get(v) || R.ad, a, b, A, biz: bizTeraf(A) };
+      son = { R, o }; const d = $('#uzon', m); d.style.display = ''; d.innerHTML = `<style>${MQ_CSS}${UZ_CSS}</style>` + uzlesmeHtml(R, o);
+      $('#uzw', m).disabled = $('#uzp', m).disabled = false; } catch (e) { fail(e); }
+    $('#uzh', m).disabled = false;
+  };
+  $('#uzh', m).onclick = hazirla;
+  const endir = word => { if (!son) return; const { R, o } = son, ad2 = `Üzləşmə aktı ${qisaAd(o.ad || o.voen)} ${o.b}`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(ad2)}</title><style>@page{size:A4;margin:14mm 12mm}${MQ_CSS}${UZ_CSS}</style></head><body>${uzlesmeHtml(R, o)}${word ? '' : '<script>onload=()=>setTimeout(()=>print(),300)<\/script>'}</body></html>`;
+    if (word) { const x = document.createElement('a'); x.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' })); x.download = ad2.replace(/[\\/:*?"<>|]/g, '') + '.doc'; x.click(); return; }
+    const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir', 5000); w.document.write(html); w.document.close(); };
+  $('#uzw', m).onclick = () => endir(true); $('#uzp', m).onclick = () => endir(false);
+  if (voen) hazirla();
 }
 // Yuvarlaqlaşdırma fərqləri: 0,01–0,05 ₼ artıq ödəniş (qaimə "artıq ödənilib" görünür) və ya 0,01–0,05 ₼ qalıq
 async function yuvarlaqYoxla() {
@@ -5014,7 +5078,8 @@ async function kontragentAyAy(ist, voen, ad, secAy) {
   modal(`${esc(qisaAd(ad))} <span class="muted" style="font-weight:400;font-size:14px">· ${esc(voen)} · ${ist === 'gelen' ? '531' : '211'}</span>`, `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimə</th><th class="n">Əvvələ qalıq</th><th class="n">${ist === 'gelen' ? 'Gələn qaimələr' : 'Gedən qaimələr'}</th>${varQ ? '<th class="n">Qaytarılan</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Son qalıq</th></tr></thead>
     <tbody>${R.map(r => `<tr style="${r.ay === secAy ? 'background:#fdf3df;font-weight:600' : ''}"><td class="nw">${ayAdi(r.ay)}</td><td class="n">${r.say || '—'}</td><td class="n">${v(r.ilk)}</td><td class="n">${v(r.gel)}</td>${varQ ? `<td class="n">${v(r.qay)}</td>` : ''}<td class="n">${v(r.od)}</td><td class="n"><b class="${r.son > 0.004 ? 'neg' : ''}">${v(r.son)}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Cəmi</td><td class="n">${T('say')}</td><td></td><td class="n">${fmt(T('gel'), 2)}</td>${varQ ? `<td class="n">${fmt(T('qay'), 2)}</td>` : ''}<td class="n">${fmt(T('od'), 2)}</td><td class="n"><b>${fmt(q0, 2)}</b></td></tr></tfoot></table></div>`,
-    `<button class="btn" data-close>Bağla</button>`, true);
+    `<button class="btn" id="kuzl" style="margin-right:auto">${ico('doc')}Üzləşmə aktı</button><button class="btn" data-close>Bağla</button>`, true);
+  $('#kuzl').onclick = () => uzlesmeAkti(voen, ad);
 }
 function kontragentForm(x) {
   const m = modal(x ? 'Kontragenti düzəlt' : 'Yeni kontragent', `<form id="kf">
