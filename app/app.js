@@ -178,7 +178,7 @@ function sorus(msg, o = {}) {
     let root = document.getElementById('dlg-root'); if (!root) { root = document.createElement('div'); root.id = 'dlg-root'; document.body.appendChild(root); }
     const sil = o.danger != null ? o.danger : /silin|ləğv|həmişəlik/i.test(msg);
     root.innerHTML = `<div class="overlay dlg-ov"><div class="modal dlg"><div class="mb" style="padding-top:20px"><div class="dlg-t">${esc(msg)}</div>
-      ${o.input != null ? `<input class="in" id="dlgi" style="margin-top:12px" value="${esc(o.input)}" autocomplete="off">` : ''}</div>
+      ${o.input != null ? `<input class="in" id="dlgi" type="${o.tip || 'text'}" style="margin-top:12px" value="${esc(o.input)}" autocomplete="off">` : ''}</div>
       <div class="mf"><button class="btn" id="dlgx">${o.legv || 'Xeyr'}</button><button class="btn ${sil ? 'danger-f' : 'primary'}" id="dlgo">${o.ok || (sil ? 'Bəli, sil' : 'Bəli')}</button></div></div></div>`;
     const inp = document.getElementById('dlgi');
     const bit = v => { document.removeEventListener('keydown', kb, true); root.innerHTML = ''; res(v); };
@@ -778,7 +778,7 @@ function route() {
   const [path, qs] = h.split('?');
   const params = new URLSearchParams(qs || '');
   const [p, id] = path.split('/');
-  const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, gozl: () => { location.replace('#/odenis?t=gozl'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
+  const run = { heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, vteqvim: pageVteqvim, gozl: () => { location.replace('#/odenis?t=gozl'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
     bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), muqlar: () => pageMuqlar(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
     gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
@@ -2252,10 +2252,10 @@ const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['gozl', 'Gözləyən ödənişlər', 'hist'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
   ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
-  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc']];
-const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk']],
+  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc'], ['vteqvim', 'Vergi təqvimi', 'hist']];
+const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'vteqvim', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk']],
   ['Vergi və ödənişlər', ['odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Hesabatlar', ['hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+const MUH_SEHIFE = ['vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 const aylarSiyahi = (n = 24) => { const d = new Date(); d.setDate(1); const o = [];
   for (let i = 0; i < n; i++) { o.push(iso(d).slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); } return o; };
@@ -5742,6 +5742,102 @@ async function pageMHesabat(params) {
 function hesAxtar() { const i = $('#hax'); if (i) i.oninput = () => { const t = azLow(i.value); $$('.hes-sol a').forEach(a => { a.style.display = !t || azLow(a.textContent).includes(t) ? '' : 'none'; }); }; }
 
 /* ---------- Xəbərdarlıqlar ---------- */
+/* ---------- Vergi təqvimi: bəyannamə və ödəniş son tarixləri ----------
+   Qaydalar Vergi Məcəlləsinin ümumi müddətlərinə əsaslanır; son gün istirahət gününə düşərsə, növbəti iş gününə keçirilir
+   (bayram günləri nəzərə alınmır). Şirkətin profili Ayarlardan götürülür: ƏDV ödəyicisi, vergi rejimi, hüquqi forma, işçilər, icarə. */
+const gunFerq = t => Math.round((new Date(t + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
+const vtAcar = o => `vtq:${o.kod}:${o.dovr}`;
+function vtIsGunu(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); while ([0, 6].includes(t.getUTCDay())) t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); }
+function vtOhdelikler(A, isciSay, merkez) {
+  const fs = fsMi(A), rej = A.vergi_rejimi || '', sade = /Sadələşdirilmiş/.test(rej), edv = A.edv_payer === 'Bəli' || (!A.edv_payer && /ƏDV/.test(rej));
+  const omv = num(A.icare_aylik) > 0, emlak = A.vt_emlak === '1', torpaq = A.vt_torpaq === '1', L = [];
+  const m0 = new Date((merkez || today()) + 'T00:00:00'), basla = new Date(m0); basla.setMonth(basla.getMonth() - 3); const bit = new Date(m0); bit.setMonth(bit.getMonth() + 3);
+  const add = (kod, ad, qisa, dovr, dovrAd, y, m, d, link) => { const son = vtIsGunu(y, m, d); if (son >= iso(basla) && son <= iso(bit)) L.push({ kod, ad, qisa, dovr, dovrAd, son, link }); };
+  for (let k = -5; k <= 4; k++) {
+    const t = new Date(m0.getFullYear(), m0.getMonth() + k, 1), y = t.getFullYear(), m = t.getMonth() + 1, ay = `${y}-${String(m).padStart(2, '0')}`;
+    const n = new Date(y, m, 1), ny = n.getFullYear(), nm = n.getMonth() + 1, ayAd = ayAdi(ay + '-01');
+    if (edv) add('edv', 'ƏDV bəyannaməsi və ödənişi', 'ƏDV', ay, ayAd, ny, nm, 20, '#/edvbeyan');
+    if (isciSay > 0) add('muzd', 'Muzdlu işçilər üzrə vergi və sosial ödənişlər (gəlir vergisi, DSMF, işsizlik, İTS)', 'Əmək haqqı ödənişləri', ay, ayAd, ny, nm, 20, '#/emek');
+    if (m % 3 === 0) { const r = m / 3, rub = `${y}-R${r}`, rAd = `${y}, ${r}-ci rüb`;
+      if (isciSay > 0) add('vahid', 'Vahid bəyannamə (muzdlu işlə bağlı)', 'Vahid bəyannamə', rub, rAd, ny, nm, 20, '#/emek');
+      if (omv) add('omv', 'Ödəmə mənbəyindən vergi bəyannaməsi (ÖMV)', 'ÖMV', rub, rAd, ny, nm, 20, '#/omv');
+      if (sade) add('sade', 'Sadələşdirilmiş vergi bəyannaməsi və ödənişi', 'Sadələşdirilmiş vergi', rub, rAd, ny, nm, 20, '');
+      else if (r < 4) add('cari', fs ? 'Gəlir vergisi üzrə cari ödəniş' : 'Mənfəət vergisi üzrə cari ödəniş', fs ? 'Gəlir vergisi (cari)' : 'Mənfəət vergisi (cari)', rub, rAd, ny, nm, 15, ''); }
+    if (emlak && [2, 5, 8, 11].includes(m)) add('emlak_c', 'Əmlak vergisi üzrə cari ödəniş', 'Əmlak vergisi (cari)', `${y}-R${(m + 1) / 3}`, `${y}, ${(m + 1) / 3}-ci rüb`, y, m, 15, '');
+    if (m === 3) { const ki = `${y - 1}`;
+      if (!sade) add('illik', fs ? 'Gəlir vergisi bəyannaməsi (illik)' : 'Mənfəət vergisi bəyannaməsi (illik)', fs ? 'Gəlir bəyannaməsi' : 'Mənfəət bəyannaməsi', ki, `${ki} il`, y, 3, 31, '#/beyan');
+      if (emlak) add('emlak', 'Əmlak vergisi bəyannaməsi (illik)', 'Əmlak bəyannaməsi', ki, `${ki} il`, y, 3, 31, ''); }
+    if (torpaq && m === 5) add('torpaq', 'Torpaq vergisi bəyannaməsi', 'Torpaq bəyannaməsi', `${y}`, `${y} il`, y, 5, 15, '');
+    if (torpaq && (m === 8 || m === 11)) add('torpaq_o', 'Torpaq vergisi üzrə ödəniş', 'Torpaq vergisi', `${y}-${m}`, `${y} il`, y, m, 15, '');
+  }
+  return L.sort((a, b) => a.son < b.son ? -1 : a.son > b.son ? 1 : 0);
+}
+// Hər şirkətin profilini oxumaq üçün qısa müddətə həmin şirkətə keçilir və sonda əvvəlki şirkətə qayıdılır
+async function vtFirmaOxu(f) {
+  const [A, isci] = await Promise.all([all(() => sb.from('ayarlar').select('acar,deyer').order('acar')), all(() => sb.from('emekdaslar').select('id,cixis').order('id')).catch(() => [])]);
+  const o = {}; A.forEach(x => { if (/^(firma_adi|firma_voen|edv_payer|vergi_rejimi|huquqi_forma|icare_aylik|vt_emlak|vt_torpaq)$/.test(x.acar) || x.acar.startsWith('vtq:')) o[x.acar] = x.deyer; });
+  return { id: f.id, ad: o.firma_adi || f.ad, A: o, isci: isci.filter(x => !x.cixis || x.cixis > today()).length, vaxt: Date.now() };
+}
+async function vtFirmadaIcra(id, fn) {
+  const cari = S.magaza && S.magaza.id; if (id === cari) return fn();
+  await q(sb.rpc('magaza_sec', { m: id }));
+  try { return await fn(); } finally { try { await q(sb.rpc('magaza_sec', { m: cari })); } catch (_) {} }
+}
+const vtKes = () => `vtp:${S.user && S.user.id}`;
+const vtKesOxu = () => { try { return JSON.parse(localStorage.getItem(vtKes()) || '{}'); } catch (_) { return {}; } };
+async function pageVteqvim(params) {
+  params = params || new URLSearchParams(); const g = params.get('g') || 'yaxin';
+  shell('vteqvim', 'Vergi təqvimi', 'Bütün şirkətlər üzrə bəyannamə və ödənişlərin son tarixləri',
+    `<div class="seg" id="vtg">${[['yaxin', 'Qarşıdakı'], ['gec', 'Gecikmiş'], ['hamisi', 'Hamısı']].map(([k, t]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+     <button class="btn" id="vtyen">Yenilə</button>${canWrite() ? '<button class="btn" id="vtay">Şirkətin vergi profili</button>' : ''}`);
+  $$('#vtg button').forEach(b => b.onclick = () => { location.hash = '#/vteqvim?g=' + b.dataset.g; });
+  const firmalar = (await q(sb.rpc('firmalarim')).catch(() => [])).filter(f => f.sahe === 'muhasibat' && f.rol !== 'gozleyir' && !f.dayandirilib);
+  let K = vtKesOxu();
+  const ciz = () => {
+    const R = [];
+    firmalar.forEach(f => { const p = K[f.id]; if (!p) return; vtOhdelikler(p.A, p.isci).forEach(o => R.push({ ...o, f, qeyd: p.A[vtAcar(o)] })); });
+    const L = R.filter(o => g === 'hamisi' ? true : g === 'gec' ? !o.qeyd && o.son < today() : !o.qeyd && o.son >= today()).sort((a, b) => a.son < b.son ? -1 : a.son > b.son ? 1 : a.f.ad.localeCompare(b.f.ad));
+    const yox = firmalar.filter(f => !K[f.id]), gecSay = R.filter(o => !o.qeyd && o.son < today()).length;
+    const vez = o => { if (o.qeyd) return `<span class="badge b-green">✓ ${fd(o.qeyd)}</span>`; const d = gunFerq(o.son);
+      return d < 0 ? `<span class="badge b-red">${-d} gün gecikib</span>` : d === 0 ? '<span class="badge b-red">Bu gün</span>' : d <= 7 ? `<span class="badge b-amber">${d} gün qalıb</span>` : `<span class="muted">${d} gün</span>`; };
+    $('#page').innerHTML = `${gecSay && g !== 'gec' ? `<div class="banner b-red-bg" style="margin-bottom:12px">${gecSay} öhdəliyin son tarixi keçib və təqdim edildi kimi qeyd olunmayıb. <a href="#/vteqvim?g=gec">Bax</a></div>` : ''}
+      ${yox.length ? `<div class="banner b-amber-bg" style="margin-bottom:12px">${yox.length} şirkətin məlumatı hələ oxunmayıb: ${yox.map(f => esc(f.ad)).join(', ')}. "Yenilə" düyməsini seçin.</div>` : ''}
+      ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Son tarix</th><th>Vəziyyət</th><th>Şirkət</th><th>Öhdəlik</th><th>Dövr</th><th></th></tr></thead><tbody>
+        ${L.map((o, i) => `<tr><td class="nw"><b>${fd(o.son)}</b></td><td class="nw">${vez(o)}</td><td>${esc(o.f.ad)}</td><td>${esc(o.ad)}</td><td class="nw">${esc(o.dovrAd)}</td>
+          <td class="nw">${canWrite() ? (o.qeyd ? `<button class="btn sm" data-vtx="${i}">Ləğv et</button>` : `<button class="btn sm primary" data-vtq="${i}">Təqdim edildi</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>`
+        : `<div class="card empty">${g === 'gec' ? 'Gecikmiş öhdəlik yoxdur.' : 'Göstəriləcək öhdəlik yoxdur.'}</div>`}
+      <p class="muted" style="font-size:12.5px;margin-top:10px">Son tarixlər Vergi Məcəlləsinin ümumi müddətlərinə əsasən hesablanır; istirahət gününə düşən tarix növbəti iş gününə keçirilir, bayram günləri nəzərə alınmır.
+        Öhdəliklərin siyahısı hər şirkətin Ayarlarındakı profilə görə müəyyən edilir (ƏDV ödəyicisi, vergi rejimi, hüquqi forma, işçilər, icarə, əmlak və torpaq vergisi).</p>`;
+    const isaret = async (o, deyer) => { try { await vtFirmadaIcra(o.f.id, async () => {
+        if (deyer) { const u = await q(sb.from('ayarlar').update({ deyer }).eq('acar', vtAcar(o)).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: vtAcar(o), deyer })); }
+        else await q(sb.from('ayarlar').delete().eq('acar', vtAcar(o))); });
+      if (deyer) K[o.f.id].A[vtAcar(o)] = deyer; else delete K[o.f.id].A[vtAcar(o)]; try { localStorage.setItem(vtKes(), JSON.stringify(K)); } catch (_) {} S.cache.ayar = null; ciz(); } catch (e) { fail(e); } };
+    $$('[data-vtq]').forEach(b => b.onclick = async () => { const o = L[+b.dataset.vtq]; const t = await sorus(`${o.f.ad}: ${o.ad} (${o.dovrAd}). Təqdim və ya ödəniş tarixi:`, { input: today(), tip: 'date', ok: 'Qeyd et', legv: 'Ləğv et', danger: false }); if (t) isaret(o, t); });
+    $$('[data-vtx]').forEach(b => b.onclick = () => isaret(L[+b.dataset.vtx], ''));
+  };
+  const yenile = async () => { const btn = $('#vtyen'); if (btn) { btn.disabled = true; btn.textContent = 'Oxunur…'; }
+    try { for (const f of firmalar) K[f.id] = await vtFirmadaIcra(f.id, () => vtFirmaOxu(f)); try { localStorage.setItem(vtKes(), JSON.stringify(K)); } catch (_) {} }
+    catch (e) { fail(e); } if (btn) { btn.disabled = false; btn.textContent = 'Yenilə'; } ciz(); };
+  $('#vtyen').onclick = yenile;
+  if ($('#vtay')) $('#vtay').onclick = () => vtProfilModal(() => { K = vtKesOxu(); yenile(); });
+  ciz();
+  const kohne = firmalar.some(f => !K[f.id] || Date.now() - K[f.id].vaxt > 10 * 60000);
+  if (kohne) yenile();
+}
+async function vtProfilModal(sonra) {
+  const A = await ayarlar(), isci = (await all(() => sb.from('emekdaslar').select('id,cixis').order('id')).catch(() => [])).filter(x => !x.cixis || x.cixis > today()).length;
+  const m = modal('Vergi profili — ' + esc(A.firma_adi || S.magaza.ad), `<table class="t" data-flt="0"><tbody>
+      <tr><td>Hüquqi forma</td><td><b>${fsMi(A) ? 'Fərdi sahibkar' : esc(A.huquqi_forma || 'Hüquqi şəxs')}</b></td></tr>
+      <tr><td>Vergi rejimi</td><td><b>${esc(A.vergi_rejimi || 'seçilməyib')}</b></td></tr>
+      <tr><td>ƏDV ödəyicisi</td><td><b>${esc(A.edv_payer || 'seçilməyib')}</b></td></tr>
+      <tr><td>Aktiv işçilər</td><td><b>${isci}</b></td></tr>
+      <tr><td>İcarə (ÖMV)</td><td><b>${num(A.icare_aylik) > 0 ? fmt(A.icare_aylik, 2) + ' ₼ / ay' : 'yoxdur'}</b></td></tr></tbody></table>
+    <p class="muted" style="font-size:12.5px">Bu göstəricilər Ayarlar və Əmək haqqı bölmələrindən götürülür. Dəyişmək üçün həmin bölmələrə keçin.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin:12px 0 6px"><input type="checkbox" id="vtem" ${A.vt_emlak === '1' ? 'checked' : ''}> Əmlak vergisi ödəyicisidir</label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vtto" ${A.vt_torpaq === '1' ? 'checked' : ''}> Torpaq vergisi ödəyicisidir</label>`,
+    '<a class="btn" href="#/ayarlar" style="margin-right:auto">Ayarlar</a><button class="btn" data-close>Bağla</button><button class="btn primary" id="vtpok">Yadda saxla</button>');
+  $('#vtpok', m).onclick = async () => { try { await ayarYaz(A, 'vt_emlak', $('#vtem', m).checked ? '1' : ''); await ayarYaz(A, 'vt_torpaq', $('#vtto', m).checked ? '1' : ''); S.cache.ayar = null; closeModal(); toast('Yadda saxlanıldı'); sonra && sonra(); } catch (e) { fail(e); } };
+}
 async function xeberdarliqlar() {
   const [qm, akt, isci, eh, bh, A] = await Promise.all([all(() => sb.from('v_qaimeler').select('istiqamet,tarix,qaliq,voen,kontragent').order('id')),
     all(() => sb.from('alis_aktlari').select('mebleg,odenilib,tarix').order('id')), all(() => sb.from('emekdaslar').select('id,cixis').order('id')),
@@ -5752,6 +5848,10 @@ async function xeberdarliqlar() {
   if (sd.length) X.push(['xeta', `${sd.length} qaimənin statusu e-taxes-də dəyişib`, 'baxın', '#/qaime']);
   const gz = Object.keys(A).filter(k => k.startsWith('gozl:')).map(k => { try { return JSON.parse(A[k]); } catch (_) { return null; } }).filter(Boolean); S.gozlSay = gz.length;
   if (gz.length) X.push(['diqqet', `${gz.length} ödəniş bankda sahibkarın təsdiqini gözləyir`, man(gz.reduce((t, g) => t + (g.setir || []).reduce((u, x) => u + num(x.mebleg), 0), 0)), '#/odenis?t=gozl']);
+  { const VT = vtOhdelikler(A, isci.filter(x => !x.cixis || x.cixis > today()).length).filter(o => !A[vtAcar(o)]);
+    const gec = VT.filter(o => o.son < today()), yax = VT.filter(o => o.son >= today() && gunFerq(o.son) <= 7);
+    if (gec.length) X.push(['xeta', `${gec.length} vergi öhdəliyinin son tarixi keçib (təqdim edildi kimi qeyd olunmayıb)`, '', '#/vteqvim']);
+    if (yax.length) X.push(['diqqet', `Yaxın 7 gündə ${yax.length} vergi öhdəliyinin son tarixidir: ${yax.slice(0, 2).map(o => o.qisa + ' — ' + fd(o.son)).join(', ')}${yax.length > 2 ? '…' : ''}`, '', '#/vteqvim']); }
   if (k30.length) X.push(['xeta', `${k30.length} gələn qaimə 30 gündən çoxdur ödənilməyib`, man(sum(k30)), '#/qaime?ist=gelen']);
   if (d30.length) X.push(['diqqet', `${d30.length} gedən qaimə üzrə alıcılar 30 gündən çoxdur ödəməyib`, man(sum(d30)), '#/hesab?r=yaslanma']);
   const vs = qm.filter(x => !x.voen); if (vs.length) X.push(['diqqet', `${vs.length} qaimədə VÖEN yoxdur`, '', '#/qaime']);
