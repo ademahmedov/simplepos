@@ -1021,3 +1021,4 @@ body.modal-acik{overflow:hidden}
 /* iPhone: 16px-dən kiçik xanaya toxunanda Safari səhifəni böyüdür və ekran yana sürüşür */
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}}
 @media (max-width:520px){#yqf .row3{grid-template-columns:1fr;row-gap:0}#yqf .row3>*{grid-column:auto!important}}
+.kk-bas{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#64748b);margin:6px 0 8px;padding-top:8px;border-top:1px solid #e5e9f0}.kk-bas:first-child{border-top:0;padding-top:0}

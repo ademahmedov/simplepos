@@ -2433,8 +2433,26 @@ async function kontragentSaxla(list) {
   const v = new Set(var_.map(x => x.voen)), yeni = [];
   list.forEach(x => { if (x.voen && !v.has(x.voen)) { v.add(x.voen); yeni.push({ voen: x.voen, ad: x.ad || x.voen }); } });
   for (const h of hisse(yeni, 500)) await q(sb.from('kontragentler').insert(h));
+  if (yeni.length) await KK.kodla().catch(() => 0);
   return yeni.length;
 }
+/* ---------- Kontragent kartı: əlavə rekvizitlər və daxili kod ----------
+   Əsas sahələr kontragentler cədvəlindədir (voen, ad, unvan, telefon, hesab — IBAN, qeyd);
+   kod və digər rekvizitlər ayarlarda "kk:<kontragent id>" açarı ilə JSON kimi saxlanır. */
+const KK = {
+  hamisi: async () => new Map((await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'kk:%').order('acar'))).map(x => { try { return [+x.acar.slice(3), JSON.parse(x.deyer) || {}]; } catch (_) { return [+x.acar.slice(3), {}]; } })),
+  yaz: async (id, o, var_) => { const v = JSON.stringify(o), k = 'kk:' + id; if (var_ === false) { await q(sb.from('ayarlar').insert({ acar: k, deyer: v })); return; }
+    const u = await q(sb.from('ayarlar').update({ deyer: v }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: v })); },
+  nomre: k => +(String(k || '').match(/\d+/) || [0])[0],
+  format: n => 'K-' + String(n).padStart(4, '0'),
+  // kodu olmayan bütün kontragentlərə yaranma sırası ilə növbəti kodu verir
+  kodla: async () => { const [L, M, sn] = await Promise.all([all(() => sb.from('kontragentler').select('id').order('id')), KK.hamisi(), q(sb.from('ayarlar').select('deyer').eq('acar', 'kk_son'))]);
+    const n0 = Math.max(0, +((sn[0] || {}).deyer) || 0, ...[...M.values()].map(o => KK.nomre(o.kod))); let n = n0; const yeni = [];
+    L.forEach(x => { const o = M.get(x.id); if (o && o.kod) return; n++; const v = { ...(o || {}), kod: KK.format(n) }; yeni.push({ acar: 'kk:' + x.id, deyer: JSON.stringify(v), var_: !!o }); M.set(x.id, v); });
+    for (const h of hisse(yeni.filter(x => !x.var_).map(({ acar, deyer }) => ({ acar, deyer })), 300)) await q(sb.from('ayarlar').insert(h));
+    for (const x of yeni.filter(x => x.var_)) await q(sb.from('ayarlar').update({ deyer: x.deyer }).eq('acar', x.acar));
+    if (n !== n0 || !sn.length) { if (sn.length) await q(sb.from('ayarlar').update({ deyer: String(n) }).eq('acar', 'kk_son')); else await q(sb.from('ayarlar').insert({ acar: 'kk_son', deyer: String(n) })); }
+    S.cache.ayar = null; return M; } };
 
 // Bir və ya bir neçə qaiməni bir ödənişlə ödəmək: məbləğ köhnə qaimələrdən başlayaraq paylanır, sonuncu qismən ödənir.
 // ƏDV hissəsi hər qaimənin öz ƏDV nisbəti ilə hesablanır (ƏDV-dən azad mal olan qaimədə ƏDV az, əsas çox olur).
@@ -4947,7 +4965,7 @@ const XIDMET_AD = /kommunal|işıq|isiq|azərsu|azersu|azəriqaz|azeriqaz|qaz t�
 const novAvto = (ad, metn) => XIDMET_AD.test(azLow(String(ad || ''))) || novTexmin(String(ad || '') + ' ' + String(metn || '')) === 'xidmet' ? 'xidmet' : 'mal';
 async function kontragentNovYaz(voen, ad, nov) {
   const r = await q(sb.from('kontragentler').update({ nov: nov || null }).eq('voen', voen).select('id'));
-  if (!r.length) await q(sb.from('kontragentler').insert({ voen, ad: ad || voen, nov: nov || null }));
+  if (!r.length) { await q(sb.from('kontragentler').insert({ voen, ad: ad || voen, nov: nov || null })); await KK.kodla().catch(() => 0); }
 }
 async function pageMalXidmet(params) {
   const w = canWrite(), f = params.get('f') || 'hamisi';
@@ -4979,7 +4997,7 @@ async function pageMalXidmet(params) {
 function ktBar(on) {
   const pg = $('#page'); if (!pg) return;
   const d = document.createElement('div'); d.className = 'seg ust-seg no-print'; d.id = 'kt';
-  d.innerHTML = [['', 'Borclar (531 / 211)'], ['nov', 'Mal / Xidmət']].map(([k, t]) => `<button data-t="${k}" class="${k === on ? 'on' : ''}">${t}</button>`).join('');
+  d.innerHTML = [['kart', 'Kontragent kartları'], ['', 'Borclar (531 / 211)'], ['nov', 'Mal / Xidmət']].map(([k, t]) => `<button data-t="${k}" class="${k === on ? 'on' : ''}">${t}</button>`).join('');
   pg.parentElement.insertBefore(d, pg);
   $$('button', d).forEach(b => b.onclick = () => { location.hash = '#/kontragent' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
 }
@@ -4989,6 +5007,7 @@ async function pageKontragent(params) {
     shell('kontragent', 'Kontragentlər', 'Gələn qaimələr: mal və xidmət', ''); ktBar('nov');
     return pageMalXidmet(params);
   }
+  if (params.get('t') === 'kart') return pageKontragentKart(params);
   const ist = params.get('ist') === 'geden' ? 'geden' : 'gelen', f = params.get('f') || 'hamisi';
   // dövr: a — b (təqvimlə). Ay seçəndə ayın 1-i — sonu olur
   const ay0 = params.get('ay') || ayBasi(today()), ay = params.get('a') || ay0, son = params.get('b') || (params.get('a') ? ayinSonu(ayBasi(params.get('a'))) : ayinSonu(ay0));
@@ -5027,14 +5046,15 @@ async function pageKontragent(params) {
   if (f === 'borc') L = L.filter(o => o.son > 0.004);
   L.sort((a, b) => b.son - a.son || a.ad.localeCompare(b.ad));
   const S_ = k => r2(L.reduce((s, o) => s + o[k], 0)), v = n => Math.abs(n) < 0.005 ? '—' : fmt(n, 2);
-  const A = await ayarlar();
+  const A = await ayarlar(), KOD = await (async () => { const [kl, M] = await Promise.all([all(() => sb.from('kontragentler').select('id,voen').order('id')), KK.hamisi()]).catch(() => [[], new Map()]);
+    return new Map(kl.filter(x => x.voen && M.get(x.id)).map(x => [x.voen, M.get(x.id).kod])); })();
   $('#page').innerHTML = `<div class="print-only" style="margin-bottom:10px"><div style="font-size:17px;font-weight:700">${esc(A.firma_adi || S.magaza.ad)}</div>
       <div style="font-size:14px;font-weight:600;margin-top:4px">${hesab} — ${dovrYazi}</div></div>
     <div class="ced-ust no-print"><div class="seg" id="kf">${[['hamisi', 'Hamısı'], ['borc', 'Yalnız borcu qalanlar']].map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('')}</div>
       <span class="muted" style="font-size:13px">${L.length} kontragent</span></div>
-    ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>№</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əvvələ qalıq</th><th class="n">${ist === 'gelen' ? 'Gələn qaimələr' : 'Gedən qaimələr'}</th>${varQay ? '<th class="n">Qaytarılan</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Yekun borc</th></tr></thead>
-      <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="muted">${esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td></tr></tfoot></table></div>
+    ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>№</th><th>Kod</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əvvələ qalıq</th><th class="n">${ist === 'gelen' ? 'Gələn qaimələr' : 'Gedən qaimələr'}</th>${varQay ? '<th class="n">Qaytarılan</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Yekun borc</th></tr></thead>
+      <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="nw">${esc(KOD.get(o.voen) || '')}</td><td class="muted">${esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td></tr></tfoot></table></div>
       <p class="muted no-print" style="font-size:12.5px">Yekun borc = əvvələ qalıq + dövrdə ${ist === 'gelen' ? 'gələn' : 'gedən'} qaimələr${varQay ? ' − qaytarılan' : ''} − dövrdə ${ist === 'gelen' ? 'ödənilən' : 'alınan'}. ${ist === 'gelen' ? 'Ödənişlər "Əvəzləşmə" bölməsindən götürülür.' : ''} Mənfi rəqəm artıq ödənişi (avansı) göstərir.</p>`
       : `<div class="card empty">${ist === 'gelen' ? 'Gələn qaimə yoxdur — Qaimələr bölməsində "İdxal: gələn" ilə yükləyin.' : 'Gedən qaimə yoxdur.'}</div>`}`;
   $$('#kf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
@@ -5191,26 +5211,80 @@ async function kontragentAyAy(ist, voen, ad, secAy) {
   modal(`${esc(qisaAd(ad))} <span class="muted" style="font-weight:400;font-size:14px">· ${esc(voen)} · ${ist === 'gelen' ? '531' : '211'}</span>`, `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimə</th><th class="n">Əvvələ qalıq</th><th class="n">${ist === 'gelen' ? 'Gələn qaimələr' : 'Gedən qaimələr'}</th>${varQ ? '<th class="n">Qaytarılan</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Son qalıq</th></tr></thead>
     <tbody>${R.map(r => `<tr style="${r.ay === secAy ? 'background:#fdf3df;font-weight:600' : ''}"><td class="nw">${ayAdi(r.ay)}</td><td class="n">${r.say || '—'}</td><td class="n">${v(r.ilk)}</td><td class="n">${v(r.gel)}</td>${varQ ? `<td class="n">${v(r.qay)}</td>` : ''}<td class="n">${v(r.od)}</td><td class="n"><b class="${r.son > 0.004 ? 'neg' : ''}">${v(r.son)}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>Cəmi</td><td class="n">${T('say')}</td><td></td><td class="n">${fmt(T('gel'), 2)}</td>${varQ ? `<td class="n">${fmt(T('qay'), 2)}</td>` : ''}<td class="n">${fmt(T('od'), 2)}</td><td class="n"><b>${fmt(q0, 2)}</b></td></tr></tfoot></table></div>`,
-    `<button class="btn" id="kuzl" style="margin-right:auto">${ico('doc')}Üzləşmə aktı</button><button class="btn" data-close>Bağla</button>`, true);
+    `<button class="btn" id="kuzl" style="margin-right:auto">${ico('doc')}Üzləşmə aktı</button>${V ? '<button class="btn" id="kkart">Kontragent kartı</button>' : ''}<button class="btn" data-close>Bağla</button>`, true);
   $('#kuzl').onclick = () => uzlesmeAkti(voen, ad);
+  if ($('#kkart')) $('#kkart').onclick = () => kontragentKartAc(V, ad);
 }
-function kontragentForm(x) {
-  const m = modal(x ? 'Kontragenti düzəlt' : 'Yeni kontragent', `<form id="kf">
-    <div class="row2"><div class="field"><label class="f">VÖEN</label><input class="in" name="v" value="${esc(x && x.voen || '')}" maxlength="10" inputmode="numeric"></div>
-      <div class="field"><label class="f">Ad</label><input class="in" name="a" value="${esc(x && x.ad || '')}" required></div></div>
-    <div class="row2"><div class="field"><label class="f">Telefon</label><input class="in" name="t" value="${esc(x && x.telefon || '')}"></div>
-      <div class="field"><label class="f">Bank hesabı (IBAN)</label><input class="in" name="h" value="${esc(x && x.hesab || '')}"></div></div>
-    <div class="field"><label class="f">Ünvan</label><input class="in" name="u" value="${esc(x && x.unvan || '')}"></div>
-    <div class="field"><label class="f">Qeyd</label><input class="in" name="q" value="${esc(x && x.qeyd || '')}"></div></form>`,
-    `${x ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
+async function kontragentKartAc(voen, ad) {
+  let x = (await q(sb.from('kontragentler').select('*').eq('voen', voen).limit(1)))[0];
+  if (!x) { if (!canWrite()) return toast('Kontragent kartı yoxdur'); await kontragentSaxla([{ voen, ad }]); x = (await q(sb.from('kontragentler').select('*').eq('voen', voen).limit(1)))[0]; }
+  const M = await KK.hamisi(); return kontragentForm(x, M.get(x.id) || {}, () => {});
+}
+async function pageKontragentKart(params) {
+  const w = canWrite();
+  shell('kontragent', 'Kontragentlər', 'Kontragent kartları: kod, rekvizitlər, bank hesabları və əlaqə məlumatları', w ? `<button class="btn primary" id="kyeni">${ico('plus')}Yeni kontragent</button>` : ''); ktBar('kart');
+  $('#page').innerHTML = '<div class="card empty">Yüklənir…</div>';
+  let [L, M, qn] = await Promise.all([all(() => sb.from('kontragentler').select('*').order('id')), KK.hamisi(),
+    all(() => sb.from('qaimeler').select('voen,istiqamet').order('id')).catch(() => [])]);
+  if (w && L.some(x => !(M.get(x.id) || {}).kod)) M = await KK.kodla().then(() => KK.hamisi()).catch(() => M);
+  const NV = new Map(); qn.forEach(z => { if (!z.voen) return; const o = NV.get(z.voen) || { g: 0, c: 0 }; z.istiqamet === 'gelen' ? o.g++ : o.c++; NV.set(z.voen, o); });
+  const novu = v => { const o = NV.get(v); return !o ? '' : o.g && o.c ? 'Təchizatçı, alıcı' : o.g ? 'Təchizatçı' : 'Alıcı'; };
+  const R_ = L.map(x => ({ x, e: M.get(x.id) || {} })).sort((p, q_) => KK.nomre(p.e.kod) - KK.nomre(q_.e.kod) || p.x.id - q_.x.id);
+  const f = params.get('f') || '';
+  const goster = R_.filter(r => !f || novu(r.x.voen).includes(f === 'g' ? 'Təchizatçı' : 'lıcı'));
+  $('#page').innerHTML = `<div class="ced-ust no-print"><div class="seg" id="kkf">${[['', 'Hamısı'], ['g', 'Təchizatçılar'], ['c', 'Alıcılar']].map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <input class="in search" id="kkax" placeholder="Axtar: kod, VÖEN, ad, IBAN, telefon" style="max-width:340px"><span class="muted" style="font-size:13px" id="kksay">${goster.length} kontragent</span></div>
+    ${goster.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>VÖEN</th><th>Ad</th><th>Növ</th><th>Bank hesabı (IBAN)</th><th>Bank</th><th>Telefon</th></tr></thead>
+      <tbody>${goster.map(({ x, e }) => `<tr class="click" data-kk="${x.id}" data-ax="${esc([e.kod, x.voen, x.ad, x.hesab, x.telefon, e.bank, e.email, e.direktor].filter(Boolean).join(' ').toLocaleLowerCase('az'))}"><td class="nw"><b>${esc(e.kod || '')}</b></td><td class="nw muted">${esc(x.voen || '')}</td><td>${esc(x.ad)}</td><td class="muted nw">${novu(x.voen)}</td>
+        <td class="nw">${x.hesab ? esc(x.hesab) : '<span class="muted">—</span>'}</td><td>${esc(e.bank || '')}</td><td class="nw">${esc(x.telefon || '')}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="font-size:12.5px;margin-top:8px">Kod hər yeni kontragentə avtomatik verilir — qaimə idxalında, qaimə yazanda və əl ilə əlavə edəndə. Karta basın — rekvizitləri, bank hesabını və əlaqə məlumatlarını doldurun.</p>`
+      : `<div class="card empty">Kontragent yoxdur. Qaimələri idxal edəndə kontragentlər avtomatik yaranır${w ? ' və ya "Yeni kontragent" ilə əlavə edin' : ''}.</div>`}`;
+  $$('#kkf button').forEach(b => b.onclick = () => { location.hash = '#/kontragent?t=kart' + (b.dataset.f ? '&f=' + b.dataset.f : ''); });
+  if ($('#kkax')) $('#kkax').oninput = () => { const l = $('#kkax').value.trim().toLocaleLowerCase('az'); let n = 0; $$('#page tr[data-ax]').forEach(tr => { const g = !l || tr.dataset.ax.includes(l); tr.style.display = g ? '' : 'none'; n += g; }); $('#kksay').textContent = n + ' kontragent'; };
+  $$('[data-kk]').forEach(tr => tr.onclick = () => { const r = R_.find(z => z.x.id === +tr.dataset.kk); kontragentForm(r.x, r.e, () => route()); });
+  if ($('#kyeni')) $('#kyeni').onclick = () => kontragentForm(null, {}, () => route());
+}
+function kontragentForm(x, e, sonra) {
+  e = e || {}; const w = canWrite(), dis = w ? '' : 'disabled', inp = (n, v, o = '') => `<input class="in" name="${n}" value="${esc(v || '')}" ${dis} ${o}>`;
+  const fl = (l, h, st = '') => `<div class="field"${st}><label class="f">${l}</label>${h}</div>`;
+  const m = modal(x ? `${esc(e.kod || '')} · ${esc(qisaAd(x.ad))}` : 'Yeni kontragent', `<form id="kf">
+    <div class="kk-bas">Əsas məlumatlar</div>
+    <div class="row3 r3t">${fl('VÖEN', inp('v', x && x.voen, 'maxlength="10" inputmode="numeric"'))}${fl('Adı', inp('a', x && x.ad, 'required'), ' style="grid-column:span 2"')}</div>
+    <div class="row2">${fl('Rəhbər (direktor)', inp('dir', e.direktor))}${fl('Əlaqədar şəxs', inp('es', e.elaqe))}</div>
+    <div class="row2">${fl('Hüquqi ünvan', inp('hu', e.huquqi_unvan))}${fl('Faktiki ünvan', inp('u', x && x.unvan))}</div>
+    <div class="row2">${fl('Telefon', inp('t', x && x.telefon, 'inputmode="tel"'))}${fl('E-poçt', inp('em', e.email, 'type="email"'))}</div>
+    <div class="kk-bas">Bank rekvizitləri</div>
+    <div class="row2">${fl('Hesab nömrəsi (IBAN)', inp('h', x && x.hesab, 'maxlength="34" style="text-transform:uppercase"'))}${fl('Valyuta', `<select class="in" name="val" ${dis}>${['AZN', 'USD', 'EUR', 'RUB', 'TRY', 'GBP'].map(k => `<option ${(e.valyuta || 'AZN') === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}</div>
+    <div class="row3">${fl('Bankın kodu', inp('bk', e.bank_kod, 'inputmode="numeric" maxlength="6"'))}${fl('Bank (filial)', inp('b', e.bank), ' style="grid-column:span 2"')}</div>
+    <div class="row3">${fl('Bankın VÖEN-i', inp('bv', e.bank_voen, 'inputmode="numeric" maxlength="10"'))}${fl('SWIFT', inp('sw', e.swift))}${fl('Müxbir hesab', inp('mh', e.mh))}</div>
+    <div class="row2">${fl('İkinci hesab (IBAN)', inp('h2', e.hesab2, 'maxlength="34" style="text-transform:uppercase"'))}${fl('İkinci hesabın bankı', inp('b2', e.bank2))}</div>
+    <div class="kk-bas">Digər</div>
+    <div class="row2">${fl('Müqavilə (nömrə, tarix)', inp('mq', e.muqavile))}${fl('Ödəniş müddəti, gün', inp('og', e.odenis_gun, 'type="number" min="0" step="1"'))}</div>
+    ${fl('Qeyd', inp('q', x && x.qeyd))}</form>`,
+    `${x && w ? '<button class="btn danger" id="sil">Sil</button>' : ''}${x ? `<button class="btn" id="kkrk" style="margin-right:auto">Rekvizitləri kopyala</button>` : '<span style="margin-right:auto"></span>'}${x ? `<button class="btn" id="kkuz">${ico('doc')}Üzləşmə aktı</button>` : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="ok">Yadda saxla</button>' : ''}`, true);
   const f = $('#kf', m);
-  $('#ok', m).onclick = async () => {
+  if (w) bankBagla(f, { iban: '[name=h]', ad: '[name=b]', kod: '[name=bk]', voen: '[name=bv]', swift: '[name=sw]', mh: '[name=mh]' });
+  const ext = () => { const o = { ...e, direktor: f.dir.value.trim(), elaqe: f.es.value.trim(), huquqi_unvan: f.hu.value.trim(), email: f.em.value.trim(), valyuta: f.val.value, bank_kod: f.bk.value.trim(), bank: f.b.value.trim(), bank_voen: f.bv.value.trim(),
+      swift: f.sw.value.trim(), mh: f.mh.value.trim(), hesab2: f.h2.value.trim().toUpperCase().replace(/\s/g, ''), bank2: f.b2.value.trim(), muqavile: f.mq.value.trim(), odenis_gun: f.og.value.trim() };
+    Object.keys(o).forEach(k => { if (o[k] === '' || o[k] == null) delete o[k]; }); return o; };
+  if ($('#kkrk', m)) $('#kkrk', m).onclick = () => { const o = ext(), t = [`${f.a.value.trim()}`, f.v.value.trim() && `VÖEN: ${f.v.value.trim()}`, f.h.value.trim() && `H/h: ${f.h.value.trim().toUpperCase()}`, o.bank && `Bank: ${o.bank}`, o.bank_kod && `Kod: ${o.bank_kod}`,
+      o.bank_voen && `Bankın VÖEN-i: ${o.bank_voen}`, o.swift && `SWIFT: ${o.swift}`, o.mh && `M/h: ${o.mh}`, o.huquqi_unvan && `Ünvan: ${o.huquqi_unvan}`].filter(Boolean).join('\n');
+    navigator.clipboard && navigator.clipboard.writeText(t); toast('Rekvizitlər kopyalandı'); };
+  if ($('#kkuz', m)) $('#kkuz', m).onclick = () => { if (!x.voen) return toast('VÖEN yoxdur'); uzlesmeAkti(x.voen, x.ad); };
+  if ($('#ok', m)) $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
-    const v = { voen: f.v.value.trim() || null, ad: f.a.value.trim(), telefon: f.t.value.trim() || null, hesab: f.h.value.trim() || null, unvan: f.u.value.trim() || null, qeyd: f.q.value.trim() || null };
-    try { if (x) await q(sb.from('kontragentler').update(v).eq('id', x.id)); else await q(sb.from('kontragentler').insert(v)); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
+    const voen = f.v.value.replace(/\D/g, ''); if (voen && voen.length !== 10) { toast('VÖEN 10 rəqəm olmalıdır'); f.v.focus(); return; }
+    const iban = f.h.value.trim().toUpperCase().replace(/\s/g, ''); if (iban && !/^AZ\d{2}[A-Z]{4}[A-Z0-9]{20}$/.test(iban)) { if (!await tesdiq(`"${iban}" Azərbaycan IBAN formatına uyğun deyil (AZ + 26 simvol, cəmi 28). Yenə də saxlansın?`, { ok: 'Bəli, saxla', danger: false })) return; }
+    const v = { voen: voen || null, ad: f.a.value.trim(), telefon: f.t.value.trim() || null, hesab: iban || null, unvan: f.u.value.trim() || null, qeyd: f.q.value.trim() || null };
+    try { let id = x && x.id;
+      if (x) await q(sb.from('kontragentler').update(v).eq('id', x.id));
+      else { if (voen && (await q(sb.from('kontragentler').select('id').eq('voen', voen).limit(1))).length) return toast('Bu VÖEN ilə kontragent artıq var — siyahıda axtarın');
+        id = (await q(sb.from('kontragentler').insert(v).select('id').single())).id; }
+      const o = ext(); if (!o.kod) { const M = await KK.kodla(); o.kod = (M.get(id) || {}).kod; }
+      await KK.yaz(id, o); temizle(); closeModal(); toast(x ? 'Yadda saxlanıldı' : `Kontragent yaradıldı — kod ${o.kod}`); sonra && sonra(); } catch (er) { fail(er); }
   };
-  if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Kontragent silinsin? (qaimələrə toxunulmur)')) return;
-    try { await q(sb.from('kontragentler').delete().eq('id', x.id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Kontragent kartı silinsin? Qaimələrə və ödənişlərə toxunulmur, kod isə bir daha istifadə olunmur.')) return;
+    try { await q(sb.from('kontragentler').delete().eq('id', x.id)); await q(sb.from('ayarlar').delete().eq('acar', 'kk:' + x.id)); closeModal(); toast('Silindi'); sonra && sonra(); } catch (er) { fail(er); } };
 }
 
 /* =====================================================================
