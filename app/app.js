@@ -2813,6 +2813,8 @@ function bankBagla(root, x) {
   const doldur = b => { if (!b) return; [['ad', b.ad], ['kod', b.kod], ['voen', b.voen], ['swift', b.swift], ['mh', b.mh]].forEach(([k, v]) => { const e = el(k); if (e && !e.disabled && e.value !== v) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } }); };
   if (el('iban')) el('iban').addEventListener('input', e => { if (!e.isTrusted) return; const v = e.target.value.replace(/\s/g, ''); if (v.length >= 8) doldur(bankTap(v)); });
   if (el('ad')) el('ad').addEventListener('change', e => { if (e.isTrusted) doldur(BANKLAR.find(b => b.ad === e.target.value.trim())); });
+  if (el('kod')) el('kod').addEventListener('input', e => { if (e.isTrusted && /^\d{6}$/.test(e.target.value.trim())) doldur(bankTap(e.target.value.trim())); });
+  if (el('swift')) el('swift').addEventListener('input', e => { if (e.isTrusted && e.target.value.trim().length >= 8) doldur(bankTap(e.target.value.trim())); });
 }
 function bankHesabForm(h) {
   const m = modal(h ? 'Bank hesabını düzəlt' : 'Yeni bank hesabı', `<form id="bf">
