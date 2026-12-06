@@ -1346,7 +1346,7 @@ async function qaimeYazForm(id) {
       <div class="field"><label class="f">Obyektin adı</label><input class="in" name="obyekt_ad" value="${esc(x ? x.obyekt_ad || '' : '')}" ${oxu ? 'disabled' : ''}></div>
       <div class="field"><label class="f">Obyektin kodu</label><input class="in" name="obyekt_kod" value="${esc(x ? x.obyekt_kod || '' : '')}" ${oxu ? 'disabled' : ''}></div></div></details></form>
     <div class="ust-filtr no-print">${oxu ? '' : `<button class="btn" id="ysetir">${ico('plus')}Sətir</button><button class="btn" id="yexcel">${ico('up')}İdxal</button><button class="btn" id="ynum">${ico('down')}Şablon</button>`}<span class="muted" id="ysay" style="font-size:13px"></span></div>
-    <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th title="GTIN — spirtli içkilər və pivə üçün vacibdir">Barkod (GTIN)</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th>ƏDV</th><th class="n">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
+    <div class="tbl-wrap"><table class="t yaz-t" data-flt="0"><thead><tr><th>№</th><th style="min-width:230px">Mal / xidmət</th><th>Mal kodu</th><th>Ölçü</th><th title="GTIN — spirtli içkilər və pivə üçün vacibdir">Barkod (GTIN)</th><th class="n">Miqdar</th><th class="n">Qiymət</th><th class="n" title="Aksiz dərəcəsi — yalnız aksizli mallar üçün; digər mallarda boş saxlayın">Aksiz, %</th><th>ƏDV</th><th class="n" title="Aksiz daxil, ƏDV-siz">Cəmi</th><th class="n">ƏDV məbləği</th><th class="n">Yekun</th>${oxu ? '' : '<th></th>'}</tr></thead><tbody id="ytb"></tbody><tfoot id="ytf"></tfoot></table></div>
     <datalist id="katl">${kat.map(m => `<option value="${esc(m.ad)}">`).join('')}</datalist>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">${x && w && !kilid ? '<button class="btn danger" id="ysil">Qaiməni sil</button>' : ''}<span style="flex:1"></span>
       ${oxu ? '' : `<button class="btn" id="ysax">Yadda saxla</button><button class="btn primary" id="ypaket">${ico('down')}Saxla və paketlə</button>`}${x && oxu ? `<button class="btn" id="ypaket2">${ico('down')}Paket</button>` : ''}</div>`;
@@ -1359,23 +1359,24 @@ async function qaimeYazForm(id) {
       <td>${oxu ? esc(s.barkod || '') : `<input class="in sm${barkodXeta(s) ? ' xeta' : ''}" data-k="barkod" value="${esc(s.barkod || '')}" style="width:118px" placeholder="${UNIKAL_RE.test(malKodu(s.kod)) ? 'vacibdir' : ''}" title="Barkod (GTIN, unikal ID) — spirtli içkilər və pivə üçün vacibdir">`}</td>
       <td class="n">${oxu ? h.qS : `<input class="in sm n" data-k="miqdar" value="${esc(s.miqdar === '' ? '' : deqiq(s.miqdar, 6))}" style="width:70px" inputmode="decimal">`}</td>
       <td class="n">${oxu ? h.pS : `<input class="in sm n" data-k="qiymet" value="${esc(s.qiymet === '' ? '' : deqiq(s.qiymet))}" style="width:84px" inputmode="decimal">`}</td>
+      <td class="n">${oxu ? (num(s.aksiz) ? fmt(num(s.aksiz), 2) + '%' : '') : `<input class="in sm n" data-k="aksiz" value="${num(s.aksiz) ? esc(String(num(s.aksiz))) : ''}" style="width:58px" inputmode="decimal" placeholder="—" title="Aksiz dərəcəsi, %">`}<div class="cell-sub" data-c="c8">${h.c8 ? fmt(+D4.k2(h.c8), 2) + ' ₼' : ''}</div></td>
       <td>${oxu ? (EDV_AD[s.edv] || 'Qarışıq') : `<select class="in sm" data-k="edv" title="${s.edv === 'qarisiq' ? esc(`Qarışıq: ƏDV-yə cəlb ${s.celb || 0}, cəlb edilməyən ${s.celbsiz || 0}, azad ${s.azad || 0}, 0% ${s.sifir || 0}`) : 'ƏDV növü'}">${[['18', '18%'], ['0', '0%'], ['azad', 'Azad'], ['celbsiz', 'Cəlb edilməyən'], ...(s.edv === 'qarisiq' ? [['qarisiq', 'Qarışıq']] : [])].map(([k, t]) => `<option value="${k}" ${s.edv === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>
-      <td class="n" data-c="c9">${fmt(D4.ed(h.c9), 2)}</td><td class="n" data-c="c14">${fmt(D4.ed(h.c14), 2)}</td><td class="n" data-c="c16"><b>${fmt(D4.ed(h.c16), 2)}</b></td>
+      <td class="n" data-c="c9">${fmt(+D4.k2(h.c9), 2)}</td><td class="n" data-c="c14">${fmt(+D4.k2(h.c14), 2)}</td><td class="n" data-c="c16"><b>${fmt(+D4.k2(h.c16), 2)}</b></td>
       ${oxu ? '' : `<td><button type="button" class="btn sm danger" data-x="${i}" title="Sətri sil">×</button></td>`}</tr>`; };
   const cem = () => {
     const T = qaimeYekun(S_.filter(s => s.ad)), k2 = v => fmt(+D4.k2(v), 2);
-    tf.innerHTML = `<tr><td></td><td colspan="6"><b>Cəmi ${S_.filter(s => s.ad).length} sətir</b>${T.c11 || T.c12 || T.c13 ? `<div class="cell-sub">${T.c11 ? 'cəlb edilməyən ' + k2(T.c11) + ' · ' : ''}${T.c12 ? 'azad ' + k2(T.c12) + ' · ' : ''}${T.c13 ? '0% ' + k2(T.c13) : ''}</div>` : ''}</td><td class="n"><b>${k2(T.c9)}</b></td><td class="n"><b>${k2(T.c14)}</b></td><td class="n"><b>${k2(T.c16)}</b></td>${oxu ? '' : '<td></td>'}</tr>`;
-    $('#ysay').textContent = `ƏDV-yə cəlb edilən: ${k2(T.c10)} ₼ · ƏDV: ${k2(T.c14)} ₼ · Yekun: ${k2(T.c16)} ₼`;
+    tf.innerHTML = `<tr><td></td><td colspan="7"><b>Cəmi ${S_.filter(s => s.ad).length} sətir</b>${T.c11 || T.c12 || T.c13 ? `<div class="cell-sub">${T.c11 ? 'cəlb edilməyən ' + k2(T.c11) + ' · ' : ''}${T.c12 ? 'azad ' + k2(T.c12) + ' · ' : ''}${T.c13 ? '0% ' + k2(T.c13) : ''}</div>` : ''}</td><td class="n"><b>${k2(T.c9)}</b></td><td class="n"><b>${k2(T.c14)}</b></td><td class="n"><b>${k2(T.c16)}</b></td>${oxu ? '' : '<td></td>'}</tr>`;
+    $('#ysay').textContent = `${T.c8 ? `Aksiz: ${k2(T.c8)} ₼ · ` : ''}ƏDV-yə cəlb edilən: ${k2(T.c10)} ₼ · ƏDV: ${k2(T.c14)} ₼ · Yekun: ${k2(T.c16)} ₼`;
     return T;
   };
   const ciz = () => { tb.innerHTML = S_.map(sat).join(''); cem(); bagla(); };
-  const setirYenile = tr => { const i = +tr.dataset.i, h = setirHesab(S_[i]); $('[data-c=c9]', tr).textContent = fmt(D4.ed(h.c9), 2); $('[data-c=c14]', tr).textContent = fmt(D4.ed(h.c14), 2); $('[data-c=c16]', tr).innerHTML = `<b>${fmt(D4.ed(h.c16), 2)}</b>`; cem(); };
+  const setirYenile = tr => { const i = +tr.dataset.i, h = setirHesab(S_[i]); $('[data-c=c9]', tr).textContent = fmt(+D4.k2(h.c9), 2); if ($('[data-c=c8]', tr)) $('[data-c=c8]', tr).textContent = h.c8 ? fmt(+D4.k2(h.c8), 2) + ' ₼' : ''; $('[data-c=c14]', tr).textContent = fmt(+D4.k2(h.c14), 2); $('[data-c=c16]', tr).innerHTML = `<b>${fmt(+D4.k2(h.c16), 2)}</b>`; cem(); };
   const bagla = () => {
     if (oxu) return;
     $$('[data-k]', tb).forEach(inp => {
       const tr = inp.closest('tr'), i = +tr.dataset.i, k = inp.dataset.k;
       inp.oninput = inp.onchange = () => {
-        S_[i][k] = inp.value;
+        S_[i][k] = k === 'aksiz' ? (num(inp.value.replace(',', '.')) || 0) : inp.value;
         if (k === 'ad') { const m = K.get(azLow(inp.value.trim())); if (m && (inp.dataset.son !== m.ad)) { inp.dataset.son = m.ad; Object.assign(S_[i], { mal_id: m.id, kod: m.kod || '', olcu: m.olcu, qiymet: String(m.qiymet), edv: m.edv, aksiz: num(m.aksiz), barkod: m.barkod }); const fo = document.activeElement === inp; tr.outerHTML = sat(S_[i], i); bagla(); cem(); if (fo) { const n = $(`tr[data-i="${i}"] [data-k=miqdar]`, tb); if (n) n.focus(); } return; } }
         if (k === 'kod') { const kd = $('[data-k=kod]', tr), xs = malKodu(S_[i].kod).length >= 10 && kodSehv(S_[i]); kd.classList.toggle('xeta', xs); kd.title = xs ? 'Bu kod e-qaimə mal kodları siyahısında yoxdur' : 'Mal kodu (10 rəqəm)'; }
         if (k === 'kod' || k === 'barkod') { const b = $('[data-k=barkod]', tr); if (b) { b.classList.toggle('xeta', barkodXeta(S_[i])); b.title = gtinSehv(S_[i]) ? 'GTIN səhvdir — rəqəmləri yoxlayın' : 'Barkod (GTIN, unikal ID)'; b.placeholder = UNIKAL_RE.test(malKodu(S_[i].kod)) ? 'vacibdir' : ''; } }
@@ -1401,7 +1402,7 @@ async function qaimeYazForm(id) {
     };
     const saxla = async paket => {
       if (!f.reportValidity()) return null;
-      if (!f.qeyd.value.trim()) { toast('"Əsas qeyd" xanasını doldurun — qeydsiz qaimə nə yadda saxlanılır, nə də paketlənir', 6000); f.qeyd.classList.add('xeta'); f.qeyd.focus(); f.qeyd.addEventListener('input', () => f.qeyd.classList.remove('xeta'), { once: true }); return null; }
+      if (!f.qeyd.value.trim()) { toast('Zəhmət olmasa, "Əsas qeyd" xanasını doldurun', 5000); f.qeyd.classList.add('xeta'); f.qeyd.focus(); f.qeyd.addEventListener('input', () => f.qeyd.classList.remove('xeta'), { once: true }); return null; }
       const voen = f.voen.value.replace(/\D/g, ''); if (voen.length !== 10) { toast('Alıcının VÖEN-i 10 rəqəm olmalıdır'); f.voen.focus(); return null; }
       const L = S_.filter(s => String(s.ad).trim());
       if (!L.length) { toast('Ən azı bir mal sətri yazın'); return null; }
@@ -1427,7 +1428,7 @@ async function qaimeYazForm(id) {
       else if (!bq) { const nq = await q(sb.from('qaimeler').insert({ ...g, istiqamet: 'geden', status: 'Saytda yazılıb', yazilib: true }).select('id').single()); await q(sb.from('yazilan_qaimeler').update({ qaime_id: nq.id }).eq('id', r.id)); r.qaime_id = nq.id; }
       return r;
     };
-    $('#ysax').onclick = async () => { $('#ysax').disabled = true; try { const r = await saxla(false); if (r) { toast('Qaimə yadda saxlanıldı'); location.hash = '#/yaz/' + r.id; } } catch (er) { fail(er); } $('#ysax').disabled = false; };
+    $('#ysax').onclick = async () => { $('#ysax').disabled = true; try { const r = await saxla(false); if (r) { toast('Qaimə yadda saxlanıldı'); temizle(); location.hash = '#/yaz'; } } catch (er) { fail(er); } $('#ysax').disabled = false; };
     $('#ypaket').onclick = async () => { $('#ypaket').disabled = true; try { const r = await saxla(true); if (r && await qaimePaketi([r.id])) location.hash = '#/yaz'; } catch (er) { fail(er); } $('#ypaket').disabled = false; };
   }
   if ($('#ypaket2')) $('#ypaket2').onclick = () => qaimePaketi([x.id]);
