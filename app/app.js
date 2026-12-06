@@ -2884,7 +2884,8 @@ async function bankHesabForm(h) {
     try { await q(sb.from('bank_hesablari').delete().eq('id', h.id)); S.cache.bh = null; closeModal(); location.hash = '#/bank'; } catch (er) { fail(er); } };
 }
 async function bankEmForm(e, hesabId) {
-  const bh = await bankHesablari();
+  const bh = await bankHesablari(), A0 = muhFirma() ? await ayarlar() : {};
+  const MXB0 = (() => { try { return JSON.parse(A0.mx_bank || '{}'); } catch (_) { return {}; } })();
   const m = modal(e ? 'Əməliyyatı düzəlt' : 'Yeni bank əməliyyatı', `<form id="ef">
     <div class="seg" id="en" style="display:flex;margin-bottom:12px">${['Mədaxil', 'Məxaric'].map(x => `<button type="button" data-n="${x}" class="${(e ? e.nov : 'Məxaric') === x ? 'on' : ''}" style="flex:1">${x}</button>`).join('')}</div>
     <input type="hidden" name="n" value="${e ? e.nov : 'Məxaric'}">
@@ -2894,14 +2895,21 @@ async function bankEmForm(e, hesabId) {
     <div class="row3"><div class="field"><label class="f">Kateqoriya</label><select class="in" name="k">${BANK_KAT.map(x => `<option ${e && e.kateqoriya === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Kontragentin VÖEN-i</label><input class="in" name="v" value="${esc(e && e.voen || '')}"></div>
       <div class="field"><label class="f">Kontragent</label><input class="in" name="ka" value="${esc(e && e.kontragent || '')}"></div></div>
-    <div class="field"><label class="f">Təyinat</label><input class="in" name="ty" value="${esc(e && e.teyinat || '')}"></div></form>`,
+    <div class="field"><label class="f">Təyinat</label><input class="in" name="ty" value="${esc(e && e.teyinat || '')}"></div>
+    ${muhFirma() ? `<div class="field" style="margin-top:6px"><label class="f">Mühasibat yazılışı — qarşı hesab</label><select class="in" name="qh"><option value="">Kateqoriyaya görə avtomatik</option>${hpKodlar().map(k => `<option value="${k}" ${MXB0[e && e.id] === k ? 'selected' : ''}>${k} — ${esc(hpAd(k))}</option>`).join('')}</select>
+      <div class="cell-sub" id="eyz" style="margin-top:4px"></div></div>` : ''}</form>`,
     `${e ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#ef', m);
-  $$('#en button', m).forEach(b => b.onclick = () => { f.n.value = b.dataset.n; $$('#en button', m).forEach(x => x.classList.toggle('on', x === b)); });
+  const yzGoster = () => { if (!$('#eyz', m)) return; const h = bh.find(x => x.id === +f.h.value), pul = h && /^Kassa/.test(h.bank) ? '221' : '223', k = f.qh.value || BANK_KAT_HESAB[f.k.value] || (f.n.value === 'Mədaxil' ? '611' : '731');
+    $('#eyz', m).textContent = `Yazılış: Dt ${f.n.value === 'Mədaxil' ? pul : k} — Kt ${f.n.value === 'Mədaxil' ? k : pul}${f.qh.value ? '' : ' (kateqoriyaya görə)'}`; };
+  ['h', 'k', 'qh'].forEach(n => f[n] && f[n].addEventListener('change', yzGoster)); yzGoster();
+  $$('#en button', m).forEach(b => b.onclick = () => { f.n.value = b.dataset.n; $$('#en button', m).forEach(x => x.classList.toggle('on', x === b)); yzGoster(); });
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
     const v = { hesab_id: +f.h.value, nov: f.n.value, tarix: f.t.value, mebleg: r2(f.m.value), kateqoriya: f.k.value, voen: f.v.value.trim() || null, kontragent: f.ka.value.trim() || null, teyinat: f.ty.value.trim() || null };
-    try { if (e) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id)); else await q(sb.from('bank_emeliyyatlari').insert(v)); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
+    try { let id = e && e.id; if (e) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id)); else id = (await q(sb.from('bank_emeliyyatlari').insert(v).select('id').single())).id;
+      if (f.qh && (f.qh.value || MXB0[id])) { if (f.qh.value) MXB0[id] = f.qh.value; else delete MXB0[id]; await ayarYaz(A0, 'mx_bank', JSON.stringify(MXB0)); S.cache.ayar = null; }
+      closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Əməliyyat silinsin?')) return;
     try { await q(sb.from('bank_emeliyyatlari').delete().eq('id', e.id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
@@ -2943,7 +2951,7 @@ function bankIdxal(hesabId, bh) {
       let hesablar = await q(sb.from('bank_hesablari').select('*').order('id'));
       let h = iban ? hesablar.find(x => (x.hesab_no || '').replace(/\s/g, '') === iban) : hesablar.find(x => x.id === hesabId);
       if (!h) {
-        const bank = (iban && BANK_KODLARI[iban.slice(4, 8)]) || (hesablar.find(x => x.id === hesabId) || {}).bank || 'Bank';
+        const bank = (iban && (bankTap(iban) || {}).ad) || (hesablar.find(x => x.id === hesabId) || {}).bank || 'Bank';
         h = await q(sb.from('bank_hesablari').insert({ bank, hesab_no: iban || null, valyuta: val, ilkin_qaliq: ilkin != null && !isNaN(ilkin) ? ilkin : 0, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : null }).select().single());
       }
       S.cache.bh = null;
@@ -6042,11 +6050,14 @@ const HP = { '101': 'Qeyri-maddi aktivlər — dəyər', '102': 'Qeyri-maddi akt
   '205': 'Mallar', '211': 'Alıcıların və sifarişçilərin qısamüddətli debitor borcları', '221': 'Kassa', '222': 'Yolda olan pul köçürmələri', '223': 'Bank hesablaşma hesabları', '241': 'Əvəzləşdirilən ƏDV',
   '301': 'Nizamnamə kapitalı', '341': 'Hesabat dövründə xalis mənfəət (zərər)', '343': 'Keçmiş illər üzrə bölüşdürülməmiş mənfəət (ödənilməmiş zərər)',
   '501': 'Qısamüddətli bank kreditləri', '521': 'Vergi öhdəlikləri', '522': 'Sosial sığorta və təminat üzrə öhdəliklər', '531': 'Malsatan və podratçılara qısamüddətli kreditor borcları',
-  '533': 'Əməyin ödənişi üzrə işçi heyətinə olan borclar', '545': 'Digər qısamüddətli kreditor borcları (təsisçi)',
+  '533': 'Əməyin ödənişi üzrə işçi heyətinə olan borclar', '545': 'Təsisçi (sahibkar) ilə hesablaşmalar',
   '601': 'Satış', '611': 'Sair əməliyyat gəlirləri', '701': 'Satışın maya dəyəri', '721': 'İnzibati xərclər', '731': 'Sair əməliyyat xərcləri', '751': 'Maliyyə xərcləri', '901': 'Cari mənfəət vergisi' };
+const BANK_KAT_HESAB = { 'Təchizatçıya ödəniş': '222', 'Alıcıdan daxilolma': '222', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545',
+  'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
 const HP_ALT = { '521.1': 'ƏDV', '521.2': 'Ödəmə mənbəyində gəlir vergisi', '521.3': 'Gömrük ödənişləri', '721.1': 'Əmək haqqı və sosial ayırmalar', '721.2': 'Xidmət xərcləri', '721.3': 'Amortizasiya', '731.1': 'Bank xidmətləri', '731.2': 'Növü təyin olunmamış qaimələr' };
 const hpAd = k => HP_ALT[k] ? `${HP[k.split('.')[0]]} — ${HP_ALT[k]}` : HP[k] || HP[String(k).split('.')[0]] || k;
 const hpAna = k => String(k).split('.')[0];
+const hpKodlar = () => [...new Set([...Object.keys(HP), ...Object.keys(HP_ALT)])].sort((p, q_) => p.localeCompare(q_, 'en', { numeric: true }));
 const hpNetice = k => /^[6-9]/.test(hpAna(k));   // gəlir və xərc hesabları — il sonunda bağlanır
 const MXDB = {
   hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'mx:%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(3) }; } catch (_) { return null; } }).filter(Boolean),
@@ -6079,9 +6090,10 @@ async function defterQur(b) {
     if (o.istiqamet === 'gelen') y(o.tarix, '531', pul, num(o.mebleg), `Ödəniş: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi');
     else y(o.tarix, pul, '211', num(o.mebleg), `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi'); });
   // bank əməliyyatları
+  const MXB = (() => { try { return JSON.parse(A.mx_bank || '{}'); } catch (_) { return {}; } })();
   const KAT = { 'Təchizatçıya ödəniş': '222', 'Alıcıdan daxilolma': '222', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545',
     'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
-  be.forEach(x => { const pul = hk(x.hesab_id), k = KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
+  be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
     if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank'); else y(x.tarix, k, pul, num(x.mebleg), mz, 'Bank'); });
   // əmək haqqı (ayın sonu)
   eh.forEach(x => { const t = ayinSonu(x.ay), ay = ayAdi(x.ay);
@@ -6191,10 +6203,11 @@ function hesabKart(k, Y, a, b) {
   modal(`${esc(k)} — ${esc(hpAd(k))}`, `<div class="muted" style="margin-bottom:8px">${fd(a)} — ${fd(b)} · əvvələ qalıq: <b>${fmt(hpNetice(k) ? 0 : ilk, 2)}</b></div>
     <div class="tbl-wrap" style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th>Tarix</th><th>Müxabir hesab</th><th>Məzmun</th><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Qalıq</th></tr></thead>
     <tbody>${R.map(e => `<tr><td class="nw">${fd(e.t)}</td><td class="nw">${esc(e.dt === k ? e.kt : e.dt)}</td><td>${esc(e.mz)}</td><td class="n">${e.dt === k ? fmt(e.m, 2) : ''}</td><td class="n">${e.kt === k ? fmt(e.m, 2) : ''}</td><td class="n">${fmt(e.q, 2)}</td></tr>`).join('')}</tbody></table></div>`,
-    '<button class="btn" data-close>Bağla</button>', true);
+    `${canWrite() && Math.abs(q0) > 0.004 && !hpNetice(k) ? `<button class="btn" id="hkbag" style="margin-right:auto">Qalığı bağla (${fmt(Math.abs(q0), 2)})</button>` : ''}<button class="btn" data-close>Bağla</button>`, true);
+  if ($('#hkbag')) $('#hkbag').onclick = () => mxForm(null, { t: b, m: Math.abs(q0), dt: q0 > 0 ? '545' : k, kt: q0 > 0 ? k : '545', mz: `${k} — ${hpAd(k)} hesabının qalığının bağlanması` });
 }
-function mxForm(x) {
-  const w = canWrite(), o = x || { t: today() }, kodlar = [...Object.keys(HP), ...Object.keys(HP_ALT)].sort((p, q_) => p.localeCompare(q_, 'en', { numeric: true }));
+function mxForm(x, ilk) {
+  const w = canWrite(), o = x || ilk || { t: today() }, kodlar = hpKodlar();
   const sec = (n, v) => `<select class="in" name="${n}">${kodlar.map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${k} — ${esc(hpAd(k))}</option>`).join('')}</select>`;
   const m = modal(x ? 'Yazılış' : 'Yeni yazılış', `<form id="mxf"><div class="row2"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${esc(o.t)}" required></div>
       <div class="field"><label class="f">Məbləğ, ₼</label><input class="in" type="number" step="0.01" min="0.01" name="m" value="${esc(o.m || '')}" required></div></div>
@@ -6204,7 +6217,7 @@ function mxForm(x) {
     `${x && w ? '<button class="btn danger" id="mxsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="mxok">Yadda saxla</button>' : ''}`);
   const f = $('#mxf', m);
   if ($('#mxok', m)) $('#mxok', m).onclick = async () => { if (!f.reportValidity()) return; if (f.dt.value === f.kt.value) return toast('Debet və kredit eyni hesab ola bilməz');
-    try { await MXDB.yaz(x ? x.id : Date.now(), { t: f.t.value, dt: f.dt.value, kt: f.kt.value, m: r2(f.m.value), mz: f.mz.value.trim() }); closeModal(); toast('Yadda saxlanıldı'); route(); } catch (e) { fail(e); } };
+    try { await MXDB.yaz(x ? x.id : Date.now(), { t: f.t.value, dt: f.dt.value, kt: f.kt.value, m: r2(f.m.value), mz: f.mz.value.trim() }); closeModal(); toast(ilk ? 'Yazılış verildi — qalıq bağlandı' : 'Yadda saxlanıldı'); route(); } catch (e) { fail(e); } };
   if ($('#mxsil', m)) $('#mxsil', m).onclick = async () => { if (!await tesdiq('Bu yazılış silinsin?')) return; try { await MXDB.sil(x.id); closeModal(); route(); } catch (e) { fail(e); } };
 }
 async function xeberdarliqlar() {
