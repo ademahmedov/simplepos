@@ -1054,6 +1054,37 @@ html:not([data-tema="klassik"]) body:has(.shell) .flt-pager{padding:12px 16px!im
 @media (max-width:760px){html:not([data-tema="klassik"]) body:has(.shell) .tb-ico{width:44px;height:44px;border-radius:14px}html:not([data-tema="klassik"]) body:has(.shell) .topbar h2{font-size:25px!important}}
 }
 
+/* bölmə başlıqları, bank kartları, filtr zolaqları — yeni mövzularda */
+.tb-ico{display:none}
+@media screen{
+html:not([data-tema="klassik"]) body:has(.shell) .topbar{display:flex;align-items:center!important;gap:16px;flex-wrap:wrap}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar>div:nth-child(2){flex:1 1 280px;min-width:0}
+html:not([data-tema="klassik"]) body:has(.shell) .tb-ico{display:grid;place-items:center;width:54px;height:54px;flex:none;border-radius:17px;background:linear-gradient(135deg,#8b5cf6,#3b82f6);color:#fff;box-shadow:0 12px 30px rgba(99,102,241,.38)}
+html:not([data-tema="klassik"]) body:has(.shell) .tb-ico .ico{width:26px;height:26px}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kartlar{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))!important;gap:18px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart{position:relative;overflow:hidden;min-height:150px;justify-content:space-between;padding:20px 22px!important;border-radius:22px!important;border:0!important;color:#fff!important;background:linear-gradient(135deg,#312e81 0%,#4f46e5 55%,#7c3aed 100%)!important;box-shadow:0 16px 40px rgba(49,46,129,.35)!important;transition:transform .2s,box-shadow .2s}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart:nth-child(3n+2){background:linear-gradient(135deg,#0c4a6e 0%,#0369a1 50%,#2563eb 100%)!important;box-shadow:0 16px 40px rgba(3,105,161,.32)!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart:nth-child(3n){background:linear-gradient(135deg,#831843 0%,#be185d 50%,#7c3aed 100%)!important;box-shadow:0 16px 40px rgba(131,24,67,.32)!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart.kassa{background:linear-gradient(135deg,#064e3b 0%,#047857 55%,#10b981 100%)!important;box-shadow:0 16px 40px rgba(4,120,87,.32)!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart::before{content:"";position:absolute;right:-50px;top:-70px;width:200px;height:200px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.22),transparent)}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart::after{content:"";position:absolute;left:22px;top:52px;width:38px;height:28px;border-radius:7px;background:linear-gradient(135deg,#fde68a,#f59e0b);opacity:.9;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart small{color:rgba(255,255,255,.85)!important;font-size:12px!important;letter-spacing:.08em!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart b{font-family:Inter,sans-serif!important;font-size:26px!important;font-weight:800;letter-spacing:-.03em;margin-top:44px;color:#fff!important;font-variant-numeric:tabular-nums}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart span{color:rgba(255,255,255,.75)!important;font-family:ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em;font-size:12px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart:hover{transform:translateY(-3px)}
+html:not([data-tema="klassik"]) body:has(.shell) .bank-kart.on{outline:3px solid rgba(139,92,246,.55);outline-offset:3px}
+html:not([data-tema="klassik"]) body:has(.shell) .dovr,html:not([data-tema="klassik"]) body:has(.shell) .hes-link{background:var(--s-surf,#fff);border:1px solid var(--s-bord,#e9eaf3);border-radius:16px;padding:8px 10px;gap:8px!important;box-shadow:var(--s-shadow,none);backdrop-filter:var(--s-blur,none);-webkit-backdrop-filter:var(--s-blur,none)}
+html:not([data-tema="klassik"]) body:has(.shell) .dovr .in{min-height:36px!important;width:auto!important}
+html:not([data-tema="klassik"]) body:has(.shell) .dovr .btn.sm{border-radius:999px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .hes-link .chip{border-radius:999px;padding:5px 12px;font-weight:600}
+html:not([data-tema="klassik"]) body:has(.shell) .ust-seg{margin-bottom:16px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .card>div:first-child>h3,html:not([data-tema="klassik"]) body:has(.shell) .card>h3{font-size:17px!important;font-weight:700!important;letter-spacing:-.02em}
+html:not([data-tema="klassik"]) body:has(.shell) .tbl-wrap,html:not([data-tema="klassik"]) body:has(.shell) #page>.card{animation:npUp .45s cubic-bezier(.2,.8,.2,1) both}
+html:not([data-tema="klassik"]) body:has(.shell) .flt-pager{padding:12px 16px!important}
+@media (max-width:760px){html:not([data-tema="klassik"]) body:has(.shell) .tb-ico{width:44px;height:44px;border-radius:14px}html:not([data-tema="klassik"]) body:has(.shell) .topbar h2{font-size:25px!important}}
+}
+
 /* ================= Yeni panel və ümumi quruluş (FACTS) ================= */
 .np{--d:0;display:flex;flex-direction:column;gap:22px;font-family:Inter,"Segoe UI",system-ui,sans-serif}
 @keyframes npUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -1132,10 +1163,11 @@ html:not([data-tema="klassik"]) body:has(.shell) .topbar h2{font-size:30px!impor
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .sub{font-size:14px!important;margin-top:4px}
 html:not([data-tema="klassik"]) body:has(.shell) #page>*{animation:npUp .45s cubic-bezier(.2,.8,.2,1) both}
 html:not([data-tema="klassik"]) body:has(.shell) .tbl-wrap{border-radius:20px!important;padding:4px 0 0}
-html:not([data-tema="klassik"]) body:has(.shell) table.t th,html:not([data-tema="klassik"]) body:has(.shell) table.t td{border-left:0!important;border-right:0!important}
+html:not([data-tema="klassik"]) body:has(.shell) table.t th,html:not([data-tema="klassik"]) body:has(.shell) table.t td{border-right:0!important;border-left:1px solid var(--s-bord2,#dfe1ee)!important;border-bottom:1px solid var(--s-bord2,#dfe1ee)!important}
+html:not([data-tema="klassik"]) body:has(.shell) table.t th:first-child,html:not([data-tema="klassik"]) body:has(.shell) table.t td:first-child{border-left:0!important}
 html:not([data-tema="klassik"]) body:has(.shell) table.t thead th{text-transform:uppercase;font-size:11px!important;letter-spacing:.06em!important;padding-top:13px!important;padding-bottom:13px!important}
 html:not([data-tema="klassik"]) body:has(.shell) table.t td{padding-top:13px;padding-bottom:13px}
-html:not([data-tema="klassik"]) body:has(.shell) table.t tbody tr:nth-child(even) td{background:transparent!important}
+html:not([data-tema="klassik"]) body:has(.shell) table.t tbody tr:nth-child(even) td{background:var(--s-surf2,#f7f7fc)!important}
 html:not([data-tema="klassik"]) body:has(.shell) .badge{border-radius:999px!important;padding:4px 10px 4px 9px!important;font-weight:650!important;font-size:11.5px!important;display:inline-flex;align-items:center;gap:6px}
 html:not([data-tema="klassik"]) body:has(.shell) .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85}
 html:not([data-tema="klassik"]) body:has(.shell) .btn{min-height:40px;padding:0 16px;font-weight:600!important;border-radius:12px!important;transition:transform .15s,box-shadow .2s,filter .2s}
