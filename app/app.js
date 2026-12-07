@@ -5803,10 +5803,72 @@ async function pageCedvel(params) {
   };
   ciz();
 }
+/* ---------- Universal ödəniş idxalı: hər sətir bir qaimə ödənişi (keçmiş dövrlər üçün) ----------
+   Qaimə seriya + nömrə (+ VÖEN, istiqamət, qaimə tarixi) ilə tapılır. Məbləğ: cəmi və/və ya əsas + ƏDV.
+   Yalnız ƏDV verilməyibsə, cəmin ƏDV hissəsi qaimənin ƏDV nisbətində ayrılır. Eyni ödəniş təkrar yazılmır. */
+function odenisIdxal() {
+  idxalPencere({
+    basliq: 'İdxal: qaimə ödənişləri',
+    izah: 'Hər sətir bir ödənişdir. Qaimə proqramda olmalıdır — əvvəlcə qaimələri yükləyin. Tapılmayan sətirlər yazılmır və sonda ayrıca Excel faylı kimi verilir.',
+    saheler: [{ k: 'tarix', ad: 'Ödəniş tarixi', lazim: true, tip: 'tarix', ox: ['ödənişintarixi', 'ödənişTarixi', 'tarix', 'date', 'ödənişgünü'] },
+      { k: 'qaime', ad: 'Qaimə (seriya və nömrə birlikdə)', ox: ['qaimə', 'qaime', 'qaiməninnömrəsi', 'eqf', 'seriyavənömrə', 'sənəd'] },
+      { k: 'seriya', ad: 'Qaimənin seriyası (ayrıcadırsa)', ox: ['seriya', 'seriyası'] },
+      { k: 'nomre', ad: 'Qaimənin nömrəsi (ayrıcadırsa)', ox: ['nömrə', 'nomre', 'nömrəsi'] },
+      { k: 'voen', ad: 'Kontragentin VÖEN-i', ox: ['vöen', 'voen', 'kontragentinvöeni', 'satıcınınvöeni', 'alıcınınvöeni'] },
+      { k: 'ist', ad: 'İstiqamət (gələn / gedən, alış / satış)', ox: ['istiqamət', 'növ', 'tip', 'gələngedən'] },
+      { k: 'qtarix', ad: 'Qaimənin tarixi', tip: 'tarix', ox: ['qaiməninntarixi', 'qaimətarixi', 'qaiməninntarixi'] },
+      { k: 'cem', ad: 'Ödənilən məbləğ (cəmi)', tip: 'eded', ox: ['məbləğ', 'mebleg', 'ödənilən', 'ödənilib', 'ödənişməbləği', 'ödənilənməbləğ', 'cəmi', 'cem', 'amount'] },
+      { k: 'esas', ad: 'o cümlədən əsas (ƏDV-siz)', tip: 'eded', ox: ['əsas', 'esas', 'ədvsiz', 'əsasməbləğ'] },
+      { k: 'edv', ad: 'o cümlədən ƏDV', tip: 'eded', ox: ['ədv', 'edv', 'ədvməbləği'] },
+      { k: 'bank', ad: 'Bank hesabı (IBAN və ya bankın adı)', ox: ['bank', 'hesab', 'iban', 'bankhesabı'] },
+      { k: 'qeyd', ad: 'Qeyd / təyinat', ox: ['qeyd', 'təyinat', 'teyinat', 'açıqlama'] }],
+    numune: [['15.02.2024', 'MT2401 10071114', '', '', '0200680041', 'Gələn', '20.01.2024', 1180, 1000, 180, 'AZ14AIIB41040019440103230133', 'yanvar qaiməsi'],
+      ['20.03.2024', '', 'MT2402', '20044521', '1000273881', 'Gedən', '', 500, '', '', 'Kapital Bank', 'qismən ödəniş']],
+    yaz: async (rows, ir) => {
+      const [qm, od, bh] = await Promise.all([all(() => sb.from('qaimeler').select('id,istiqamet,voen,seriya,nomre,tarix,esas,edv,edvsiz,ilkin').order('id')),
+        all(() => sb.from('qaime_odenisleri').select('qaime_id,tarix,mebleg,edv').order('id')), q(sb.from('bank_hesablari').select('*').order('id'))]);
+      const nS = x => String(x || '').toUpperCase().replace(/\s+/g, ''), nN = x => String(x || '').replace(/\D/g, '').replace(/^0+/, '');
+      const Q = new Map(qm.map(x => [x.id, { ...x, cem: r2(num(x.esas) + num(x.edv) + num(x.edvsiz)), od: 0, odE: 0 }]));
+      const var_ = new Set(od.map(o => `${o.qaime_id}|${o.tarix}|${r2(num(o.mebleg))}`));
+      od.forEach(o => { const x = Q.get(o.qaime_id); if (x) { x.od += num(o.mebleg); x.odE += num(o.edv); } });
+      const istOx = t => { t = String(t || '').toLocaleLowerCase('az'); return /gələn|gelen|alış|alis|daxil/.test(t) ? 'gelen' : /gedən|geden|satış|satis|çıxan/.test(t) ? 'geden' : ''; };
+      const bankTapX = t => { const v = String(t || '').replace(/\s/g, '').toUpperCase(); if (!v) return null;
+        return (bh.find(h => (h.hesab_no || '').replace(/\s/g, '').toUpperCase() === v) || bh.find(h => v.length > 4 && (h.hesab_no || '').toUpperCase().endsWith(v.slice(-4)) && /^AZ/.test(v))
+          || bh.find(h => h.bank && h.bank.toLocaleLowerCase('az').includes(String(t).trim().toLocaleLowerCase('az'))) || {}).id || null; };
+      const yeni = [], tapilmadi = []; let artiq = 0, tekrar = 0;
+      rows.forEach((r, i) => {
+        let ser = nS(r.seriya), no = nN(r.nomre);
+        if (r.qaime && (!ser || !no)) { const m_ = String(r.qaime).toUpperCase().match(/([A-ZƏÖÜĞIÇŞ]{1,4}\s*\d{2,6})\D+(\d{3,})/) || String(r.qaime).toUpperCase().match(/^([A-Z]{2}\d{4})(\d+)$/);
+          if (m_) { ser = nS(m_[1]); no = nN(m_[2]); } else no = nN(r.qaime); }
+        const voen = String(r.voen || '').replace(/\D/g, ''), ist = istOx(r.ist);
+        let c = [...Q.values()].filter(x => !x.ilkin && nN(x.nomre) === no && no && (!ser || nS(x.seriya) === ser));
+        if (voen) c = c.filter(x => x.voen === voen); if (ist) c = c.filter(x => x.istiqamet === ist); if (c.length > 1 && r.qtarix) c = c.filter(x => x.tarix === r.qtarix);
+        if (c.length !== 1) { tapilmadi.push([i + 2, fd(r.tarix), [r.qaime || [r.seriya, r.nomre].filter(Boolean).join(' ')].join(''), r.voen || '', r.cem ?? '', c.length ? `${c.length} uyğun qaimə var — VÖEN və ya istiqamət əlavə edin` : 'qaimə tapılmadı']); return; }
+        const x = c[0]; let cem = r.cem != null ? num(r.cem) : num(r.esas) + num(r.edv), edv;
+        if (!(cem > 0)) { tapilmadi.push([i + 2, fd(r.tarix), `${x.seriya || ''} ${x.nomre || ''}`, x.voen || '', '', 'məbləğ yoxdur']); return; }
+        if (r.edv != null) edv = num(r.edv); else if (r.esas != null && r.cem != null) edv = r2(num(r.cem) - num(r.esas)); else edv = x.cem > 0 ? r2(cem * num(x.edv) / x.cem) : 0;
+        edv = Math.min(Math.max(0, r2(edv)), cem); cem = r2(cem);
+        const acar = `${x.id}|${r.tarix}|${cem}`; if (var_.has(acar)) { tekrar++; return; } var_.add(acar);
+        if (x.od + cem > x.cem + 0.01) artiq++;
+        x.od += cem; x.odE += edv;
+        yeni.push({ qaime_id: x.id, tarix: r.tarix, mebleg: cem, edv, hesab_id: bankTapX(r.bank), qeyd: ('[idxal] ' + String(r.qeyd || '')).trim().slice(0, 300) });
+      });
+      let i_ = 0; for (const h of hisse(yeni, 500)) { await q(sb.from('qaime_odenisleri').insert(h)); i_ += h.length; ir(i_, yeni.length); }
+      if (tapilmadi.length) xlsxEndir('Yazılmayan ödənişlər', [{ ad: 'Yazılmayanlar', rows: [['Fayldakı sətir', 'Ödəniş tarixi', 'Qaimə', 'VÖEN', 'Məbləğ', 'Səbəb'], ...tapilmadi] }]);
+      S.cache = {};
+      return `${yeni.length} ödəniş qaimələrə yazıldı.${tekrar ? ` ${tekrar} təkrar ödəniş buraxıldı.` : ''}${artiq ? ` Diqqət: ${artiq} ödəniş qaimənin məbləğini aşır — qaimədə artıq ödəniş görünəcək.` : ''}${tapilmadi.length ? ` ${tapilmadi.length} sətir yazılmadı (qaimə tapılmadı və ya bir neçə uyğun var) — siyahı "Yazılmayan ödənişlər" faylı kimi yükləndi.` : ''}`;
+    },
+  });
+}
+
 async function pageOdenis(params) {
   const tab = params.get('t') || 'qaime', w = canWrite(), D = dovrPanel(params, '#/odenis');
   shell('odenis', 'Ödənişlər', 'Qaimə-fakturalar üzrə ödənişlər və uyğunlaşdırılmamış bank əməliyyatları', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${w ? `<button class="btn primary" id="evyuk">${ico('up')}İdxal</button>` : ''}`);
-  if ($('#evyuk')) $('#evyuk').onclick = evezIdxal;
+  if ($('#evyuk')) $('#evyuk').onclick = () => {
+    const m = modal('Ödənişlərin idxalı', `<div class="mk-sec">
+      <button type="button" class="btn" id="oiu" style="justify-content:flex-start;text-align:left;padding:14px 16px;height:auto"><span><b>Universal Excel faylı</b><br><span class="muted" style="font-size:12.5px;font-weight:400">İstənilən formatda: hər sətir bir ödənişdir. Sütunları (tarix, qaimə nömrəsi, VÖEN, məbləğ, ƏDV…) özünüz uyğunlaşdırırsınız. Keçmiş illərin ödənişləri üçün.</span></span></button>
+      <button type="button" class="btn" id="oie" style="justify-content:flex-start;text-align:left;padding:14px 16px;height:auto"><span><b>Əvəzləşmə faylı</b><br><span class="muted" style="font-size:12.5px;font-weight:400">Qaimələr üzrə aylar sütunlarında ödənilmiş əsas və ƏDV olan xüsusi cədvəl.</span></span></button></div>`, '<button class="btn" data-close>Bağla</button>');
+    $('#oiu', m).onclick = () => { closeModal(); odenisIdxal(); }; $('#oie', m).onclick = () => { closeModal(); evezIdxal(); }; };
   $$('#ot button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); p.set('t', b.dataset.t); location.hash = '#/odenis?' + p; });
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
   if (tab === 'gozl') {
