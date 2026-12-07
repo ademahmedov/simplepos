@@ -8235,10 +8235,85 @@ async function pageJurnal(params) {
 /* =====================================================================
    AYARLAR: firma, istifadəçilər, Excel-ə ixrac
    ===================================================================== */
+/* ---------- ASAN İmza: nömrə, ID, PIN1, PIN2, PUK ----------
+   PIN və PUK kodları brauzerdə şifrələnir (PBKDF2 + AES-GCM, seyf şifrəsi ilə) — bazaya yalnız şifrəli mətn yazılır.
+   Seyf şifrəsi heç yerdə saxlanılmır: unudulsa, kodları bərpa etmək mümkün deyil. Açılmış seyf 5 dəqiqə sonra özü bağlanır. */
+const asanIcaze = () => !!S.magaza && !S.isci && (S.magaza.sahib_id === S.user.id || ['muhasib', 'admin'].includes(S.rol) || S.admin);
+const ASAN = { acar: null, vaxt: 0, firma: null };
+const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function asanAcarAl(sifre, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(sifre), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function asanSifrele(obj) { const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ASAN.acar, new TextEncoder().encode(JSON.stringify(obj))); return { iv: b64(iv), ct: b64(ct) }; }
+async function asanAc(e) { const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(e.iv) }, ASAN.acar, unb64(e.ct)); return JSON.parse(new TextDecoder().decode(p)); }
+const asanAcikdir = () => ASAN.acar && ASAN.firma === S.magaza.id && Date.now() - ASAN.vaxt < 5 * 60000;
+async function asanSehife(box) {
+  const ayarYazX = async (k, v) => { const u = await q(sb.from('ayarlar').update({ deyer: v }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: v })); S.cache.ayar = null; };
+  const oxu = async () => { const r = await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'asan%').order('acar'));
+    const seyf = r.find(x => x.acar === 'asan_seyf'); const L = r.filter(x => x.acar.startsWith('asan:')).map(x => { try { return { id: x.acar.slice(5), ...JSON.parse(x.deyer) }; } catch (_) { return null; } }).filter(Boolean);
+    return { seyf: seyf ? JSON.parse(seyf.deyer) : null, L }; };
+  let { seyf, L } = await oxu();
+  const ciz = async () => {
+    if (!seyf) {
+      box.innerHTML = `<div class="card"><h3>ASAN İmza — seyf</h3><p class="muted" style="font-size:13.5px;max-width:640px">ASAN İmza məlumatlarını (mobil nömrə, istifadəçi ID-si, PIN1, PIN2, PUK) burada saxlaya bilərsiniz. PIN və PUK kodları yalnız sizin seyf şifrənizlə şifrələnmiş halda saxlanılır — proqramın işçiləri və digər istifadəçilər onları görə bilməz.</p>
+        <div class="banner b-amber-bg" style="max-width:640px">Seyf şifrəsini unutsanız, PIN və PUK kodlarını bərpa etmək mümkün olmayacaq — onu etibarlı yerdə qeyd edin. Seyf şifrəsi giriş şifrənizdən fərqli olsun.</div>
+        <form id="asf" style="max-width:420px"><div class="field"><label class="f">Seyf şifrəsi</label><input class="in" type="password" name="p1" autocomplete="new-password" minlength="8" required></div>
+          <div class="field"><label class="f">Seyf şifrəsi (təkrar)</label><input class="in" type="password" name="p2" autocomplete="new-password" required></div>
+          <button class="btn primary" type="submit">Seyfi yarat</button></form></div>`;
+      $('#asf', box).onsubmit = async ev => { ev.preventDefault(); const f = ev.target; if (f.p1.value !== f.p2.value) return toast('Şifrələr eyni deyil');
+        const xe = sifreXeta(f.p1.value); if (xe) return toast(xe);
+        try { const salt = crypto.getRandomValues(new Uint8Array(16)); ASAN.acar = await asanAcarAl(f.p1.value, salt); ASAN.firma = S.magaza.id; ASAN.vaxt = Date.now();
+          const yoxla = await asanSifrele({ ok: 'FACTS' }); seyf = { salt: b64(salt), yoxla }; await ayarYazX('asan_seyf', JSON.stringify(seyf)); temizle(); toast('Seyf yaradıldı'); ciz(); } catch (er) { fail(er); } };
+      return;
+    }
+    if (!asanAcikdir()) {
+      ASAN.acar = null;
+      box.innerHTML = `<div class="card"><h3>ASAN İmza</h3><div class="asan-l">${L.length ? L.map(x => `<div class="asan-k"><div class="asan-ad">${esc(x.ad || 'ASAN İmza')}</div><div class="asan-s"><span>Mobil nömrə</span><b>${esc(x.tel || '—')}</b></div><div class="asan-s"><span>İstifadəçi ID</span><b>${esc(x.uid || '—')}</b></div><div class="asan-s"><span>PIN1 · PIN2 · PUK</span><b>•••• · ••••• · ••••••••</b></div></div>`).join('') : '<div class="muted">Hələ ASAN İmza əlavə edilməyib.</div>'}</div>
+        <form id="asu" style="max-width:420px;margin-top:16px"><div class="field"><label class="f">Kodları görmək və dəyişmək üçün seyf şifrəsini yazın</label><input class="in" type="password" name="p" autocomplete="current-password" required></div><button class="btn primary" type="submit">Seyfi aç</button></form></div>`;
+      $('#asu', box).onsubmit = async ev => { ev.preventDefault(); const p = ev.target.p.value;
+        try { ASAN.acar = await asanAcarAl(p, unb64(seyf.salt)); await asanAc(seyf.yoxla); ASAN.firma = S.magaza.id; ASAN.vaxt = Date.now(); ciz(); }
+        catch (_) { ASAN.acar = null; toast('Seyf şifrəsi yanlışdır'); } };
+      return;
+    }
+    ASAN.vaxt = Date.now();
+    const A_ = await Promise.all(L.map(async x => ({ ...x, k: x.enc ? await asanAc(x.enc).catch(() => ({})) : {} })));
+    const sah = (lbl, v, gizli) => `<div class="asan-s"><span>${lbl}</span><b class="asan-v" data-v="${esc(v || '')}" data-g="${gizli ? 1 : ''}">${v ? (gizli ? '•'.repeat(Math.min(10, String(v).length)) : esc(v)) : '—'}</b>${v ? `<span class="asan-d">${gizli ? '<button type="button" class="btn sm" data-gos>Göstər</button>' : ''}<button type="button" class="btn sm" data-kop>Kopyala</button></span>` : ''}</div>`;
+    box.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">ASAN İmza <span class="badge b-green">seyf açıqdır</span></h3>
+        <span style="display:flex;gap:8px"><button class="btn" id="asbag">Seyfi bağla</button>${canWrite() ? `<button class="btn primary" id="asyeni">${ico('plus')}ASAN İmza əlavə et</button>` : ''}</span></div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 14px">Seyf 5 dəqiqə hərəkətsiz qaldıqda özü bağlanır. Kodları başqası ilə paylaşmayın.</p>
+      <div class="asan-l">${A_.length ? A_.map(x => `<div class="asan-k"><div class="asan-ad">${esc(x.ad || 'ASAN İmza')}${canWrite() ? `<span><button class="btn sm" data-asd="${esc(x.id)}">Düzəliş</button></span>` : ''}</div>
+        ${sah('Mobil nömrə', x.tel)}${sah('İstifadəçi ID', x.uid)}${sah('PIN1', x.k.pin1, 1)}${sah('PIN2', x.k.pin2, 1)}${sah('PUK', x.k.puk, 1)}${x.qeyd ? `<div class="asan-s"><span>Qeyd</span><b>${esc(x.qeyd)}</b></div>` : ''}</div>`).join('') : '<div class="muted">Hələ ASAN İmza əlavə edilməyib.</div>'}</div></div>`;
+    $('#asbag', box).onclick = () => { ASAN.acar = null; ciz(); };
+    $$('[data-gos]', box).forEach(b => b.onclick = () => { const v = b.closest('.asan-s').querySelector('.asan-v'); const ac = b.textContent === 'Göstər'; v.textContent = ac ? v.dataset.v : '•'.repeat(Math.min(10, v.dataset.v.length)); b.textContent = ac ? 'Gizlət' : 'Göstər'; ASAN.vaxt = Date.now(); });
+    $$('[data-kop]', box).forEach(b => b.onclick = () => { const v = b.closest('.asan-s').querySelector('.asan-v').dataset.v; navigator.clipboard && navigator.clipboard.writeText(v); toast('Kopyalandı'); ASAN.vaxt = Date.now(); });
+    const form = x => { x = x || { k: {} };
+      const m = modal(x.id ? 'ASAN İmza — düzəliş' : 'Yeni ASAN İmza', `<form id="asfm"><div class="field"><label class="f">Kimə məxsusdur</label><input class="in" name="ad" value="${esc(x.ad || '')}" placeholder="məs. Direktor — Əliyev Elçin" required></div>
+        <div class="row2"><div class="field"><label class="f">Mobil nömrə</label><input class="in" name="tel" value="${esc(x.tel || '')}" inputmode="tel" placeholder="+994 50 000 00 00"></div><div class="field"><label class="f">İstifadəçi ID</label><input class="in" name="uid" value="${esc(x.uid || '')}" inputmode="numeric" autocomplete="off"></div></div>
+        <div class="row3"><div class="field"><label class="f">PIN1</label><input class="in" name="pin1" value="${esc(x.k.pin1 || '')}" inputmode="numeric" autocomplete="off"></div><div class="field"><label class="f">PIN2</label><input class="in" name="pin2" value="${esc(x.k.pin2 || '')}" inputmode="numeric" autocomplete="off"></div><div class="field"><label class="f">PUK</label><input class="in" name="puk" value="${esc(x.k.puk || '')}" inputmode="numeric" autocomplete="off"></div></div>
+        <div class="field"><label class="f">Qeyd</label><input class="in" name="qeyd" value="${esc(x.qeyd || '')}" placeholder="məs. sertifikatın bitmə tarixi"></div>
+        <p class="muted" style="font-size:12px">PIN1, PIN2 və PUK seyf şifrəsi ilə şifrələnib saxlanılır.</p></form>`,
+        `${x.id ? '<button class="btn danger" id="assil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button><button class="btn primary" id="asok">Yadda saxla</button>`);
+      const f = $('#asfm', m);
+      $('#asok', m).onclick = async () => { if (!f.reportValidity()) return; if (!asanAcikdir()) { closeModal(); toast('Seyf bağlanıb — yenidən açın'); return ciz(); }
+        try { const enc = await asanSifrele({ pin1: f.pin1.value.trim(), pin2: f.pin2.value.trim(), puk: f.puk.value.trim() });
+          const id = x.id || String(Date.now()); await ayarYazX('asan:' + id, JSON.stringify({ ad: f.ad.value.trim(), tel: f.tel.value.trim(), uid: f.uid.value.trim(), qeyd: f.qeyd.value.trim(), enc }));
+          temizle(); closeModal(); toast('Yadda saxlanıldı'); ({ seyf, L } = await oxu()); ciz(); } catch (er) { fail(er); } };
+      if ($('#assil', m)) $('#assil', m).onclick = async () => { if (!await tesdiq('Bu ASAN İmza məlumatları silinsin?')) return;
+        try { await q(sb.from('ayarlar').delete().eq('acar', 'asan:' + x.id)); closeModal(); ({ seyf, L } = await oxu()); ciz(); } catch (er) { fail(er); } };
+    };
+    if ($('#asyeni', box)) $('#asyeni', box).onclick = () => form();
+    $$('[data-asd]', box).forEach(b => b.onclick = () => form(A_.find(z => z.id === b.dataset.asd)));
+  };
+  await ciz();
+  const tmr = setInterval(() => { if (!document.body.contains(box)) { clearInterval(tmr); ASAN.acar = null; return; } if (ASAN.acar && !asanAcikdir()) { ciz(); toast('ASAN İmza seyfi bağlandı'); } }, 15000);
+}
+
 async function pageAyarlar(params) {
   params = params || new URLSearchParams();
   const w = canWrite() && icaze('ayarlar'), yaz = icaze('istifadeciler'), muh = muhFirma();
-  const BOL = [['umumi', muh ? 'Abunə və şirkət' : 'Abunə və dükan'], ['rekv', 'Rekvizitlər'], ...(muh ? [['vergi', 'Vergi və ödənişlər']] : [['satis', 'Satış ayarları']]), ...(yaz ? [['bild', 'Telegram']] : []), ['ehtiyat', 'Ehtiyat nüsxə']];
+  const BOL = [['umumi', muh ? 'Abunə və şirkət' : 'Abunə və dükan'], ['rekv', 'Rekvizitlər'], ...(muh ? [['vergi', 'Vergi və ödənişlər']] : [['satis', 'Satış ayarları']]), ...(yaz ? [['bild', 'Telegram']] : []), ...(asanIcaze() ? [['asan', 'ASAN İmza']] : []), ['ehtiyat', 'Ehtiyat nüsxə']];
   if (params.get('t') === 'ist') { location.hash = '#/heyet'; return; }
   const t = BOL.some(x => x[0] === params.get('t')) ? params.get('t') : 'umumi';
   shell('ayarlar', 'Ayarlar', '', '');
@@ -8311,6 +8386,7 @@ async function pageAyarlar(params) {
           ${w ? '<button class="btn primary">Yadda saxla</button>' : ''}</form></div>` : '',
     ehtiyat: `<div class="card"><h3>Ehtiyat nüsxə</h3><p class="muted" style="font-size:13px">${muh ? 'Bütün məlumatlar (qaimələr, ödənişlər, gömrük, bank, əmək haqqı, aktlar, kontragentlər) bir Excel faylına yüklənir.' : 'Bütün məlumatlar (müştərilər, satışlar, ödənişlər, xərclər, işçilər, kassa, sifarişlər) bir Excel faylına yüklənir.'}</p>
         <button class="btn primary" id="xls">${ico('down')}İxrac</button> <span class="muted" id="xlsinfo"></span></div>`,
+    asan: `<div id="asanq"><div class="card empty">Yüklənir…</div></div>`,
   };
   $('#page').innerHTML = `<div class="ay-lay"><nav class="ay-nav">${BOL.map(([k, n]) => `<a href="#/ayarlar?t=${k}" class="${k === t ? 'on' : ''}">${n}</a>`).join('')}</nav><div class="ay-ic">${icerik[t]}</div></div>`;
   // --- hadisələr
@@ -8357,6 +8433,7 @@ async function pageAyarlar(params) {
     try { const k = await q(sb.rpc('devet_yenile')); S.magaza.devet_kodu = k; $('#kod').textContent = k; toast('Yeni kod: ' + k); } catch (er) { fail(er); }
   };
   if ($('#xls')) $('#xls').onclick = () => (muh ? muhExcel() : excelIxrac()).catch(fail);
+  if ($('#asanq')) asanSehife($('#asanq')).catch(fail);
   if ($('#tg')) telegramKart().catch(er => { $('#tg').innerHTML = '<h3>Telegram xülasəsi</h3><div class="muted">Hələ qurulmayıb.</div>'; console.warn(er); });
 }
 
