@@ -3073,13 +3073,13 @@ function bankIdxal(hesabId, bh) {
     basliq: 'İdxal: bank çıxarışı',
     izah: '',
     ust: r => { ust = r; },
-    saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'date', 'valyutalaşmatarixi'] },
-      { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'referans'] },
-      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'qarşıtərəf', 'kontragent'] },
+    saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'əməliyyatıntarixi', 'date', 'valyutalaşmatarixi'] },
+      { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'referans', 'əməliyyatınreferensi', 'referens', 'istinadno', 'istinad'] },
+      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent'] },
       { k: 'mebleg', ad: 'Məbləğ (±)', tip: 'eded', ox: ['azndəyəri', 'məbləğ', 'mebleg', 'amount'] },
-      { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'daxilolma', 'credit'] },
-      { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'silinmə'] },
-      { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen'] },
+      { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'kreditməbləğ', 'daxilolma', 'credit'] },
+      { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'debitməbləğ', 'silinmə'] },
+      { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen', 'qarşıtərəfinvöeni'] },
       { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description'] }],
     numune: [['05.01.2026', '27225598585', 'AZ27IBAZ40060019445923365262 / CAHAN TICARAT MMC / 0200680041', -622.92, '', '', '', 'MT2601 10071114 EQ ESAS ODEN']],
     yaz: async (rows, ir) => {
@@ -3097,9 +3097,12 @@ function bankIdxal(hesabId, bh) {
       }
       S.cache.bh = null;
       // --- mövcud məlumat: təkrar sənədlər, qaimələr və onların qalıqları
-      const [kb, ko, qm, od] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('sened').order('id')), all(() => sb.from('qaime_odenisleri').select('sened').order('id')),
+      const [kb, ko, qm, od] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('sened,tarix,nov,mebleg').not('sened', 'is', null).order('id')), all(() => sb.from('qaime_odenisleri').select('sened').not('sened', 'is', null).order('id')),
         all(() => sb.from('qaimeler').select('id,istiqamet,voen,seriya,nomre,tarix,esas,edv,edvsiz').order('tarix').order('id')), all(() => sb.from('qaime_odenisleri').select('qaime_id,mebleg,edv').order('id'))]);
-      const kohne = new Set([...kb, ...ko].map(x => x.sened).filter(Boolean));
+      // təkrar yoxlaması: eyni istinad nömrəli bir neçə sətir ola bilər (məs. ABB-də ödəniş və onun komissiyası) — ona görə istinad + tarix + istiqamət + məbləğ birlikdə yoxlanılır.
+      // Qaiməyə bağlanmış (qaime_odenisleri-ə keçmiş) istinadlar isə tam yüklənmiş sayılır.
+      const tAcar = (sn, t, nov, m) => `${sn}|${t}|${nov}|${r2(num(m)).toFixed(2)}`;
+      const kohne = new Set(kb.map(x => tAcar(x.sened, x.tarix, x.nov, x.mebleg))), bagliSn = new Set(ko.map(x => x.sened));
       const Q = new Map(qm.map(x => [x.id, { ...x, cem: num(x.esas) + num(x.edv) + num(x.edvsiz), pb: 0, pe: 0 }]));
       od.forEach(o => { const x = Q.get(o.qaime_id); if (x) { x.pe += num(o.edv); x.pb += num(o.mebleg) - num(o.edv); } });
       const bazaQal = x => r2(x.cem - num(x.edv) - x.pb), edvQal = x => r2(num(x.edv) - x.pe);
@@ -3107,9 +3110,9 @@ function bankIdxal(hesabId, bh) {
       const emel = [], oden = []; let bagli = 0, fifo = 0, tekrar = 0, qalan = 0;
       rows.forEach(r => {
         const sened = r.sened ? String(r.sened).trim() : null;
-        if (sened && kohne.has(sened)) { tekrar++; return; } if (sened) kohne.add(sened);
         let m = r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric); if (!m) return;
         const nov = m > 0 ? 'Mədaxil' : 'Məxaric'; m = r2(Math.abs(m));
+        if (sened) { const k_ = tAcar(sened, r.tarix, nov, m); if (kohne.has(k_) || bagliSn.has(sened)) { tekrar++; return; } kohne.add(k_); }
         const p = String(r.eks || '').split('/').map(x => x.trim());
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
@@ -5964,7 +5967,7 @@ async function pageOdenis(params) {
     const mb = Math.min(num(x.mebleg), num(y.qaliq)), edv = r2(num(y.cem) ? mb * num(y.edv) / num(y.cem) : 0);
     if (num(x.mebleg) > num(y.qaliq) + 0.005 && !await tesdiq(`Əməliyyat (${fmt(x.mebleg, 2)}) qaimə-fakturanın ödənilməmiş qalığını (${fmt(y.qaliq, 2)}) üstələyir. Qaiməyə yalnız ${fmt(mb, 2)} aid edilsin, qalan məbləğ bank əməliyyatı kimi saxlanılsın?`)) return;
     try {
-      await q(sb.from('qaime_odenisleri').insert({ qaime_id: y.id, tarix: x.tarix, mebleg: r2(mb), edv, hesab_id: x.hesab_id, qeyd: x.teyinat }));
+      await q(sb.from('qaime_odenisleri').insert({ qaime_id: y.id, tarix: x.tarix, mebleg: r2(mb), edv, hesab_id: x.hesab_id, qeyd: x.teyinat, sened: x.sened || null }));
       const art = r2(num(x.mebleg) - mb);
       if (art > 0.005) await q(sb.from('bank_emeliyyatlari').update({ mebleg: art }).eq('id', x.id)); else await q(sb.from('bank_emeliyyatlari').delete().eq('id', x.id));
       toast('Əməliyyat qaimə-fakturaya aid edildi'); refresh();
@@ -9277,7 +9280,7 @@ function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
     { // başlıq sətri yuxarıda deyilsə (hesabat başlığı, boş sətirlər) — sahə adlarına ən çox uyğun gələn sətri tap
       const adlar = saheler.flatMap(sh => [sh.ad, ...(sh.ox || [])].map(normBas)).filter(x => x.length > 1);
       let en = 0, enI = 0;
-      rows.slice(0, 20).forEach((r, i) => { const n = r.filter(c => { const b = normBas(c); return b && adlar.some(a => b === a || (b.length > 2 && a.length > 2 && (b.startsWith(a) || a.startsWith(b)))); }).length; if (n > en) { en = n; enI = i; } });
+      rows.slice(0, 20).forEach((r, i) => { const n = r.filter(c => { const b = normBas(String(c).split(/\s+\/\s+|\n/)[0]); return b && adlar.some(a => b === a || (b.length > 2 && a.length > 2 && (b.startsWith(a) || a.startsWith(b)))); }).length; if (n > en) { en = n; enI = i; } });
       if (ust) ust(rows.slice(0, enI));
       if (enI > 0) rows = rows.slice(enI);
     }
@@ -9285,7 +9288,7 @@ function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
     const bas = rows[0].map(x => String(x).trim()), data = rows.slice(1);
     // başlıqları tanı: əvvəl dəqiq, sonra şəkilçisiz (Adı Soyadı → adsoyad), sonra başlanğıca görə; bir sütun bir sahəyə
     const sait = t => t.replace(/[ıiuü]/g, '');
-    const B = bas.map(normBas), istifade = new Set();
+    const B = bas.map(b => normBas(String(b).split(/\s+\/\s+|\n/)[0])), istifade = new Set();
     const uyg = saheler.map(() => -1);
     [(b, a) => b === a, (b, a) => sait(b) === sait(a), (b, a) => b.length > 2 && a.length > 2 && (b.startsWith(a) || a.startsWith(b) || sait(b).startsWith(sait(a)))]
       .forEach(test => saheler.forEach((sh, j) => {
