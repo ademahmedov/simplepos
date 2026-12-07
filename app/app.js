@@ -2321,33 +2321,69 @@ async function pageMPanel() {
   const ayS = aylar.map(a => { const e = ayinSonu(a), l = qmH.filter(x => x.tarix >= a && x.tarix <= e);
     return { a, al: sum(l.filter(x => x.istiqamet === 'gelen'), 'cem'), sat: sum(l.filter(x => x.istiqamet === 'geden'), 'cem') }; });
   const son5 = [...qmH].sort((a, b) => String(b.tarix).localeCompare(String(a.tarix)) || b.id - a.id).slice(0, 6);
-  $('#page').innerHTML = `<div class="pk-grid">
-      ${pk('kassaI', 'mavi', 'Bank qalığı', man(bh.reduce((a, h) => a + bankQ(h), 0)), `${bh.length} hesab`, '#/bank')}
-      ${pk('exp', 'qirmizi', 'Təchizatçılara borc', man(sum(kred, 'qaliq')), `${kred.length} ödənilməmiş qaimə`, '#/kontragent', 'neg')}
-      ${pk('wallet', 'yasil', 'Alıcıların borcu', man(sum(deb, 'qaliq')), `${deb.length} ödənilməmiş qaimə`, '#/kontragent')}
-      ${pk('chart', 'narinci', 'ƏDV — bu ay', man(edvF), `hesablanmış ${man(hesablanmis)} − əvəzləşən ${man(evez)}`, '#/edv', edvF > 0 ? 'neg' : '')}</div>
-    <div class="card pk-sira">
-      ${ki('Gələn qaimələr — bu ay', man(sum(g, 'cem')), `${g.length} qaimə · ƏDV ${man(sum(g, 'edv'))}`)}
-      ${ki('Gedən qaimələr — bu ay', man(sum(d, 'cem')), `${d.length} qaimə · ƏDV ${man(sum(d, 'edv'))}`)}
-      ${ki('Əmək haqqı fondu — bu ay', man(sum(eh, 'hesablanan')), `işəgötürən payı ${man(sum(eh, 'dsmf_isveren') + sum(eh, 'issizlik_isveren') + sum(eh, 'tibbi_isveren'))}`)}
-      ${ki('Bu ay ödənilib (gələn)', man(sum(od.filter(x => x.istiqamet === 'gelen'), 'mebleg')), `o cümlədən ƏDV ${man(sum(od.filter(x => x.istiqamet === 'gelen'), 'edv'))}`)}</div>
-    <div class="pk-iki">
-      <div class="card"><div class="pk-bas"><h3>Aylar üzrə alış və satış</h3><div class="pk-leg"><span><i class="pk-l1" style="background:#1660d6"></i>Alış (gələn)</span><span><i class="pk-l2" style="background:#c96a0c"></i>Satış (gedən)</span></div></div>
+  // --- yeni panel (FACTS dizaynı)
+  const evvAy = ayArt(ay, -1), evvSon = ayinSonu(evvAy), evv = qmH.filter(x => x.tarix >= evvAy && x.tarix <= evvSon);
+  const ferq = (v, o) => { if (!o) return v ? { t: 'yeni', c: 'up' } : null; const p = (v - o) / Math.abs(o) * 100; return { t: (p > 0 ? '+' : '') + fmt(p, 1) + '%', c: p >= 0 ? 'up' : 'down' }; };
+  const chip = (f, tone) => f ? `<span class="np-chip ${tone || f.c}">${f.c === 'up' ? '↗' : f.c === 'down' ? '↘' : ''} ${f.t}</span>` : '';
+  const spark = (vals, id) => { const mx = Math.max(1, ...vals), w = 240, h = 42, st = w / (vals.length - 1);
+    const pts = vals.map((v, i) => `${(i * st).toFixed(1)},${(h - 3 - v / mx * (h - 6)).toFixed(1)}`).join(' ');
+    return `<svg class="np-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sp${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs><polygon points="0,${h} ${pts} ${w},${h}" fill="url(#sp${id})"/><polyline points="${pts}" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+  const A0 = await ayarlar().catch(() => ({}));
+  const VT = (() => { try { return vtOhdelikler(A0, eh.length).filter(o => !A0[vtAcar(o)] && o.son >= today()).sort((p, q_) => p.son.localeCompare(q_.son)).slice(0, 5); } catch (_) { return []; } })();
+  const gunQ = d => Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
+  const AYQ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avq', 'sen', 'okt', 'noy', 'dek'];
+  const bankC = bh.reduce((a, h) => a + bankQ(h), 0);
+  const kpi = (cls, i, l, v, alt, ch, href, n) => `<a class="np-kpi ${cls}" href="${href}" style="--d:${n}"><div class="np-kb"><span class="np-ki">${ico(i)}</span><span class="np-kl">${l}</span>${ch || ''}</div>
+      <div class="np-kv" data-say="${r2(v)}">${fmt(v, 2)}<small>₼</small></div><div class="np-ka">${alt}</div></a>`;
+  const mini = (l, v, alt, f, vals, id, n) => `<div class="np-mini" style="--d:${n}"><div><span class="np-kl">${l}</span><div class="np-mv">${fmt(v, 2)} <small>₼</small></div><div class="np-ka">${alt} ${chip(f)}</div></div>${vals ? spark(vals, id) : ''}</div>`;
+  const stat = x => num(x.qaliq) <= 0.005 ? ['Ödənilib', 'ok'] : num(x.odenilib) > 0 ? ['Qismən', 'warn'] : ['Ödənilməyib', 'off'];
+  const firmaAd = qisaAd(S.magaza && S.magaza.ad || '');
+  const saat = new Date().getHours(), salam = saat < 6 ? 'Gecəniz xeyrə' : saat < 12 ? 'Sabahınız xeyir' : saat < 18 ? 'Günortanız xeyir' : 'Axşamınız xeyir';
+  const tb = $('.topbar'); if (tb) tb.style.display = 'none';
+  $('#page').innerHTML = `<div class="np">
+    <section class="np-hero"><div class="np-hl"><div class="np-dt">${(() => { const d_ = new Date(); return `${['Bazar', 'Bazar ertəsi', 'Çərşənbə axşamı', 'Çərşənbə', 'Cümə axşamı', 'Cümə', 'Şənbə'][d_.getDay()]}, ${d_.getDate()} ${['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'][d_.getMonth()]} ${d_.getFullYear()}`; })()}</div>
+        <h1>${salam}${ad0 ? ', ' + esc(ad0) : ''}</h1><p>${esc(firmaAd)} · ${ayAdi(today())} üzrə vəziyyət</p></div>
+      <div class="np-ha"><a class="btn" href="#/odenis">${ico('exp')}Ödənişlər</a><a class="btn" href="#/bank">${ico('kassaI')}Bank</a><a class="btn primary" href="#/yaz/yeni">${ico('plus')}Qaimə yaz</a></div></section>
+    <section class="np-kpis" aria-label="Əsas göstəricilər">
+      ${kpi('np-hero-k', 'kassaI', 'Bank qalığı', bankC, `${bh.length} hesab üzrə`, '', '#/bank', 0)}
+      ${kpi('', 'exp', 'Təchizatçılara borc', sum(kred, 'qaliq'), `${kred.length} ödənilməmiş qaimə`, `<span class="np-chip off">531</span>`, '#/kontragent?ist=gelen', 1)}
+      ${kpi('', 'wallet', 'Alıcıların borcu', sum(deb, 'qaliq'), `${deb.length} ödənilməmiş qaimə`, `<span class="np-chip off">211</span>`, '#/kontragent?ist=geden', 2)}
+      ${kpi('', 'chart', 'ƏDV — ' + AYQ[+ay.slice(5, 7) - 1], edvF, `hesablanmış ${man(hesablanmis)} · əvəzləşən ${man(evez)}`, edvF > 0 ? `<span class="np-chip warn">ödəniləcək</span>` : `<span class="np-chip ok">artıq</span>`, '#/edv', 3)}
+    </section>
+    <section class="np-row np-r1">
+      <div class="np-card" style="--d:4"><div class="np-ch"><div><h2>Alış və satış</h2><p>Son 12 ay, ƏDV daxil</p></div><div class="pk-leg"><span><i class="pk-l1"></i>Alış</span><span><i class="pk-l2"></i>Satış</span></div></div>
         <div class="pk-chart" id="pkc">${ayQrafik(ayS)}<div class="pk-tip" id="pktip"></div></div>
         <details class="pk-cedvel"><summary>Cədvəl kimi</summary><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Alış</th><th class="n">Satış</th></tr></thead>
           <tbody>${ayS.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n">${fmt(x.al, 2)}</td><td class="n">${fmt(x.sat, 2)}</td></tr>`).join('')}</tbody></table></details></div>
-      <div class="card" style="padding:0"><div class="pk-bas" style="padding:18px 20px 0"><h3>Xəbərdarlıqlar</h3>${X.length > 6 ? `<a href="#/xeber">Hamısı (${X.length}) →</a>` : ''}</div>${X.length ? xeberSiyahi(X.slice(0, 6)) : '<div class="empty muted" style="padding:24px">Hər şey qaydasındadır</div>'}</div></div>
-    <div class="pk-iki">
-      <div class="card" style="padding:0"><div class="pk-bas" style="padding:18px 20px 0"><h3>Son qaimələr</h3><a href="#/qaime">Hamısı →</a></div>
-        ${son5.length ? `<table class="t" data-flt="0"><tbody>${son5.map(x => `<tr><td><div class="cell-main">${esc(qisaAd(x.kontragent) || x.voen || '—')}</div><div class="cell-sub">${fd(x.tarix)} · ${x.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</div></td>
-          <td class="n"><b class="${x.istiqamet === 'gelen' ? 'neg' : 'pos'}">${x.istiqamet === 'gelen' ? '−' : '+'}${fmt(x.cem, 2)}</b></td></tr>`).join('')}</tbody></table>` : '<div class="empty muted" style="padding:24px">Hələ qaimə yoxdur</div>'}</div>
-      <div class="card" style="padding:0"><div class="pk-bas" style="padding:18px 20px 0"><h3>Ən böyük borclar</h3><div class="seg" id="pkb"><button data-b="k" class="on">Təchizatçılar</button><button data-b="d">Alıcılar</button></div></div>
-        <div id="pkbl">${kontrSiyahi(kred)}</div></div></div>`;
+      <div class="np-card" style="--d:5"><div class="np-ch"><div><h2>Vergi təqvimi</h2><p>Yaxınlaşan son tarixlər</p></div><a href="#/vteqvim">Hamısı</a></div>
+        ${VT.length ? `<div class="np-vt">${VT.map(o => { const g_ = gunQ(o.son), [dd, mm] = [+o.son.slice(8, 10), AYQ[+o.son.slice(5, 7) - 1]];
+          return `<a href="#/vteqvim" class="np-vti"><span class="np-dbox"><b>${dd}</b>${mm}</span><span class="np-vtt"><b>${esc(o.qisa || o.ad)}</b><small>${esc(o.dovrAd || '')}</small></span><span class="np-chip ${g_ <= 3 ? 'off' : g_ <= 10 ? 'warn' : 'nt'}">${g_ === 0 ? 'bu gün' : g_ + ' gün'}</span></a>`; }).join('')}</div>`
+          : '<div class="np-bos">Yaxın günlərdə öhdəlik yoxdur</div>'}</div>
+    </section>
+    <section class="np-minis">
+      ${mini('Gələn qaimələr', sum(g, 'cem'), `${g.length} qaimə`, ferq(sum(g, 'cem'), sum(evv.filter(x => x.istiqamet === 'gelen'), 'cem')), ayS.map(x => x.al), 'a', 6)}
+      ${mini('Gedən qaimələr', sum(d, 'cem'), `${d.length} qaimə`, ferq(sum(d, 'cem'), sum(evv.filter(x => x.istiqamet === 'geden'), 'cem')), ayS.map(x => x.sat), 'b', 7)}
+      ${mini('Əmək haqqı fondu', sum(eh, 'hesablanan'), `${eh.length} əməkdaş`, null, null, 'c', 8)}
+      ${mini('Bu ay ödənilib', sum(od.filter(x => x.istiqamet === 'gelen'), 'mebleg'), `ƏDV ${man(sum(od.filter(x => x.istiqamet === 'gelen'), 'edv'))}`, null, null, 'd', 9)}
+    </section>
+    <section class="np-row np-r2">
+      <div class="np-card np-flush" style="--d:10"><div class="np-ch"><div><h2>Son qaimələr</h2><p>Gələn və gedən</p></div><a href="#/qaime">Qaimələrə keç</a></div>
+        ${son5.length ? `<div class="np-list">${son5.map(x => { const [st, sc] = stat(x); return `<a href="#/qaime" class="np-li"><span class="np-dir ${x.istiqamet}">${x.istiqamet === 'gelen' ? '↓' : '↑'}</span>
+          <span class="np-lt"><b>${esc(qisaAd(x.kontragent) || x.voen || '—')}</b><small>${fd(x.tarix)} · ${x.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</small></span>
+          <span class="np-lm">${fmt(x.cem, 2)} ₼</span><span class="np-chip ${sc}">${st}</span></a>`; }).join('')}</div>` : '<div class="np-bos">Hələ qaimə yoxdur</div>'}</div>
+      <div class="np-card np-flush" style="--d:11"><div class="np-ch"><div><h2>Xəbərdarlıqlar</h2><p>${X.length ? X.length + ' məsələ diqqət istəyir' : 'Hər şey qaydasındadır'}</p></div>${X.length > 5 ? `<a href="#/xeber">Hamısı</a>` : ''}</div>${X.length ? xeberSiyahi(X.slice(0, 5)) : '<div class="np-bos">Xəbərdarlıq yoxdur</div>'}</div>
+      <div class="np-card np-flush" style="--d:12"><div class="np-ch"><div><h2>Ən böyük borclar</h2></div><div class="seg" id="pkb"><button data-b="k" class="on">Təchizatçılar</button><button data-b="d">Alıcılar</button></div></div>
+        <div id="pkbl">${kontrSiyahi(kred)}</div></div>
+    </section></div>`;
+  // rəqəmlərin sayılaraq görünməsi
+  $$('.np-kv[data-say]').forEach(el => { const son_ = +el.dataset.say, t0 = performance.now(), dur = 900; if (!son_ || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const add = el.innerHTML.slice(el.innerHTML.indexOf('<small>')); const f = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.innerHTML = fmt(son_ * e, 2) + add; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
   $$('#pkb button').forEach(b => b.onclick = () => { $$('#pkb button').forEach(x => x.classList.toggle('on', x === b)); $('#pkbl').innerHTML = kontrSiyahi(b.dataset.b === 'k' ? kred : deb); });
   // qrafik üzərində ipucu
   const tip = $('#pktip'), box = $('#pkc');
   $$('[data-pm]', box).forEach(r => {
-    r.onmouseenter = () => { const x = ayS[+r.dataset.pm]; tip.innerHTML = `<b>${ayAdi(x.a)}</b><div><i style="background:#1660d6"></i>Alış <span>${fmt(x.al, 2)}</span></div><div><i style="background:#c96a0c"></i>Satış <span>${fmt(x.sat, 2)}</span></div>`;
+    r.onmouseenter = () => { const x = ayS[+r.dataset.pm]; tip.innerHTML = `<b>${ayAdi(x.a)}</b><div><i class="pk-l1"></i>Alış <span>${fmt(x.al, 2)}</span></div><div><i class="pk-l2"></i>Satış <span>${fmt(x.sat, 2)}</span></div>`;
       tip.style.display = 'block'; const bb = r.getBoundingClientRect(), cb = box.getBoundingClientRect();
       let L = bb.left - cb.left + bb.width / 2 - tip.offsetWidth / 2; L = Math.max(0, Math.min(L, cb.width - tip.offsetWidth)); tip.style.left = L + 'px';
       $$('.pk-hov', box).forEach(z => z.classList.toggle('on', z === r)); };
