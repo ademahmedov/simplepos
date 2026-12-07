@@ -656,7 +656,9 @@ const iscTabBagla = a => {   // tablar həmişə eyni yerdə: başlığın üst�
   const d = document.createElement('div'); d.className = 'isc-nav no-print'; d.innerHTML = iscTab(a); t.parentNode.insertBefore(d, t);
   $$('#isctab button').forEach(b => b.onclick = () => { location.hash = '#/' + b.dataset.h; });
 };
-const navGorunur = k => k !== 'heyet' || !!S.admin || icaze('istifadeciler');
+const konsFirma = () => { try { return !!S.magaza && localStorage.getItem('kons:' + S.magaza.id) === '1'; } catch (_) { return false; } };
+const konsQeyd = v => { try { if (S.magaza) localStorage.setItem('kons:' + S.magaza.id, v ? '1' : '0'); } catch (_) {} };
+const navGorunur = k => k === 'mkart' ? konsFirma() : k !== 'heyet' || !!S.admin || icaze('istifadeciler');
 const navKapali = () => { try { return JSON.parse(localStorage.getItem('lg_nav_kapali') || '[]'); } catch (_) { return []; } };
 function navBolmeler(active) {
   const N = muhFirma() ? NAV_M : NAV, B = muhFirma() ? NAVBOLME_M : NAVBOLME;
@@ -8097,6 +8099,7 @@ async function ayarlar() {
   if (S.cache.ayar) return S.cache.ayar;
   const r = await q(sb.from('ayarlar').select('*'));
   S.cache.ayar = Object.fromEntries(r.map(a => [a.acar, a.deyer || ''])); hpYukle(S.cache.ayar.hp_alt);
+  { const k0 = konsFirma(), k1 = S.cache.ayar.konsaltinq === '1'; if (k0 !== k1) { konsQeyd(k1); setTimeout(() => { const n = $('.side nav'); if (n && muhFirma()) route(); }, 0); } }
   return S.cache.ayar;
 }
 
@@ -8444,6 +8447,7 @@ async function mkElave(L) {
       else { const ad = $('#mkyad', m).value.trim(); if (!ad) { btn.disabled = false; return toast('Adı yazın'); }
         const yid = await q(sb.rpc('firma_yarat', { ad, telefon: null, sahe: 'muhasibat' }));
         await q(sb.rpc('magaza_sec', { m: kons })); await q(sb.rpc('kons_bagla', { m: +yid })); toast(`${ad} yaradıldı və müştərilərə əlavə edildi`); }
+      try { const u = await q(sb.from('ayarlar').update({ deyer: '1' }).eq('acar', 'konsaltinq').select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: 'konsaltinq', deyer: '1' })); konsQeyd(true); } catch (_) {}
       closeModal(); S.cache = {}; route();
     } catch (er) { btn.disabled = false; try { await q(sb.rpc('magaza_sec', { m: kons })); } catch (_) {} fail(er); } };
 }
@@ -8481,6 +8485,8 @@ async function pageAyarlar(params) {
           ${sat('İstifadəçilər', String(ist.length))}
           ${S.sistem.qiymet ? sat('Qiymət', esc(S.sistem.qiymet)) : ''}
           ${el ? sat('Uzatmaq üçün', el) : ''}</tbody></table></div>
+      ${muh && mkIdareci() ? `<div class="card" style="margin-top:16px"><h3>Konsaltinq şirkəti</h3><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="konsck" ${A.konsaltinq === '1' ? 'checked' : ''} style="margin-top:3px">
+        <span><b>Bu şirkət konsaltinq (əsas) şirkətidir</b><br><span class="muted" style="font-size:13px">İşarələsəniz, menyuda "Müştəri kartları" bölməsi görünür — xidmət göstərdiyiniz müəssisələri ora bağlayıb bir yerdən idarə edirsiniz. Müştəri müəssisələrində bu işarəni qoymayın.</span></span></label></div>` : ''}
       <div class="card" style="margin-top:16px"><h3>${muh ? 'Şirkət' : 'Dükan'}</h3>
         <form id="mgf" class="row3" style="margin:0"><div class="field"><label class="f">${muh ? 'Şirkətin adı' : 'Dükanın adı'}</label><input class="in" name="ad" value="${esc(S.magaza.ad)}" ${yaz ? '' : 'disabled'} required></div>
           <div class="field" ${BREND ? 'style="display:none"' : ''}><label class="f">Sahə</label><select class="in" name="sahe" ${yaz ? '' : 'disabled'}>${saheOpt(S.magaza.sahe || 'mebel')}</select></div>
@@ -8582,6 +8588,9 @@ async function pageAyarlar(params) {
   };
   if ($('#xls')) $('#xls').onclick = () => (muh ? muhExcel() : excelIxrac()).catch(fail);
   if ($('#asanq')) asanSehife($('#asanq')).catch(fail);
+  if ($('#konsck')) $('#konsck').onchange = async () => { const v = $('#konsck').checked;
+    try { const u = await q(sb.from('ayarlar').update({ deyer: v ? '1' : '0' }).eq('acar', 'konsaltinq').select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: 'konsaltinq', deyer: v ? '1' : '0' }));
+      S.cache.ayar = null; konsQeyd(v); toast(v ? 'Müştəri kartları bölməsi menyuya əlavə edildi' : 'Müştəri kartları bölməsi menyudan çıxarıldı'); route(); } catch (er) { fail(er); } };
   if ($('#tg')) telegramKart().catch(er => { $('#tg').innerHTML = '<h3>Telegram xülasəsi</h3><div class="muted">Hələ qurulmayıb.</div>'; console.warn(er); });
 }
 
