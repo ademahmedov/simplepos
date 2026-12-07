@@ -2294,7 +2294,15 @@ const qisaAd = t => String(t || '').replace(/MƏHDUD MƏSULİYYƏTLİ CƏMİYYƏ
 const qaimeNo = r => [r.seriya, r.nomre].filter(Boolean).join(' ') || '—';
 const odenisBadge = r => num(r.qaliq) <= 0.005 ? '<span class="badge b-green">Ödənilib</span>' : num(r.odenilib) > 0 ? '<span class="badge b-amber">Qismən</span>' : '<span class="badge b-gray">Ödənilməyib</span>';
 const xlsxEndir = (ad, sheets) => { const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxYarat(sheets)); a.download = ad.replace(/[^\wəöüğıçşƏÖÜĞIÇŞ .-]/g, '') + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); };
-async function bankHesablari() { return S.cache.bh || (S.cache.bh = await q(sb.from('bank_hesablari').select('*').order('id'))); }
+async function bankHesablari() { if (!S.cache.bh) { S.cache.bh = await q(sb.from('bank_hesablari').select('*').order('id')); hpBankYukle(S.cache.bh); } return S.cache.bh; }
+/* bank hesablarının mühasibat hesabları: kassa — 221, ƏDV depozit — 226, banklar sırası ilə — 223.1, 223.2, … */
+let HP_BANK = {}, HK_BANK = new Map();
+function hpBankYukle(bh) { HP_BANK = {}; HK_BANK = new Map(); let n = 0;
+  (bh || []).slice().sort((a, b) => a.id - b.id).forEach(h => { let k;
+    if (/^Kassa/.test(h.bank)) k = '221'; else if (h.edv_depozit) k = '226';
+    else { n++; k = '223.' + n; HP_BANK[k] = `${h.bank}${h.hesab_no ? ' · ' + String(h.hesab_no).slice(-4) : ''}${h.valyuta && h.valyuta !== 'AZN' ? ' (' + h.valyuta + ')' : ''}`; }
+    HK_BANK.set(h.id, k); }); }
+const bankHk = id => HK_BANK.get(id) || '222';
 
 /* ---------- Panel ---------- */
 async function pageMPanel() {
@@ -2991,7 +2999,7 @@ async function bankEmForm(e, hesabId) {
       <div class="cell-sub" id="eyz" style="margin-top:4px"></div></div>` : ''}</form>`,
     `${e ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#ef', m);
-  const yzGoster = () => { if (!$('#eyz', m)) return; const h = bh.find(x => x.id === +f.h.value), pul = h && /^Kassa/.test(h.bank) ? '221' : '223', qv = hpOxu(f.qh);
+  const yzGoster = () => { if (!$('#eyz', m)) return; const h = bh.find(x => x.id === +f.h.value), pul = h ? (hpBankYukle(bh), bankHk(h.id)) : '223', qv = hpOxu(f.qh);
     if (qv === null) { $('#eyz', m).innerHTML = '<span class="neg">Belə hesab tapılmadı — siyahıdan seçin</span>'; return; }
     const k = qv || BANK_KAT_HESAB[f.k.value] || (f.n.value === 'Mədaxil' ? '611' : '731');
     $('#eyz', m).textContent = `Yazılış: Dt ${f.n.value === 'Mədaxil' ? pul : k} — Kt ${f.n.value === 'Mədaxil' ? k : pul}${qv ? '' : ' (kateqoriyaya görə)'} · ${hpAd(k)}`; };
@@ -6408,16 +6416,16 @@ const HP_TAM = `1|Uzunmüddətli aktivlər
 90|Mənfəət vergisi
 901|Cari mənfəət vergisi üzrə xərclər
 902|Təxirə salınmış mənfəət vergisi üzrə xərclər`.split('\n').map(l => l.split('|'));
-const HP = Object.fromEntries(HP_TAM.filter(x => x[0].length === 3)), HP_QRUP = Object.fromEntries(HP_TAM.filter(x => x[0].length < 3));
+const HP = Object.fromEntries([...HP_TAM.filter(x => x[0].length === 3), ['226', 'ƏDV depozit hesabı']]), HP_QRUP = Object.fromEntries(HP_TAM.filter(x => x[0].length < 3));
 const BANK_KAT_HESAB = { 'Təchizatçıya ödəniş': '222', 'Alıcıdan daxilolma': '222', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
   'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
 const HP_ALT = { '545.1': 'Təsisçi (sahibkar) ilə hesablaşmalar', '521.1': 'ƏDV', '521.2': 'Ödəmə mənbəyində gəlir vergisi', '521.3': 'Gömrük ödənişləri', '721.1': 'Əmək haqqı və sosial ayırmalar', '721.2': 'Xidmət xərcləri', '721.3': 'Amortizasiya', '731.1': 'Bank xidmətləri', '731.2': 'Növü təyin olunmamış qaimələr' };
 let HP_IST = {};   // istifadəçinin yarımhesabları (ayarlar: hp_alt) — {kod: ad}
 const hpYukle = j => { try { HP_IST = JSON.parse(j || '{}') || {}; } catch (_) { HP_IST = {}; } };
-const hpAltAd = k => HP_IST[k] || HP_ALT[k];
+const hpAltAd = k => HP_IST[k] || HP_BANK[k] || HP_ALT[k];
 const hpAd = k => { k = String(k); const x = hpAltAd(k); return x ? `${HP[k.split('.')[0]] || k} — ${x}` : HP[k] || HP[k.split('.')[0]] || k; };
 const hpAna = k => String(k).split('.')[0];
-const hpKodlar = () => [...new Set([...Object.keys(HP), ...Object.keys(HP_ALT), ...Object.keys(HP_IST)])].sort((p, q_) => p.localeCompare(q_, 'en', { numeric: true }));
+const hpKodlar = () => [...new Set([...Object.keys(HP), ...Object.keys(HP_ALT), ...Object.keys(HP_BANK), ...Object.keys(HP_IST)])].sort((p, q_) => p.localeCompare(q_, 'en', { numeric: true }));
 const hpVar = k => !!(HP[k] || hpAltAd(k));
 /* Axtarışlı hesab seçimi: kod və ya adın bir hissəsini yazmaq kifayətdir */
 const hpSecHtml = (n, v, bos) => `<input class="in" name="${n}" list="hpdl" autocomplete="off" value="${v ? esc(v + ' — ' + hpAd(v)) : ''}" placeholder="${bos ? esc(bos) : 'Kod və ya ad yazın, məs. 221 və ya kassa'}">`;
@@ -6441,7 +6449,7 @@ async function defterQur(b) {
     all(() => sb.from('gomruk').select('nov,tarix,beyanname,edv,rusum,diger').lte('tarix', b).order('id')),
     all(() => sb.from('kontragentler').select('voen,nov').order('id')).then(l => new Map(l.map(k => [k.voen, k.nov]))), EVDB.hamisi().catch(() => []), MXDB.hamisi().catch(() => [])]);
   const Y = []; const y = (t, dt, kt, m, mz, mn) => { m = r2(m); if (Math.abs(m) < 0.005 || !t || t > b) return; if (m < 0) { [dt, kt] = [kt, dt]; m = -m; } Y.push({ t, dt, kt, m, mz, mn }); };
-  const hk = id => { const h = bh.find(x => x.id === id); return h ? (/^Kassa/.test(h.bank) ? '221' : '223') : '222'; };
+  hpBankYukle(bh); const hk = bankHk;
   const qNo = x => [x.seriya, x.nomre].filter(Boolean).join(' ');
   const qI = new Map(qm.map(x => [x.id, x]));
   // ilkin qalıqlar
