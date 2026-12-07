@@ -2994,6 +2994,8 @@ async function bankEmForm(e, hesabId) {
     <div class="row3"><div class="field"><label class="f">Kateqoriya</label><select class="in" name="k">${BANK_KAT.map(x => `<option ${e && e.kateqoriya === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Kontragentin VÖEN-i</label><input class="in" name="v" value="${esc(e && e.voen || '')}"></div>
       <div class="field"><label class="f">Kontragent</label><input class="in" name="ka" value="${esc(e && e.kontragent || '')}"></div></div>
+    <div class="field" id="ekoc" hidden><label class="f" id="ekocl">Pul hansı hesabdan gəlir</label><select class="in" name="kh"><option value="">— proqramda olmayan hesab —</option>${bh.map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no.slice(-4)) : ''}</option>`).join('')}</select>
+      <div class="cell-sub" style="margin-top:4px">Seçsəniz, o hesabda da əks əməliyyat avtomatik yazılır (məsələn, kassadan çıxır, banka daxil olur).</div></div>
     <div class="field"><label class="f">Təyinat</label><input class="in" name="ty" value="${esc(e && e.teyinat || '')}"></div>
     ${muhFirma() ? `<div class="field" style="margin-top:6px"><label class="f">Mühasibat yazılışı — qarşı hesab</label>${hpSecHtml('qh', MXB0[e && e.id], 'Boş — kateqoriyaya görə avtomatik')}${hpDlHtml()}
       <div class="cell-sub" id="eyz" style="margin-top:4px"></div></div>` : ''}</form>`,
@@ -3003,18 +3005,39 @@ async function bankEmForm(e, hesabId) {
     if (qv === null) { $('#eyz', m).innerHTML = '<span class="neg">Belə hesab tapılmadı — siyahıdan seçin</span>'; return; }
     const k = qv || BANK_KAT_HESAB[f.k.value] || (f.n.value === 'Mədaxil' ? '611' : '731');
     $('#eyz', m).textContent = `Yazılış: Dt ${f.n.value === 'Mədaxil' ? pul : k} — Kt ${f.n.value === 'Mədaxil' ? k : pul}${qv ? '' : ' (kateqoriyaya görə)'} · ${hpAd(k)}`; };
-  ['h', 'k', 'qh'].forEach(n => f[n] && (f[n].addEventListener('change', yzGoster), f[n].addEventListener('input', yzGoster))); yzGoster();
-  $$('#en button', m).forEach(b => b.onclick = () => { f.n.value = b.dataset.n; $$('#en button', m).forEach(x => x.classList.toggle('on', x === b)); yzGoster(); });
+  const novSec = n => { f.n.value = n; $$('#en button', m).forEach(x => x.classList.toggle('on', x.dataset.n === n)); };
+  const koc = () => { const k = f.k.value, ac = ['Hesablar arası', 'Kassadan mədaxil'].includes(k) && !(e && e.sened && /^koc:/.test(e.sened));
+    $('#ekoc', m).hidden = !ac; $('#ekocl', m).textContent = f.n.value === 'Mədaxil' ? 'Pul hansı hesabdan gəlir' : 'Pul hansı hesaba gedir';
+    $$('option', f.kh).forEach(o => { o.hidden = o.value && +o.value === +f.h.value; });
+    if (ac && !f.kh.value && k === 'Kassadan mədaxil') { const ks = bh.find(h => /^Kassa/.test(h.bank) && h.id !== +f.h.value); if (ks) f.kh.value = ks.id; } };
+  // kateqoriya istiqaməti özü seçir (sonra əl ilə dəyişmək olar)
+  const KAT_NOV = { 'Alıcıdan daxilolma': 'Mədaxil', 'Kassadan mədaxil': 'Mədaxil', 'Digər gəlir': 'Mədaxil', 'Təchizatçıya ödəniş': 'Məxaric', 'Vergi ödənişi': 'Məxaric', 'Əmək haqqı': 'Məxaric', 'DSMF / sığorta': 'Məxaric', 'Bank xərci': 'Məxaric', 'Kredit faizi': 'Məxaric', 'Digər xərc': 'Məxaric' };
+  f.k.addEventListener('change', () => { if (KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]); koc(); yzGoster(); });
+  f.h.addEventListener('change', koc);
+  ['h', 'k', 'qh'].forEach(n => f[n] && (f[n].addEventListener('change', yzGoster), f[n].addEventListener('input', yzGoster))); yzGoster(); koc();
+  $$('#en button', m).forEach(b => b.onclick = () => { novSec(b.dataset.n); koc(); yzGoster(); });
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
     if (f.qh && hpOxu(f.qh) === null) return toast('Qarşı hesab tapılmadı — siyahıdan seçin və ya xananı boş saxlayın');
     const v = { hesab_id: +f.h.value, nov: f.n.value, tarix: f.t.value, mebleg: r2(f.m.value), kateqoriya: f.k.value, voen: f.v.value.trim() || null, kontragent: f.ka.value.trim() || null, teyinat: f.ty.value.trim() || null };
-    try { let id = e && e.id; if (e) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id)); else id = (await q(sb.from('bank_emeliyyatlari').insert(v).select('id').single())).id;
+    const kh = !$('#ekoc', m).hidden && +f.kh.value;
+    if (kh && kh === v.hesab_id) return toast('Eyni hesab seçilib');
+    try { let id = e && e.id;
+      if (e && e.sened && /^koc:/.test(e.sened)) {   // köçürmə cütü: hər iki tərəfi eyni saxla
+        await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id));
+        await q(sb.from('bank_emeliyyatlari').update({ tarix: v.tarix, mebleg: v.mebleg, teyinat: v.teyinat, nov: v.nov === 'Mədaxil' ? 'Məxaric' : 'Mədaxil' }).eq('sened', e.sened).neq('id', e.id));
+      } else if (kh) {
+        const sn = 'koc:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kAd = (bh.find(h => h.id === kh) || {}).bank || '', oAd = (bh.find(h => h.id === v.hesab_id) || {}).bank || '';
+        const v1 = { ...v, kateqoriya: 'Hesablar arası', sened: sn, teyinat: v.teyinat || (v.nov === 'Mədaxil' ? `${kAd} → ${oAd}` : `${oAd} → ${kAd}`) };
+        if (e) await q(sb.from('bank_emeliyyatlari').update(v1).eq('id', e.id)); else id = (await q(sb.from('bank_emeliyyatlari').insert(v1).select('id').single())).id;
+        await q(sb.from('bank_emeliyyatlari').insert({ ...v1, hesab_id: kh, nov: v.nov === 'Mədaxil' ? 'Məxaric' : 'Mədaxil', voen: null, kontragent: null }));
+      } else if (e) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id)); else id = (await q(sb.from('bank_emeliyyatlari').insert(v).select('id').single())).id;
       if (f.qh && (hpOxu(f.qh) || MXB0[id])) { if (hpOxu(f.qh)) MXB0[id] = hpOxu(f.qh); else delete MXB0[id]; await ayarYaz(A0, 'mx_bank', JSON.stringify(MXB0)); S.cache.ayar = null; }
       closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Əməliyyat silinsin?')) return;
-    try { await q(sb.from('bank_emeliyyatlari').delete().eq('id', e.id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+    try { if (e.sened && /^koc:/.test(e.sened)) await q(sb.from('bank_emeliyyatlari').delete().eq('sened', e.sened)); else await q(sb.from('bank_emeliyyatlari').delete().eq('id', e.id));
+      closeModal(); toast(e.sened && /^koc:/.test(e.sened) ? 'Köçürmə hər iki hesabdan silindi' : 'Silindi'); refresh(); } catch (er) { fail(er); } };
 }
 // Bank çıxarışı (Kapital Bank və s.): əməliyyatları yükləyir, təyinatdakı qaimə nömrələrinə görə ödənişləri qaimələrə özü bağlayır
 const BANK_KODLARI = { AIIB: 'Kapital Bank', IBAZ: 'ABB', PAHA: 'PAŞA Bank', UBAZ: 'Unibank', CAPN: 'Xalq Bank', BRES: 'Bank Respublika', ACAB: 'AccessBank', NABZ: 'Bank of Baku', RZBA: 'Rabitəbank', AZER: 'Azər Türk Bank', YAPI: 'Yapı Kredi', VTBA: 'VTB', TURA: 'TuranBank', AGRB: 'Gunay Bank' };
