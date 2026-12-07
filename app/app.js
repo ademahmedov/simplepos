@@ -3080,13 +3080,21 @@ function bankIdxal(hesabId, bh) {
       { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'kreditməbləğ', 'daxilolma', 'credit'] },
       { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'debitməbləğ', 'silinmə'] },
       { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen', 'qarşıtərəfinvöeni'] },
-      { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description'] }],
+      { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description'] },
+      { k: 'balans', ad: 'Balans (qalıq sütunu)', tip: 'eded', ox: ['balans', 'balance'] }],
     numune: [['05.01.2026', '27225598585', 'AZ27IBAZ40060019445923365262 / CAHAN TICARAT MMC / 0200680041', -622.92, '', '', '', 'MT2601 10071114 EQ ESAS ODEN']],
     yaz: async (rows, ir) => {
       // --- başlıqdan: hesab nömrəsi, ilkin/son qalıq, VÖEN, dövr
       const U = {}; ust.forEach(r => { for (let i = 0; i < r.length - 1; i += 2) { const k = normBas(r[i]); if (k) U[k] = String(r[i + 1] == null ? '' : r[i + 1]).trim(); } });
       const tap = (...a) => { for (const k of Object.keys(U)) if (a.some(x => k.startsWith(x))) return U[k]; return ''; };
-      const iban = tap('hesabnömrəsi').replace(/\s/g, ''), val = tap('hesabınvalyutası') || 'AZN', ilkin = idxalEded(tap('ilkinqalıq')), son = idxalEded(tap('sonqalıq'));
+      const iban = (tap('hesabnömrəsi') || tap('ıban', 'iban')).replace(/\s/g, '').replace(/^.*?(AZ\d{2}[A-Z0-9]{24}).*$/, '$1'), val = tap('hesabınvalyutası') || 'AZN';
+      // xülasə sətirləri ("DÖVRÜN ƏVVƏLİNƏ / SONUNA BALANS", "MÖVCUD BALANS") əməliyyat deyil: qalıqları götürülür, sətirlər buraxılır
+      const xulase = r => /(DÖVRÜN|MÜDDƏTİN)\s*(ƏVVƏLİNƏ|SONUNA)\s*(BALANS|QALIQ)|MÖVCUD\s*BALANS/i.test(`${r.eks || ''} ${r.teyinat || ''} ${r.sened || ''}`);
+      let ilkinX = null, sonX = null;
+      rows = rows.filter(r => { if (!xulase(r)) return true; const t = `${r.eks || ''} ${r.teyinat || ''}`;
+        if (r.balans != null && /ƏVVƏLİNƏ/i.test(t) && ilkinX == null) ilkinX = num(r.balans); else if (r.balans != null && /SONUNA/i.test(t)) sonX = num(r.balans); return false; });
+      let ilkin = idxalEded(tap('ilkinqalıq')), son = idxalEded(tap('sonqalıq'));
+      if ((ilkin == null || isNaN(ilkin)) && ilkinX != null) ilkin = ilkinX; if ((son == null || isNaN(son)) && sonX != null) son = sonX;
       const voenOz = tap('vöen').replace(/\D/g, ''), dovr = tap('dövrüçün').match(/(\d{2})\/(\d{2})\/(\d{4})/);
       const A = await ayarlar(); if (voenOz && !A.firma_voen) { await ayarYaz(A, 'firma_voen', voenOz); S.cache.ayar = null; }
       let hesablar = await q(sb.from('bank_hesablari').select('*').order('id'));
@@ -3095,9 +3103,13 @@ function bankIdxal(hesabId, bh) {
         const bank = (iban && (bankTap(iban) || {}).ad) || (hesablar.find(x => x.id === hesabId) || {}).bank || 'Bank';
         h = await q(sb.from('bank_hesablari').insert({ bank, hesab_no: iban || null, valyuta: val, ilkin_qaliq: ilkin != null && !isNaN(ilkin) ? ilkin : 0, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : null }).select().single());
       }
+      else if (!num(h.ilkin_qaliq) && !h.ilkin_tarix && ilkin != null && !isNaN(ilkin) && Math.abs(ilkin) > 0.004) {
+        const t0 = rows.map(r => r.tarix).filter(Boolean).sort()[0] || null;
+        h = await q(sb.from('bank_hesablari').update({ ilkin_qaliq: ilkin, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : t0 }).eq('id', h.id).select().single());
+      }
       S.cache.bh = null;
       // --- mövcud məlumat: təkrar sənədlər, qaimələr və onların qalıqları
-      const [kb, ko, qm, od] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('sened,tarix,nov,mebleg').not('sened', 'is', null).order('id')), all(() => sb.from('qaime_odenisleri').select('sened').not('sened', 'is', null).order('id')),
+      const [kb, ko, qm, od] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('sened,tarix,nov,mebleg').eq('hesab_id', h.id).not('sened', 'is', null).order('id')), all(() => sb.from('qaime_odenisleri').select('sened').eq('hesab_id', h.id).not('sened', 'is', null).order('id')),
         all(() => sb.from('qaimeler').select('id,istiqamet,voen,seriya,nomre,tarix,esas,edv,edvsiz').order('tarix').order('id')), all(() => sb.from('qaime_odenisleri').select('qaime_id,mebleg,edv').order('id'))]);
       // təkrar yoxlaması: eyni istinad nömrəli bir neçə sətir ola bilər (məs. ABB-də ödəniş və onun komissiyası) — ona görə istinad + tarix + istiqamət + məbləğ birlikdə yoxlanılır.
       // Qaiməyə bağlanmış (qaime_odenisleri-ə keçmiş) istinadlar isə tam yüklənmiş sayılır.
