@@ -1420,7 +1420,7 @@ async function qaimeYazForm(id) {
       const voen = f.voen.value.replace(/\D/g, ''); if (voen.length !== 10) { toast('Alıcının VÖEN-i 10 rəqəm olmalıdır'); f.voen.focus(); return null; }
       const L = S_.filter(s => String(s.ad).trim());
       if (!L.length) { toast('Ən azı bir mal sətri yazın'); return null; }
-      const pis = L.findIndex(s => D4.al(s.miqdar) <= 0n || D4.al(s.qiymet) < 0n); if (pis >= 0) { toast(`${pis + 1}-ci sətirdə miqdar və ya qiymət düzgün deyil`); return null; }
+      const pis = L.findIndex(s => D4.al(s.miqdar) <= 0n || D4.al(s.qiymet) < 0n); if (pis >= 0) { toast(`${sir(pis + 1)} sətirdə miqdar və ya qiymət düzgün deyil`); return null; }
       const sehv = L.map((s, i) => gtinSehv(s) ? i + 1 : 0).filter(Boolean);
       if (sehv.length) { if (paket) { toast(`${sehv.length} sətirdə barkod (GTIN) səhvdir — rəqəmləri yoxlayın. Sətirlər: ${sehv.slice(0, 8).join(', ')}${sehv.length > 8 ? '…' : ''}`, 8000); return null; } toast(`Diqqət: ${sehv.length} sətirdə barkod (GTIN) səhvdir`, 6000); }
       const ids = L.map((s, i) => unikalLazim(s) ? i + 1 : 0).filter(Boolean);
@@ -2274,6 +2274,10 @@ const NAVBOLME_M = [['Əsas', ['bugun', 'xeber', 'vteqvim', 'cedvel', 'kontragen
   ['Vergi və ödənişlər', ['odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Aktivlər', ['esasv', 'anbarm']], ['Hesabatlar', ['muhuc', 'hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
 const MUH_SEHIFE = ['muhuc', 'esasv', 'anbarm', 'vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
+/* sıra sayının şəkilçisi (ahəng qanunu): 1-ci, 3-cü, 6-cı, 9-cu, 2026-cı */
+const sirS = n => { n = Math.abs(Math.trunc(+n || 0)); const T = { 1: 'ci', 2: 'ci', 3: 'cü', 4: 'cü', 5: 'ci', 6: 'cı', 7: 'ci', 8: 'ci', 9: 'cu' }, O = { 1: 'cu', 2: 'ci', 3: 'cu', 4: 'cı', 5: 'ci', 6: 'cı', 7: 'ci', 8: 'ci', 9: 'cı' };
+  if (n === 0) return 'cı'; if (n % 10) return T[n % 10]; if (n % 100) return O[(n % 100) / 10]; if (n % 1000) return 'cü'; return n % 1e6 ? 'ci' : 'cu'; };
+const sir = n => `${n}-${sirS(n)}`;
 const aylarSiyahi = (n = 24) => { const d = new Date(); d.setDate(1); const o = [];
   for (let i = 0; i < n; i++) { o.push(iso(d).slice(0, 7) + '-01'); d.setMonth(d.getMonth() - 1); } return o; };
 const ayOpt = (sec, hamisi) => (hamisi ? `<option value="">Bütün aylar</option>` : '') + aylarSiyahi().map(a => `<option value="${a}" ${a === sec ? 'selected' : ''}>${ayAdi(a)}</option>`).join('');
@@ -3339,8 +3343,8 @@ function vergiMuddetleri(A, isciSay) {
   if (sade && rubAyi) L.push([`${rub} rüb üzrə sadələşdirilmiş vergi bəyannaməsi və ödənişi`, n20, '#/msatis']);
   // illik: mənfəət / gəlir vergisi bəyannaməsi — 31 mart
   const ilB = ay > 3 ? il + 1 : il;
-  if (menf) L.push([`${ilB - 1}-ci il üzrə mənfəət vergisi bəyannaməsi`, `${ilB}-03-31`, '#/mz']);
-  else if (fs && !sade) L.push([`${ilB - 1}-ci il üzrə gəlir vergisi bəyannaməsi`, `${ilB}-03-31`, '#/mz']);
+  if (menf) L.push([`${sir(ilB - 1)} il üzrə mənfəət vergisi bəyannaməsi`, `${ilB}-03-31`, '#/mz']);
+  else if (fs && !sade) L.push([`${sir(ilB - 1)} il üzrə gəlir vergisi bəyannaməsi`, `${ilB}-03-31`, '#/mz']);
   // mənfəət vergisi üzrə cari ödənişlər — rübdən sonrakı ayın 15-i
   if (menf) L.push(['Mənfəət vergisi üzrə cari vergi ödənişi', [4, 7, 10].map(m => sonAy(il, m, 15)).find(t => t >= b) || sonAy(il + 1, 4, 15), '#/mz']);
   return L;
@@ -3473,7 +3477,7 @@ async function mzMelumat(il) {
   if (evvel == null || evvel === '') { // yazılmayıbsa — keçən ilin son qalığı
     const ks = await ilVer(il - 1), kEv = num(A['mal_qaliq_' + (il - 1)]), K = malHesab(ks, kEv, A['mal_qaliq_son_' + (il - 1)]);
     const varMi = kEv || K.alis || K.satis || (A['mal_qaliq_son_' + (il - 1)] || '') !== '';
-    evvel = varMi ? K.son : 0; evvelMenbe = varMi ? `${il - 1}-ci ilin son qalığı` : '';
+    evvel = varMi ? K.son : 0; evvelMenbe = varMi ? `${sir(il - 1)} ilin son qalığı` : '';
   }
   evvel = num(evvel);
   const MQ = malHesab(setir, evvel, A['mal_qaliq_son_' + il]), pay = 1 - MQ.r / 100;
@@ -4428,7 +4432,7 @@ async function pageOmv(params) {
   const indi = new Date(), kecRub = (() => { const m = indi.getMonth() - 3; const d = new Date(indi.getFullYear(), m, 1); return `${d.getFullYear()}-${Math.floor(d.getMonth() / 3) + 1}`; })();
   const r = params.get('r') || kecRub, [il, rb] = r.split('-').map(Number), aylar = rubAy(r), w = canWrite(), A = await ayarlar();
   const rublar = Array.from({ length: 8 }, (_, i) => { const d = new Date(indi.getFullYear(), indi.getMonth() - i * 3, 1); return `${d.getFullYear()}-${Math.floor(d.getMonth() / 3) + 1}`; });
-  shell('omv', 'ÖMV bəyannaməsi', `${il}, ${rb}-ci rüb`, `<select class="in" id="orb" style="width:auto">${rublar.map(x => `<option value="${x}" ${x === r ? 'selected' : ''}>${x.split('-')[0]}, ${x.split('-')[1]}-ci rüb</option>`).join('')}</select>
+  shell('omv', 'ÖMV bəyannaməsi', `${il}, ${sir(rb)} rüb`, `<select class="in" id="orb" style="width:auto">${rublar.map(x => `<option value="${x}" ${x === r ? 'selected' : ''}>${x.split('-')[0]}, ${sir(x.split('-')[1])} rüb</option>`).join('')}</select>
     <button class="btn primary" id="opdf">${ico('print')}PDF</button>`);
   $('#orb').onchange = e => { location.hash = '#/omv?r=' + e.target.value; };
   const acar = 'omvb_' + r, O = (() => { try { return JSON.parse(A[acar] || '{}'); } catch (_) { return {}; } })();
@@ -4499,7 +4503,7 @@ async function pageOmv(params) {
 }
 function omvPdf({ A, il, rb, g, O, SIY, arr, kodCem }) {
   const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
-  const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, dovr = `${il}, ${rb}-ci rüb`;
+  const f = n => fmt(n, 2), ad = A.firma_adi || S.magaza.ad, dovr = `${il}, ${sir(rb)} rüb`;
   const set = OMV_ANA.filter(x => x[0][0] !== 'h').map(([k, t, n, cols]) => `<tr class="${(n === 'c' || n === 'f') && !k.includes('.') ? 'b' : ''}"><td>${k}. ${esc(t)}</td><td class="m">${cols.includes('g') ? f(g(k, 'g')) : ''}</td><td class="m">${f(g(k, 'v'))}</td></tr>`).join('');
   const el = (k, bas, sah) => arr(k).length ? `<div class="pb"></div><h1 style="font-size:18px">Ödəmə mənbəyində tutulan vergi bəyannaməsinə ${bas.split(' — ')[0].replace('Əlavə № ', 'Əlavə ')}</h1>
     <table class="info"><tr><td>VÖEN</td><td>${esc(A.firma_voen || '')}</td></tr><tr><td>Vergi dövrü</td><td>${dovr}</td></tr></table><div class="bl">${esc(bas.split(' — ')[1] || bas)}</div>
@@ -5636,7 +5640,7 @@ function evezIdxal() {
       const son = a => { const d = ayinSonu(a); return d > today() ? today() : d; };
       const od = [];
       S_.filter(x => x.q).forEach(x => {
-        if (x.evE + x.evD > 0.004) od.push({ qaime_id: x.q.id, tarix: `${il - 1}-12-31`, mebleg: r2(x.evE + x.evD), edv: x.evD, qeyd: `Əvəzləşmə faylı: ${il}-ci ilədək ödənilib` });
+        if (x.evE + x.evD > 0.004) od.push({ qaime_id: x.q.id, tarix: `${il - 1}-12-31`, mebleg: r2(x.evE + x.evD), edv: x.evD, qeyd: `Əvəzləşmə faylı: ${sir(il)} ilədək ödənilib` });
         x.aylar.forEach(([e, d], i) => { if (e + d > 0.004) od.push({ qaime_id: x.q.id, tarix: son(`${il}-${String(i + 1).padStart(2, '0')}-01`), mebleg: r2(e + d), edv: r2(d), qeyd: `Əvəzləşmə faylı: ${AY_ADLARI[i][0].toUpperCase() + AY_ADLARI[i].slice(1)} ${il}` }); });
         // faylda tam ödənilib, amma proqramdakı məbləğ fərqlidir — qalıq sıfırlansın
         // fərq yazılan ödənişlərin cəminə görə hesablanır (yuvarlaqlaşdırmadan 0,01 artıq ödəniş yaranmasın)
@@ -6001,23 +6005,24 @@ function hesAxtar() { const i = $('#hax'); if (i) i.oninput = () => { const t = 
    (bayram günləri nəzərə alınmır). Şirkətin profili Ayarlardan götürülür: ƏDV ödəyicisi, vergi rejimi, hüquqi forma, işçilər, icarə. */
 const gunFerq = t => Math.round((new Date(t + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
 const vtAcar = o => `vtq:${o.kod}:${o.dovr}`;
+const VT_BASLA = '2026-12-07';   // təqvim bu tarixdən başlayır: əvvəlki son tarixlər (məs. 3-cü rüb) təqdim edilməmiş kimi göstərilmir
 function vtIsGunu(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); while ([0, 6].includes(t.getUTCDay())) t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); }
 function vtOhdelikler(A, isciSay, merkez) {
   const fs = fsMi(A), rej = A.vergi_rejimi || '', sade = /Sadələşdirilmiş/.test(rej), edv = A.edv_payer === 'Bəli' || (!A.edv_payer && /ƏDV/.test(rej));
   const omv = num(A.icare_aylik) > 0, emlak = A.vt_emlak === '1', torpaq = A.vt_torpaq === '1', L = [];
   const m0 = new Date((merkez || today()) + 'T00:00:00'), basla = new Date(m0); basla.setMonth(basla.getMonth() - 3); const bit = new Date(m0); bit.setMonth(bit.getMonth() + 3);
-  const add = (kod, ad, qisa, dovr, dovrAd, y, m, d, link) => { const son = vtIsGunu(y, m, d); if (son >= iso(basla) && son <= iso(bit)) L.push({ kod, ad, qisa, dovr, dovrAd, son, link }); };
+  const add = (kod, ad, qisa, dovr, dovrAd, y, m, d, link) => { const son = vtIsGunu(y, m, d); if (son >= iso(basla) && son <= iso(bit) && son >= VT_BASLA) L.push({ kod, ad, qisa, dovr, dovrAd, son, link }); };
   for (let k = -5; k <= 4; k++) {
     const t = new Date(m0.getFullYear(), m0.getMonth() + k, 1), y = t.getFullYear(), m = t.getMonth() + 1, ay = `${y}-${String(m).padStart(2, '0')}`;
     const n = new Date(y, m, 1), ny = n.getFullYear(), nm = n.getMonth() + 1, ayAd = ayAdi(ay + '-01');
     if (edv) add('edv', 'ƏDV bəyannaməsi və ödənişi', 'ƏDV', ay, ayAd, ny, nm, 20, '#/edvbeyan');
     if (isciSay > 0) add('muzd', 'Muzdlu işçilər üzrə vergi və sosial ödənişlər (gəlir vergisi, DSMF, işsizlik, İTS)', 'Əmək haqqı ödənişləri', ay, ayAd, ny, nm, 20, '#/emek');
-    if (m % 3 === 0) { const r = m / 3, rub = `${y}-R${r}`, rAd = `${y}, ${r}-ci rüb`;
+    if (m % 3 === 0) { const r = m / 3, rub = `${y}-R${r}`, rAd = `${y}, ${sir(r)} rüb`;
       if (isciSay > 0) add('vahid', 'Vahid bəyannamə (muzdlu işlə bağlı)', 'Vahid bəyannamə', rub, rAd, ny, nm, 20, '#/emek');
       if (omv) add('omv', 'Ödəmə mənbəyindən vergi bəyannaməsi (ÖMV)', 'ÖMV', rub, rAd, ny, nm, 20, '#/omv');
       if (sade) add('sade', 'Sadələşdirilmiş vergi bəyannaməsi və ödənişi', 'Sadələşdirilmiş vergi', rub, rAd, ny, nm, 20, '');
       else if (r < 4) add('cari', fs ? 'Gəlir vergisi üzrə cari ödəniş' : 'Mənfəət vergisi üzrə cari ödəniş', fs ? 'Gəlir vergisi (cari)' : 'Mənfəət vergisi (cari)', rub, rAd, ny, nm, 15, ''); }
-    if (emlak && [2, 5, 8, 11].includes(m)) add('emlak_c', 'Əmlak vergisi üzrə cari ödəniş', 'Əmlak vergisi (cari)', `${y}-R${(m + 1) / 3}`, `${y}, ${(m + 1) / 3}-ci rüb`, y, m, 15, '');
+    if (emlak && [2, 5, 8, 11].includes(m)) add('emlak_c', 'Əmlak vergisi üzrə cari ödəniş', 'Əmlak vergisi (cari)', `${y}-R${(m + 1) / 3}`, `${y}, ${sir((m + 1) / 3)} rüb`, y, m, 15, '');
     if (m === 3) { const ki = `${y - 1}`;
       if (!sade) add('illik', fs ? 'Gəlir vergisi bəyannaməsi (illik)' : 'Mənfəət vergisi bəyannaməsi (illik)', fs ? 'Gəlir bəyannaməsi' : 'Mənfəət bəyannaməsi', ki, `${ki} il`, y, 3, 31, '#/beyan');
       if (emlak) add('emlak', 'Əmlak vergisi bəyannaməsi (illik)', 'Əmlak bəyannaməsi', ki, `${ki} il`, y, 3, 31, ''); }
@@ -6141,7 +6146,7 @@ async function pageEsasv(params) {
       <tbody>${R.map((x, i) => `<tr class="click" data-ev="${i}"><td class="muted">${esc(x.v.inv || '')}</td><td>${esc(x.v.ad)}${x.v.cixis ? `<div class="cell-sub">Çıxıb: ${fd(x.v.cixis)}${x.v.satis ? ` · satış ${fmt(x.v.satis, 2)} ₼` : ''}</div>` : ''}</td><td class="muted">${esc(evQrup(x.v.qrup)[1])}</td><td class="nw">${fd(x.v.tarix)}</td>
         <td class="n">${fmt(x.v.deyer, 2)}</td><td class="n">${f(x.h.evvel)}</td><td class="n">${f(x.h.artim)}</td><td class="n">${x.h.norma ? fmt(x.h.norma, 2) : '—'}</td><td class="n"><b>${f(x.h.amort)}</b></td><td class="n">${f(x.h.cixan)}</td><td class="n">${f(x.h.son)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td>Cəmi (${R.length})</td><td></td><td></td><td class="n">${fmt(R.reduce((t, x) => t + num(x.v.deyer), 0), 2)}</td><td class="n">${fmt(T('evvel'), 2)}</td><td class="n">${fmt(T('artim'), 2)}</td><td></td><td class="n">${fmt(T('amort'), 2)}</td><td class="n">${fmt(T('cixan'), 2)}</td><td class="n">${fmt(T('son'), 2)}</td></tr></tfoot></table></div>
-    <h3 style="margin:22px 0 8px">Qruplar üzrə — ${il}-ci il ${fs ? 'gəlir' : 'mənfəət'} vergisi bəyannaməsi üçün</h3>
+    <h3 style="margin:22px 0 8px">Qruplar üzrə — ${sir(il)} il ${fs ? 'gəlir' : 'mənfəət'} vergisi bəyannaməsi üçün</h3>
     <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Bəyannamə sətri</th><th>Qrup</th><th class="n">Maks. norma %</th><th class="n">Say</th><th class="n">Amortizasiya</th><th class="n">İlin sonuna qalıq</th></tr></thead>
       <tbody>${QR.map(x => `<tr><td class="nw"><b>${x.kod}</b></td><td>${esc(x.ad)}</td><td class="n">${x.n ? x.n : 'müddətə görə'}</td><td class="n">${x.say}</td><td class="n">${fmt(x.amort, 2)}</td><td class="n">${fmt(x.son, 2)}</td></tr>`).join('')}</tbody></table></div>
     <p class="muted" style="font-size:12.5px;margin-top:8px">Bu məbləğlər <a href="#/beyan">İllik bəyannamə</a>nin amortizasiya sətirlərinə avtomatik yazılır. Amortizasiya hər il ilin sonuna qalıq dəyərə normaya görə hesablanır;
