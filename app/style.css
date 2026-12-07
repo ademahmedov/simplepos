@@ -1711,3 +1711,12 @@ html[data-tema="suse"] body:has(.shell) .mq-kagiz{background:#fff!important}
 .tm-sec .tm-gece{background:linear-gradient(135deg,#070816 0 55%,#8b5cf6 55% 75%,#3b82f6 75%)}
 .tm-sec .tm-suse{background:radial-gradient(circle at 20% 20%,#7c3aed,transparent 60%),radial-gradient(circle at 90% 30%,#2563eb,transparent 60%),radial-gradient(circle at 60% 100%,#db2777,transparent 60%),#1b1145}
 .tm-sec .tm-klassik{background:linear-gradient(135deg,#f4f7fb 0 55%,#0f2c56 55% 75%,#1660d6 75%)}
+/* idxal seçimi düymələri: mətn sola düzülür, sətirə bölünür */
+.btn.oi-sec{display:flex;width:100%;justify-content:flex-start;text-align:left;padding:14px 16px;height:auto;min-height:0;white-space:normal;line-height:1.4}
+.btn.oi-sec>span{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.btn.oi-sec>span .muted{display:block;margin-top:3px;font-size:12.5px;font-weight:400}
+.grid.ix-map{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.ix-map .in{width:100%;min-width:0}
+@media (max-width:640px){.grid.ix-map{grid-template-columns:minmax(0,1fr)}}
+.modal .btn.oi-sec{padding:14px 16px!important;height:auto!important;min-height:0!important;align-items:flex-start!important;line-height:1.4!important;white-space:normal!important}
+.modal .mk-sec{display:flex;flex-direction:column;gap:10px}

@@ -5905,8 +5905,8 @@ async function pageOdenis(params) {
   shell('odenis', 'Ödənişlər', 'Qaimə-fakturalar üzrə ödənişlər və uyğunlaşdırılmamış bank əməliyyatları', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${w ? `<button class="btn primary" id="evyuk">${ico('up')}İdxal</button>` : ''}`);
   if ($('#evyuk')) $('#evyuk').onclick = () => {
     const m = modal('Ödənişlərin idxalı', `<div class="mk-sec">
-      <button type="button" class="btn" id="oiu" style="justify-content:flex-start;text-align:left;padding:14px 16px;height:auto"><span><b>Universal Excel faylı</b><br><span class="muted" style="font-size:12.5px;font-weight:400">İstənilən formatda: hər sətir bir ödənişdir. Sütunları (tarix, qaimə nömrəsi, VÖEN, məbləğ, ƏDV…) özünüz uyğunlaşdırırsınız. Keçmiş illərin ödənişləri üçün.</span></span></button>
-      <button type="button" class="btn" id="oie" style="justify-content:flex-start;text-align:left;padding:14px 16px;height:auto"><span><b>Əvəzləşmə faylı</b><br><span class="muted" style="font-size:12.5px;font-weight:400">Qaimələr üzrə aylar sütunlarında ödənilmiş əsas və ƏDV olan xüsusi cədvəl.</span></span></button></div>`, '<button class="btn" data-close>Bağla</button>');
+      <button type="button" class="btn oi-sec" id="oiu"><span><b>Universal Excel faylı</b><br><span class="muted" style="font-size:12.5px;font-weight:400">İstənilən formatda: hər sətir bir ödənişdir. Sütunları (tarix, qaimə nömrəsi, VÖEN, məbləğ, ƏDV…) özünüz uyğunlaşdırırsınız. Keçmiş illərin ödənişləri üçün.</span></span></button>
+      <button type="button" class="btn oi-sec" id="oie"><span><b>Əvəzləşmə faylı</b><br><span class="muted" style="font-size:12.5px;font-weight:400">Qaimələr üzrə aylar sütunlarında ödənilmiş əsas və ƏDV olan xüsusi cədvəl.</span></span></button></div>`, '<button class="btn" data-close>Bağla</button>');
     $('#oiu', m).onclick = () => { closeModal(); odenisIdxal(); }; $('#oie', m).onclick = () => { closeModal(); evezIdxal(); }; };
   $$('#ot button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); p.set('t', b.dataset.t); location.hash = '#/odenis?' + p; });
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
@@ -9243,7 +9243,7 @@ function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
       }));
     $('#ix1', m).style.display = 'none'; const box = $('#ix2', m); box.style.display = '';
     box.innerHTML = `<div class="muted" style="font-size:13.5px;margin-bottom:10px">Faylda <b>${data.length}</b> sətir tapıldı. Sütunların uyğunluğunu yoxlayın:</div>
-      <div class="grid two" style="gap:8px 16px">${saheler.map((sh, j) => `<div class="field" style="margin:0"><label class="f">${esc(sh.ad)}${sh.lazim ? ' <span class="neg">*</span>' : ''}</label>
+      <div class="grid ix-map" style="gap:8px 16px">${saheler.map((sh, j) => `<div class="field" style="margin:0"><label class="f">${esc(sh.ad)}${sh.lazim ? ' <span class="neg">*</span>' : ''}</label>
         <select class="in" data-sh="${j}"><option value="-1">— yoxdur —</option>${bas.map((b, i) => `<option value="${i}" ${uyg[j] === i ? 'selected' : ''}>${esc(b || ('Sütun ' + (i + 1)))}</option>`).join('')}</select></div>`).join('')}</div>
       <div id="ixon" style="margin-top:14px"></div>`;
     const hesabla = () => {
