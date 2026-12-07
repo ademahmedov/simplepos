@@ -6070,7 +6070,13 @@ async function pageVteqvim(params) {
     $$('[data-vtx]').forEach(b => b.onclick = () => isaret(L[+b.dataset.vtx], ''));
   };
   const yenile = async () => { const btn = $('#vtyen'); if (btn) { btn.disabled = true; btn.textContent = 'Oxunur…'; }
-    try { for (const f of firmalar) K[f.id] = await vtFirmadaIcra(f.id, () => vtFirmaOxu(f)); try { localStorage.setItem(vtKes(), JSON.stringify(K)); } catch (_) {} }
+    try {
+      // bir sorğu ilə bütün şirkətlər (vt_profiller); alınmasa — köhnə üsul, şirkət-şirkət
+      let ok_ = false;
+      try { const R = await q(sb.rpc('vt_profiller')); const M = new Map((R || []).map(r => [+r.id, r]));
+        if (firmalar.every(f => M.has(+f.id))) { firmalar.forEach(f => { const r = M.get(+f.id), A_ = r.a || {}; K[f.id] = { id: f.id, ad: A_.firma_adi || f.ad, A: A_, isci: +r.isci || 0, vaxt: Date.now() }; }); ok_ = true; } } catch (_) {}
+      if (!ok_) for (const f of firmalar) K[f.id] = await vtFirmadaIcra(f.id, () => vtFirmaOxu(f));
+      try { localStorage.setItem(vtKes(), JSON.stringify(K)); } catch (_) {} }
     catch (e) { fail(e); } if (btn) { btn.disabled = false; btn.textContent = 'Yenilə'; } ciz(); };
   $('#vtyen').onclick = yenile;
   if ($('#vtay')) $('#vtay').onclick = () => vtProfilModal(() => { K = vtKesOxu(); yenile(); });
