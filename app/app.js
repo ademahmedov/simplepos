@@ -3108,6 +3108,8 @@ function bankIdxal(hesabId, bh) {
       const bazaQal = x => r2(x.cem - num(x.edv) - x.pb), edvQal = x => r2(num(x.edv) - x.pe);
       const qaimeTap = (ist, voen, ser, no) => qm.find(x => x.istiqamet === ist && x.voen === voen && String(x.seriya || '').toUpperCase() === ser && String(x.nomre || '').replace(/^0+/, '') === no);
       const emel = [], oden = []; let bagli = 0, fifo = 0, tekrar = 0, qalan = 0;
+      // eyni istinadla həm mədaxil, həm məxaric varsa, məxaric həmin daxilolmanın bank komissiyasıdır (məs. ABB AniPay)
+      const medSn = new Set(rows.filter(r => r.sened && (r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric)) > 0).map(r => String(r.sened).trim()));
       rows.forEach(r => {
         const sened = r.sened ? String(r.sened).trim() : null;
         let m = r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric); if (!m) return;
@@ -3117,7 +3119,8 @@ function bankIdxal(hesabId, bh) {
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
         let kat = nov === 'Mədaxil' ? 'Digər gəlir' : 'Digər xərc';
-        if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMISSIYA|KOMİSSİYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404') kat = 'Bank xərci';
+        if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMISSIYA|KOMİSSİYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
+          || (nov === 'Məxaric' && sened && medSn.has(sened) && !tey)) kat = 'Bank xərci';
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
         else if (/KAPITAL BANK/i.test(kontr || '') && nov === 'Mədaxil') kat = 'Kassadan mədaxil';
@@ -5704,7 +5707,9 @@ function evezIdxal() {
         // fərq yazılan ödənişlərin cəminə görə hesablanır (yuvarlaqlaşdırmadan 0,01 artıq ödəniş yaranmasın)
         if (x.qe != null && x.qe <= 0.004 && x.qd <= 0.004) {
           const bu = od.filter(o => o.qaime_id === x.q.id), fq = r2(num(x.q.esas) + num(x.q.edv) + num(x.q.edvsiz) - bu.reduce((t, o) => t + o.mebleg, 0));
-          if (fq > 0.004) od.push({ qaime_id: x.q.id, tarix: son(`${il}-12-01`), mebleg: fq, edv: 0, qeyd: 'Əvəzləşmə faylına görə tam ödənilib (məbləğ fərqi)' });
+          // qəpik fərqi (1 ₼-a qədər) ayrıca sətir olmasın — sonuncu ödənişə əlavə olunur
+          if (fq > 0.004 && fq < 1 && bu.length) bu[bu.length - 1].mebleg = r2(bu[bu.length - 1].mebleg + fq);
+          else if (fq > 0.004) od.push({ qaime_id: x.q.id, tarix: son(`${il}-12-01`), mebleg: fq, edv: 0, qeyd: 'Əvəzləşmə faylına görə tam ödənilib (məbləğ fərqi)' });
           else if (fq < -0.004 && bu.length && bu[bu.length - 1].mebleg + fq > 0) bu[bu.length - 1].mebleg = r2(bu[bu.length - 1].mebleg + fq);
         }
       });
@@ -5935,10 +5940,13 @@ async function pageOdenis(params) {
     return;
   }
   if (tab === 'qaime') {
-    const rows = await all(() => sb.from('v_qaime_odenisleri').select('*').gte('tarix', D.a).lte('tarix', D.b).order('tarix', { ascending: false }).order('id', { ascending: false }));
+    const rows0 = await all(() => sb.from('v_qaime_odenisleri').select('*').gte('tarix', D.a).lte('tarix', D.b).order('tarix', { ascending: false }).order('id', { ascending: false }));
+    // texniki qəpik düzəlişləri (1 ₼-dan az) siyahını doldurmasın
+    const texniki = r => num(r.mebleg) < 1 && /^(\[keçmiş dövr\]|Əvəzləşmə faylına görə tam)/.test(r.qeyd || '');
+    const rows = rows0.filter(r => !texniki(r)), gizliT = rows0.length - rows.length;
     const sum = (l, k) => l.reduce((a, r) => a + num(r[k]), 0);
     $('.topbar .sub').textContent = `${rows.length} ödəniş · ödənilən ${man(sum(rows.filter(r => r.istiqamet === 'gelen'), 'mebleg'))} · alınan ${man(sum(rows.filter(r => r.istiqamet === 'geden'), 'mebleg'))}`;
-    $('#page').innerHTML = `${D.html}${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Qaimə</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th></tr></thead>
+    $('#page').innerHTML = `${D.html}${gizliT ? `<p class="muted" style="font-size:12.5px;margin:0 0 8px">${gizliT} texniki qəpik düzəlişi (${fmt(sum(rows0.filter(texniki), 'mebleg'), 2)} ₼) siyahıda göstərilmir.</p>` : ''}${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Qaimə</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th></tr></thead>
       <tbody>${rows.map(r => `<tr><td>${fd(r.tarix)}</td><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-red' : 'b-green'}">${r.istiqamet === 'gelen' ? 'Ödənilib' : 'Alınıb'}</span></td><td>${esc(qisaAd(r.kontragent))}</td><td class="muted">${esc(r.voen || '')}</td><td>${esc(qaimeNo(r))}</td>
         <td class="n"><b>${fmt(r.mebleg, 2)}</b></td><td class="n">${fmt(r.edv, 2)}</td><td>${esc(hAd(r.hesab_id))}</td><td>${esc(r.qeyd || '')}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(rows, 'mebleg'), 2)}</td><td class="n">${fmt(sum(rows, 'edv'), 2)}</td><td></td><td></td></tr></tfoot></table></div>` : '<div class="card empty">Bu dövrdə ödəniş yoxdur</div>'}`;
@@ -5949,7 +5957,8 @@ async function pageOdenis(params) {
     all(() => sb.from('v_qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,cem,edv,qaliq').order('tarix'))]);
   const il_ = +String(D.a).slice(0, 4), K = await kontr222(il_);
   const tutusur = v => { const o = K.M.get(v); return o && o.bo > 0.004 && Math.abs(o.E) <= 0.004; };
-  const l0 = be.filter(x => ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma', 'Digər xərc', 'Digər gəlir'].includes(x.kateqoriya) && x.voen);
+  const voenOz_ = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
+  const l0 = be.filter(x => ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma', 'Digər xərc', 'Digər gəlir'].includes(x.kateqoriya) && x.voen && /[1-9]/.test(x.voen) && x.voen !== voenOz_);
   const l = l0.filter(x => !(x.nov === 'Məxaric' && x.tarix.slice(0, 4) === String(il_) && tutusur(x.voen)));
   const artiq = [...K.M.values()].filter(o => o.E > 0.004), gizli = l0.length - l.length;
   $('.topbar .sub').textContent = `${l.length} bağlanmamış əməliyyat`;
