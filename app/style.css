@@ -1720,3 +1720,6 @@ html[data-tema="suse"] body:has(.shell) .mq-kagiz{background:#fff!important}
 @media (max-width:640px){.grid.ix-map{grid-template-columns:minmax(0,1fr)}}
 .modal .btn.oi-sec{padding:14px 16px!important;height:auto!important;min-height:0!important;align-items:flex-start!important;line-height:1.4!important;white-space:normal!important}
 .modal .mk-sec{display:flex;flex-direction:column;gap:10px}
+.grid.kpis.ev-kpi{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid.kpis.ev-kpi .card.kpi{padding:14px 16px 14px 20px;margin:0}
+@media (max-width:640px){.grid.kpis.ev-kpi{grid-template-columns:minmax(0,1fr)}}

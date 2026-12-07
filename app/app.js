@@ -5674,9 +5674,9 @@ function evezIdxal() {
       const tam = fq.filter(x => x.qe != null && x.qe <= 0.004 && x.qd <= 0.004).length, yeni = fq.filter(x => !x.q).length;
       const qalE = fq.reduce((s, x) => s + num(x.qe), 0), qalD = fq.reduce((s, x) => s + num(x.qd), 0);
       S_ = fq;
-      $('#ev2', m).innerHTML = `<div class="kpis" style="margin:12px 0 0"><div class="kpi"><div class="l">Faylda qaimə</div><div class="v">${fq.length}</div><div class="s">${fq.length - yeni} proqramda var, ${yeni} əlavə ediləcək</div></div>
-        <div class="kpi"><div class="l">Tam ödənilib</div><div class="v">${tam}</div><div class="s">${fq.length - tam} qaimədə qalıq var</div></div>
-        <div class="kpi"><div class="l">Ödənilməmiş qalıq</div><div class="v">${fmt(qalE + qalD, 2)} ₼</div><div class="s">əsas ${fmt(qalE, 2)} + ƏDV ${fmt(qalD, 2)}</div></div></div>`;
+      $('#ev2', m).innerHTML = `<div class="grid kpis ev-kpi" style="margin:14px 0 0"><div class="card kpi"><div class="lbl">Faylda qaimə</div><div class="val">${fq.length}</div><div class="cmp">${fq.length - yeni} proqramda var, ${yeni} əlavə ediləcək</div></div>
+        <div class="card kpi"><div class="lbl">Tam ödənilib</div><div class="val">${tam}</div><div class="cmp">${fq.length - tam} qaimədə qalıq var</div></div>
+        <div class="card kpi"><div class="lbl">Ödənilməmiş qalıq</div><div class="val">${fmt(qalE + qalD, 2)} ₼</div><div class="cmp">əsas ${fmt(qalE, 2)} + ƏDV ${fmt(qalD, 2)}</div></div></div>`;
       $('#evok', m).disabled = false;
     } catch (er) { toast('Faylı oxumaq olmadı: ' + er.message, 6000); }
   };
