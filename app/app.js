@@ -5184,7 +5184,13 @@ async function pageKontragent(params) {
   if (f === 'borc') L = L.filter(o => o.son > 0.004);
   L.sort((a, b) => b.son - a.son || a.ad.localeCompare(b.ad));
   const S_ = k => r2(L.reduce((s, o) => s + o[k], 0)), v = n => Math.abs(n) < 0.005 ? '—' : fmt(n, 2);
-  const A = await ayarlar(), KOD = await (async () => { const [kl, M] = await Promise.all([all(() => sb.from('kontragentler').select('id,voen').order('id')), KK.hamisi()]).catch(() => [[], new Map()]);
+  const A = await ayarlar(), KOD = await (async () => { const yukle = () => Promise.all([all(() => sb.from('kontragentler').select('id,voen').order('id')), KK.hamisi()]).catch(() => [[], new Map()]);
+    let [kl, M] = await yukle();
+    // kartı və ya kodu olmayan kontragentlər (məs. köhnə qaimələrdən gələnlər) — kart və kod avtomatik açılır
+    if (canWrite()) { const kv = new Map(kl.map(x => [x.voen, x])), kh = ist === 'gelen' ? 'kod_s' : 'kod_a';
+      const vOk = o => /^\d{7,}$/.test(o.voen || ''), yox = L.filter(o => vOk(o) && !kv.has(o.voen)), kodsuz = L.some(o => vOk(o) && kv.has(o.voen) && !(M.get(kv.get(o.voen).id) || {})[kh]);
+      if (yox.length) { await kontragentSaxla(yox.map(o => ({ voen: o.voen, ad: o.ad })), ist).catch(() => 0); [kl, M] = await yukle(); }
+      else if (kodsuz) { M = await KK.kodla().catch(() => M); } }
     return new Map(kl.filter(x => x.voen && M.get(x.id)).map(x => [x.voen, M.get(x.id)[ist === 'gelen' ? 'kod_s' : 'kod_a']])); })();
   $('#page').innerHTML = `<div class="print-only" style="margin-bottom:10px"><div style="font-size:17px;font-weight:700">${esc(A.firma_adi || S.magaza.ad)}</div>
       <div style="font-size:14px;font-weight:600;margin-top:4px">${hesab} — ${dovrYazi}</div></div>
@@ -5363,7 +5369,11 @@ async function pageKontragentKart(params) {
   shell('kontragent', 'Kontragentlər', 'Kontragent kartları: kod, rekvizitlər, bank hesabları və əlaqə məlumatları', w ? `<button class="btn primary" id="kyeni">${ico('plus')}Yeni kontragent</button>` : ''); ktBar('kart');
   $('#page').innerHTML = '<div class="card empty">Yüklənir…</div>';
   let [L, M, qn] = await Promise.all([all(() => sb.from('kontragentler').select('*').order('id')), KK.hamisi(),
-    all(() => sb.from('qaimeler').select('voen,istiqamet').order('id')).catch(() => [])]);
+    all(() => sb.from('qaimeler').select('voen,istiqamet,kontragent').order('id')).catch(() => [])]);
+  // qaimələrdə olub kartı olmayan kontragentlər (məs. köhnə illərin qaimələrindən) — kart və kod avtomatik açılır
+  if (w) { const var_ = new Set(L.map(x => x.voen)), yox = new Map();
+    qn.forEach(z => { if (/^\d{7,}$/.test(z.voen || '') && !var_.has(z.voen) && !yox.has(z.voen)) yox.set(z.voen, { voen: z.voen, ad: z.kontragent }); });
+    if (yox.size && await kontragentSaxla([...yox.values()]).catch(() => 0)) [L, M] = await Promise.all([all(() => sb.from('kontragentler').select('*').order('id')), KK.hamisi()]); }
   const NV = new Map(); qn.forEach(z => { if (!z.voen) return; const o = NV.get(z.voen) || { g: 0, c: 0 }; z.istiqamet === 'gelen' ? o.g++ : o.c++; NV.set(z.voen, o); });
   const NVv = (v, k) => !!(NV.get(v) || {})[k];
   if (w && L.some(x => { const e = M.get(x.id) || {}; return 'kod' in e || (NVv(x.voen, 'g') && !e.kod_s) || (NVv(x.voen, 'c') && !e.kod_a); })) M = await KK.kodla().catch(() => M);
@@ -5702,6 +5712,8 @@ function evezIdxal() {
         const r = await q(sb.from('qaimeler').insert(h.map(x => ({ istiqamet: 'gelen', voen: x.voen, kontragent: x.ad || null, seriya: x.ser, nomre: x.noXam, tarix: x.tarix || `${il}-01-01`, esas: x.esas, edv: x.edv, edvsiz: 0, status: 'Əvəzləşmə faylından', qeyd: null }))).select('id,voen,seriya,nomre,esas,edv,edvsiz'));
         r.forEach(y => { const x = h.find(z => z.voen === y.voen && z.ser === String(y.seriya).toUpperCase() && z.noXam === y.nomre); if (x) x.q = y; });
       }
+      // yeni qaimələrin kontragentlərinə kart və kod (satıcı — S…)
+      if (yeni.length) await kontragentSaxla(yeni.map(x => ({ voen: x.voen, ad: x.ad })), 'gelen').catch(() => 0);
       // 2) bu qaimələrin köhnə ödənişləri: bankdan gələnlər bank əməliyyatına qaytarılır (bank qalığı dəyişməsin), qalanı silinir
       const ids = S_.filter(x => x.q).map(x => x.q.id), idSet = new Set(ids);
       btn.textContent = 'Köhnə ödənişlər yoxlanılır…';
