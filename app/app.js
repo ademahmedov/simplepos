@@ -2459,11 +2459,11 @@ async function pageQaimeler(ist, params) {
   const sum = k => list.reduce((a, r) => a + num(r[k]), 0);
   $('.topbar .sub').textContent = `${list.length} qaimə · cəmi ${man(sum('cem'))} · qalıq ${man(sum('qaliq'))}`;
   $('#page').innerHTML = list.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Seriya / №</th><th>VÖEN</th><th>${gelen ? 'Təchizatçı' : 'Alıcı'}</th>
-      <th class="n">Əsas</th><th class="n">ƏDV</th><th class="n hide-m">ƏDV-siz</th><th class="n">Cəm</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th></tr></thead>
+      <th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəm</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th></tr></thead>
     <tbody>${list.map(r => `<tr class="click" data-q="${r.id}"><td>${fd(r.tarix)}</td><td>${esc(qaimeNo(r))}</td><td class="muted">${esc(r.voen || '')}</td><td>${esc(qisaAd(r.kontragent))}</td>
-      <td class="n">${fmt(r.esas, 2)}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n hide-m">${fmt(r.edvsiz, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td>
+      <td class="n" data-v="${fmt(num(r.esas) + num(r.edvsiz), 2)}">${fmt(num(r.esas) + num(r.edvsiz), 2)}${num(r.edvsiz) ? `<div class="cell-sub">o cümlədən ƏDV-dən azad: ${fmt(r.edvsiz, 2)}</div>` : ''}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td>
       <td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td><td>${odenisBadge(r)}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>${list.length} qaimə</td><td></td><td></td><td></td><td class="n">${fmt(sum('esas'), 2)}</td><td class="n">${fmt(sum('edv'), 2)}</td><td class="n hide-m">${fmt(sum('edvsiz'), 2)}</td>
+    <tfoot><tr><td>${list.length} qaimə</td><td></td><td></td><td></td><td class="n">${fmt(sum('esas') + sum('edvsiz'), 2)}</td><td class="n">${fmt(sum('edv'), 2)}</td>
       <td class="n">${fmt(sum('cem'), 2)}</td><td class="n">${fmt(sum('odenilib'), 2)}</td><td class="n">${fmt(sum('qaliq'), 2)}</td><td></td></tr></tfoot></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Qaimə yoxdur</div>
        <div class="muted">"İdxal" ilə e-taxes faylını yükləyin.</div></div>`;
@@ -5541,10 +5541,10 @@ async function pageQaime(params) {
         <td class="muted">${esc(x.kohne_status || '—')}</td><td><b class="${LEGV_RE.test(x.status || '') ? 'neg' : ''}">${esc(x.status || '')}</b></td><td>${fd(String(x.status_deyisib).slice(0, 10))}</td>${w ? `<td><button class="btn sm" data-sdb="${x.id}">Baxdım</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
   const [xr, Ax] = xrP ? await xrP : [null, null];
   $('#page').innerHTML = `${sdHtml}${D.html}<div class="hes-link"><span class="muted">Hesabatlar:</span>${[['dinamika', 'Aylıq dinamika'], ['kxulase', 'Kontragent xülasəsi'], ['quzles', 'Qaimələr üzrə üzləşmə'], ['yaslanma', 'Borcların yaşlanması']].map(([k, t]) => `<a class="chip" href="#/hesab?r=${k}">${t}</a>`).join('')}</div>
-    ${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>İstiqamət</th><th>Tarix</th><th>Seriya / №</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">ƏDV-siz</th><th class="n">Cəm</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th><th class="hide-m">e-taxes</th></tr></thead>
+    ${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>İstiqamət</th><th>Tarix</th><th>Seriya / №</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəm</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th><th class="hide-m">e-taxes</th></tr></thead>
       <tbody>${(gor === 'tam' ? [] : rows).map(r => `<tr class="click" data-q="${r.id}"><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-blue' : 'b-amber'}">${r.istiqamet === 'gelen' ? 'Gələn' : 'Gedən'}</span>${r.qaytarma ? ' <span class="badge b-red">Qaytarma</span>' : ''}${r.yazilib ? ' <span class="badge">Saytda yazılıb</span>' : ''}</td><td class="nw">${fd(r.tarix)}</td><td class="nw">${esc(qaimeNo(r))}</td><td class="muted nw">${esc(r.voen || '')}</td><td class="kname" title="${esc(qisaAd(r.kontragent))}">${esc(qisaAd(r.kontragent))}</td>
-        <td class="n">${fmt(r.esas, 2)}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n${num(r.edvsiz) ? '' : ' muted'}">${fmt(r.edvsiz, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td><td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td><td class="nw">${vzBadge(r)}</td><td class="hide-m muted nw">${esc(r.status || '')}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(rows, 'esas'), 2)}</td><td class="n">${fmt(sum(rows, 'edv'), 2)}</td><td class="n">${fmt(sum(rows, 'edvsiz'), 2)}</td><td class="n">${fmt(sum(rows, 'cem'), 2)}</td><td class="n">${fmt(sum(rows, 'odenilib'), 2)}</td><td class="n">${fmt(sum(rows, 'qaliq'), 2)}</td><td></td><td class="hide-m"></td></tr></tfoot></table></div>`
+        <td class="n" data-v="${fmt(num(r.esas) + num(r.edvsiz), 2)}">${fmt(num(r.esas) + num(r.edvsiz), 2)}${num(r.edvsiz) ? `<div class="cell-sub">o cümlədən ƏDV-dən azad: ${fmt(r.edvsiz, 2)}</div>` : ''}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td><td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td><td class="nw">${vzBadge(r)}</td><td class="hide-m muted nw">${esc(r.status || '')}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(rows, 'esas') + sum(rows, 'edvsiz'), 2)}</td><td class="n">${fmt(sum(rows, 'edv'), 2)}</td><td class="n">${fmt(sum(rows, 'cem'), 2)}</td><td class="n">${fmt(sum(rows, 'odenilib'), 2)}</td><td class="n">${fmt(sum(rows, 'qaliq'), 2)}</td><td></td><td class="hide-m"></td></tr></tfoot></table></div>`
       : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Bu dövrdə qaimə yoxdur</div><div class="muted">"İdxal: gələn" / "İdxal: gedən" ilə e-taxes faylını yükləyin.</div></div>`}`;
   D.bagla();
   $('#page .hes-link').insertAdjacentHTML('beforebegin', `<div class="seg" id="qvz" style="margin:0 0 10px">${[['', 'Hamısı'], ['acik', 'Ödənilməyib'], ['gozl', 'Gözləmədə' + (GM.size ? ` (${rows0.filter(r => GM.has(r.id)).length})` : '')], ['bagli', 'Ödənilib']].map(([k, t]) => `<button data-o="${k}" class="${vz === k ? 'on' : ''}">${t}</button>`).join('')}</div>`);
@@ -9554,6 +9554,7 @@ function _metnTopla(n, o) {
 }
 function xanaMetni(td) {
   if (!td) return '';
+  if (td.dataset && td.dataset.v != null) return td.dataset.v; // xanada əlavə alt yazı varsa: süzgəc, cəm və sıralama üçün əsas dəyər
   if (td.tagName === 'TD' && td.parentElement && td.parentElement.parentElement && td.parentElement.parentElement.tagName === 'TBODY') {
     let v = _XM.get(td); if (v == null) { v = _metnTopla(td, []).join('').replace(/\s+/g, ' ').trim(); _XM.set(td, v); } return v;
   }
@@ -9562,7 +9563,7 @@ function xanaMetni(td) {
 function ededle(t) {
   const x = String(t).replace(/[\s ₼%]/g, '').replace('−', '-').replace(/ədəd|gün|ay/g, '');
   if (!/^-?\d+(,\d+)?(\.\d+)?$/.test(x)) return null;
-  if (/^0\d{3,}/.test(x) || /^\+?994/.test(String(t).trim())) return null;   // telefon nömrəsi rəqəm sayılmasın
+  if (/^0\d{3,}/.test(x) || /^\+?994\d{7,}$/.test(x)) return null;   // telefon nömrəsi (+994 və ən azı 7 rəqəm) rəqəm sayılmasın
   return Number(x.replace(',', '.'));
 }
 function tarixle(t) { const m = String(t).match(/^(\d{2})\.(\d{2})\.(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; }
@@ -9589,7 +9590,7 @@ function cedveliExcel(tb) {
   const cols = ths.map((th, i) => [i, th.innerText.replace(/[▲▼]/g, '').trim()]).filter(([, t]) => t);
   const deyer = t => { t = (t || '').replace(/\s+/g, ' ').trim(); if (!t) return ''; const n = ededle(t); if (n != null) return n; const d = tarixle(t); return d && t.length <= 16 ? d : t; };
   const data = Array.from(tb.tBodies[0].rows).filter(r => r.style.display !== 'none' && r.cells.length === ths.length)
-    .map(r => cols.map(([i]) => deyer(r.cells[i].innerText)));
+    .map(r => cols.map(([i]) => deyer(r.cells[i].dataset.v != null ? r.cells[i].dataset.v : r.cells[i].innerText)));
   const foot = tb.tFoot && tb.tFoot.rows[0];
   if (foot) { const fr = []; let k = 0; Array.from(foot.cells).forEach(c => { for (let j = 0; j < c.colSpan; j++) fr[k + j] = j ? '' : c.innerText; k += c.colSpan; });
     data.push(cols.map(([i]) => deyer(fr[i]))); }
