@@ -3114,11 +3114,12 @@ function bankIdxal(hesabId, bh) {
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
         let kat = nov === 'Mədaxil' ? 'Digər gəlir' : 'Digər xərc';
-        if (/XİDMƏT HAQQI|XIDMET HAQQI/.test(T) || /xidmət haqqı/i.test(tey)) kat = 'Bank xərci';
+        if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMISSIYA|KOMİSSİYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404') kat = 'Bank xərci';
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
         else if (/KAPITAL BANK/i.test(kontr || '') && nov === 'Mədaxil') kat = 'Kassadan mədaxil';
         else if (edvOd || esasOd) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
+        else if (voen && voen !== voenOz && qm.some(x => x.voen === voen && x.istiqamet === (nov === 'Məxaric' ? 'gelen' : 'geden'))) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         // --- qaiməyə bağlama
         let qal = m;
         if (BANK_AVTO_BAGLA && (edvOd || esasOd) && voen && voen !== voenOz) {
@@ -5943,15 +5944,21 @@ async function pageOdenis(params) {
   // bağlanmamış: qaiməyə bağlanmayan təchizatçı/alıcı bank əməliyyatları
   const [be, qm] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('*').gte('tarix', D.a).lte('tarix', D.b).order('tarix', { ascending: false })),
     all(() => sb.from('v_qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,cem,edv,qaliq').order('tarix'))]);
-  const l = be.filter(x => ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma', 'Digər xərc', 'Digər gəlir'].includes(x.kateqoriya) && x.voen);
+  const il_ = +String(D.a).slice(0, 4), K = await kontr222(il_);
+  const tutusur = v => { const o = K.M.get(v); return o && o.bo > 0.004 && Math.abs(o.E) <= 0.004; };
+  const l0 = be.filter(x => ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma', 'Digər xərc', 'Digər gəlir'].includes(x.kateqoriya) && x.voen);
+  const l = l0.filter(x => !(x.nov === 'Məxaric' && x.tarix.slice(0, 4) === String(il_) && tutusur(x.voen)));
+  const artiq = [...K.M.values()].filter(o => o.E > 0.004), gizli = l0.length - l.length;
   $('.topbar .sub').textContent = `${l.length} bağlanmamış əməliyyat`;
-  $('#page').innerHTML = `${D.html}<p class="muted" style="font-size:13px">Kontragentin VÖEN-i göstərilmiş, lakin qaimə-fakturaya aid edilməmiş bank əməliyyatları. "Bağla" düyməsi ilə əməliyyat seçilmiş qaimə-faktura üzrə ödəniş kimi uçota alınır; bank hesabının qalığı dəyişmir.</p>
+  $('#page').innerHTML = `${D.html}${artiq.length && w ? `<div class="banner b-amber-bg" style="margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:220px"><b>${artiq.length} kontragentə ${il_}-ci ildə bankdan qaimələrdəkindən ${fmt(artiq.reduce((t, o) => t + o.E, 0), 2)} ₼ artıq ödənilib.</b> Keçmiş dövrün borcu kimi bağlamaq olar — indiki qalıq sıfır olar.</span><button class="btn primary" id="akbtn">Keçmiş dövrə köçür</button></div>` : ''}
+    ${gizli ? `<p class="muted" style="font-size:12.5px">${gizli} bank əməliyyatı göstərilmir: həmin kontragentlərə bankdan ödənilən məbləğ qaimə ödənişləri ilə tam tutuşur.</p>` : ''}<p class="muted" style="font-size:13px">Kontragentin VÖEN-i göstərilmiş, lakin qaimə-fakturaya aid edilməmiş bank əməliyyatları. "Bağla" düyməsi ilə əməliyyat seçilmiş qaimə-faktura üzrə ödəniş kimi uçota alınır; bank hesabının qalığı dəyişmir.</p>
     ${l.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Təyinat</th><th class="n">Məbləğ</th><th>Hesab</th><th>Açıq qaimə</th>${w ? '<th></th>' : ''}</tr></thead>
       <tbody>${l.map(x => { const ac = qm.filter(y => y.voen === x.voen && num(y.qaliq) > 0.005 && y.istiqamet === (x.nov === 'Məxaric' ? 'gelen' : 'geden'));
         return `<tr><td>${fd(x.tarix)}</td><td>${x.nov}</td><td>${esc(qisaAd(x.kontragent))}</td><td class="muted">${esc(x.voen)}</td><td>${esc(x.teyinat || '')}</td><td class="n"><b>${fmt(x.mebleg, 2)}</b></td><td>${esc(hAd(x.hesab_id))}</td>
           <td>${ac.length ? `<select class="in" data-bq="${x.id}" style="min-width:200px">${ac.map(y => `<option value="${y.id}">${esc(qaimeNo(y))} · ${fd(y.tarix)} · qalıq ${fmt(y.qaliq, 2)}</option>`).join('')}</select>` : '<span class="muted">açıq qaimə yoxdur</span>'}</td>
           ${w ? `<td>${ac.length ? `<button class="btn sm primary" data-bg="${x.id}">Bağla</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<div class="card empty">Bağlanmamış əməliyyat yoxdur</div>'}`;
   D.bagla();
+  if ($('#akbtn')) $('#akbtn').onclick = () => artiqKecmisDovr(il_, refresh);
   $$('[data-bg]').forEach(b => b.onclick = async () => {
     const x = be.find(z => z.id === +b.dataset.bg), y = qm.find(z => z.id === +$(`[data-bq="${x.id}"]`).value);
     const mb = Math.min(num(x.mebleg), num(y.qaliq)), edv = r2(num(y.cem) ? mb * num(y.edv) / num(y.cem) : 0);
@@ -5963,6 +5970,52 @@ async function pageOdenis(params) {
       toast('Əməliyyat qaimə-fakturaya aid edildi'); refresh();
     } catch (er) { fail(er); }
   });
+}
+
+/* ---------- Kontragent üzrə 222 tutuşdurması: bankdan çıxan (qaiməyə bağlanmamış) vs bankı göstərilməmiş qaimə ödənişləri ----------
+   E > 0: bank qaimələrdə yazılandan artıq ödəyib → keçmiş dövrün borcu sayılır (ilkin qalığa əlavə olunur və bu ödənişlə bağlanır). */
+async function kontr222(il) {
+  const a = `${il}-01-01`, b = `${il}-12-31`;
+  const [be, qm, od] = await Promise.all([
+    all(() => sb.from('bank_emeliyyatlari').select('id,tarix,nov,mebleg,kateqoriya,voen,kontragent').gte('tarix', a).lte('tarix', b).order('id')),
+    all(() => sb.from('qaimeler').select('id,istiqamet,voen,kontragent,ilkin,esas,tarix').eq('istiqamet', 'gelen').order('id')),
+    all(() => sb.from('qaime_odenisleri').select('id,qaime_id,tarix,mebleg,hesab_id').is('hesab_id', null).gte('tarix', a).lte('tarix', b).order('id'))]);
+  const QV = new Map(qm.map(x => [x.id, x])), tech = new Set(qm.filter(x => x.voen).map(x => x.voen)), M = new Map();
+  const al = v => { if (!M.has(v)) M.set(v, { voen: v, ad: '', bo: 0, np: 0, son: a, ops: [], dig: [] }); return M.get(v); };
+  be.forEach(x => { if (x.nov !== 'Məxaric' || !x.voen || !tech.has(x.voen) || !['Təchizatçıya ödəniş', 'Digər xərc'].includes(x.kateqoriya)) return;
+    const o = al(x.voen); o.bo += num(x.mebleg); o.ops.push(x.id); if (x.kateqoriya === 'Digər xərc') o.dig.push(x.id); if (x.tarix > o.son) o.son = x.tarix; o.ad = o.ad || x.kontragent || ''; });
+  od.forEach(p => { const x = QV.get(p.qaime_id); if (!x || !x.voen) return; const o = al(x.voen); o.np += num(p.mebleg); o.ad = x.kontragent || o.ad; });
+  M.forEach(o => { o.E = r2(o.bo - o.np); });
+  return { M, qm, il };
+}
+async function artiqKecmisDovr(il, sonra) {
+  const K = await kontr222(il), L = [...K.M.values()].filter(o => o.E > 0.004).sort((p, q_) => q_.E - p.E);
+  const az = [...K.M.values()].filter(o => o.E < -0.004 && o.bo > 0.004).sort((p, q_) => p.E - q_.E), dig = [...K.M.values()].reduce((t, o) => t + o.dig.length, 0);
+  if (!L.length && !dig) return toast(`${il}-ci il üzrə bankda artıq ödənilmiş məbləğ yoxdur`, 4000);
+  const cedv = l => `<div class="tbl-wrap" style="max-height:260px"><table class="t" data-flt="0"><thead><tr><th>Kontragent</th><th class="n">Bankdan</th><th class="n">Qaimələrdə</th><th class="n">Fərq</th></tr></thead><tbody>${l.map(o => `<tr><td>${esc(qisaAd(o.ad || o.voen))}<div class="cell-sub">${esc(o.voen)}</div></td><td class="n">${fmt(o.bo, 2)}</td><td class="n">${fmt(o.np, 2)}</td><td class="n"><b>${fmt(o.E, 2)}</b></td></tr>`).join('')}</tbody></table></div>`;
+  const m = modal('Artıq ödənişlər → keçmiş dövr', `<p style="margin-top:0">Bu kontragentlərə ${il}-ci ildə bankdan qaimələrdə yazılandan <b>artıq</b> ödənilib. Fərq keçmiş dövrün borcu sayılacaq: kontragentin ${il - 1}-ci il sonuna ilkin qalığına əlavə olunacaq və bu artıq ödənişlə bağlanacaq. Kontragentin indiki qalığı sıfır olur, növbəti qaimələrdə avans görünmür, bank qalığı dəyişmir.</p>
+    ${L.length ? cedv(L) + `<p class="muted" style="font-size:12.5px">Cəmi: <b>${fmt(L.reduce((t, o) => t + o.E, 0), 2)} ₼</b> · ${L.length} kontragent</p>` : ''}
+    ${dig ? `<p class="muted" style="font-size:12.5px">${dig} bank əməliyyatı "Digər xərc" kimi yazılıb, amma qaimə kontragentinə gedib — "Təchizatçıya ödəniş" kimi düzəldiləcək.</p>` : ''}
+    ${az.length ? `<details style="margin-top:8px"><summary>Qaimələrdə yazılıb, bankda yoxdur (${az.length}) — dəyişdirilmir</summary>${cedv(az)}<p class="muted" style="font-size:12.5px">Bunlar başqa bankdan, nağd və ya faylda səhv yazılmış ödənişlər ola bilər. Yoxlayın.</p></details>` : ''}`,
+    '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="akok">Köçür</button>', true);
+  $('#akok', m).onclick = async () => {
+    const btn = $('#akok', m); btn.disabled = true;
+    try {
+      const digIds = [...K.M.values()].flatMap(o => o.dig);
+      for (const h of hisse(digIds, 300)) await q(sb.from('bank_emeliyyatlari').update({ kateqoriya: 'Təchizatçıya ödəniş' }).in('id', h));
+      // Digər xərc düzəldiləndən sonra fərqi yenidən hesabla
+      const K2 = digIds.length ? await kontr222(il) : K, L2 = [...K2.M.values()].filter(o => o.E > 0.004);
+      let i = 0;
+      for (const o of L2) {
+        btn.textContent = `Yazılır… ${++i}/${L2.length}`;
+        let x = K2.qm.find(y => y.ilkin && y.voen === o.voen);
+        if (x) { await q(sb.from('qaimeler').update({ esas: r2(num(x.esas) + o.E) }).eq('id', x.id)); }
+        else x = await q(sb.from('qaimeler').insert({ magaza_id: S.magaza.id, istiqamet: 'gelen', tarix: `${il - 1}-12-31`, voen: o.voen, kontragent: o.ad || o.voen, seriya: 'İLKİN', nomre: o.voen, esas: o.E, edv: 0, edvsiz: 0, status: 'İlkin qalıq', ilkin: true }).select('id').single());
+        await q(sb.from('qaime_odenisleri').insert({ qaime_id: x.id, tarix: o.son, mebleg: o.E, edv: 0, hesab_id: null, qeyd: `[keçmiş dövr] ${il}-ci ildə bankdan qaimələrdən artıq ödənilib` }));
+      }
+      S.cache = {}; closeModal(); toast(`${L2.length} kontragentin artıq ödənişi keçmiş dövrə köçürüldü`, 4000); if (sonra) sonra();
+    } catch (er) { btn.disabled = false; btn.textContent = 'Köçür'; fail(er); }
+  };
 }
 
 /* ---------- ƏDV hesabatı ---------- */
