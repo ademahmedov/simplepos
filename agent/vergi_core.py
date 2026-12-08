@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.2.1'
+VERSIYA = '1.2.2'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -392,7 +392,7 @@ class Icraci:
             if not self.f.yaz(t['id'], {'status': 'isleyir', 'parametr': p, 'mesaj': 'Köməkçi işə başladı'}, sert='gozleyir'): continue
             n += 1
             try:
-                if t['nov'].startswith('bank_'): self._bank(t, p); continue
+                if t['nov'].startswith('bank_'): self._bank(t, p); continue   # bank tapşırıqları Asan İmza istəmir
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
@@ -433,13 +433,14 @@ class Icraci:
         O = p.get('odenisler') or []; N = []
         for i, o in enumerate(O, 1):
             self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda köçürmə yaradılır {i}/{len(O)}: {o['alan']['ad']}", 'kod': None})
+            iban = ''
             try:
                 # ödəyən hesab: hansı girişə aiddirsə, o girişlə; test rejimində test girişinin ilk AZN hesabı
                 b, iban = None, str(o.get('payer_iban') or '').replace(' ', '').upper()
                 for bb in B:
                     H = bb.hesablar()
-                    if test:
-                        h = next((x for x in H if str(x['valyuta']).upper() == 'AZN'), None)
+                    if test:   # FACTS-da seçilmiş test hesabı, yoxdursa ilk AZN hesabı
+                        h = next((x for x in H if x['iban'] == iban and str(x['valyuta']).upper() == 'AZN'), None) or next((x for x in H if str(x['valyuta']).upper() == 'AZN'), None)
                         if h: b, iban = bb, h['iban']; break
                     elif any(x['iban'] == iban for x in H): b = bb; break
                 if not b: raise Xeta('Test girişində AZN hesabı tapılmadı' if test else f'{iban or "Ödəyən hesab"} bu kompüterdəki heç bir Birbank girişinə aid deyil')
@@ -451,11 +452,11 @@ class Icraci:
                     except Xeta as e: x['edv_xeta'] = str(e)
                 N.append(x)
             except Xeta as e:
-                N.append({'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'ok': False, 'xeta': str(e)}); self.log(str(e))
+                N.append({'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'payer_iban': iban, 'ok': False, 'xeta': str(e)}); self.log(str(e))
         ok = sum(1 for x in N if x['ok'])
         msj = (f'{ok} köçürmə bankda yaradıldı — Birbank Biznesdə yoxlayıb imzalayın' if ok else 'Köçürmə yaradılmadı') + (f' · {len(N) - ok} alınmadı' if 0 < ok < len(N) else '')
         if any(x.get('edv_xeta') for x in N): msj += ' · ƏDV hissəsi bəzilərində yaradılmadı (nəticəyə baxın)'
-        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'netice': {'kocurmeler': N, 'test': test}, 'mesaj': msj if ok else (N[0].get('xeta') if N else msj), 'kod': None})
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'netice': {'kocurmeler': N, 'test': test, 'versiya': VERSIYA}, 'mesaj': msj if ok else (N[0].get('xeta') if N else msj), 'kod': None})
         self.log(f"Tapşırıq #{t['id']}: {msj}")
 
     def _gelen(self, t, p, v):
