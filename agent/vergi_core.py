@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.2.0'
+VERSIYA = '1.2.1'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -141,8 +141,15 @@ class Birbank:
             for x in L:
                 if not isinstance(x, dict): continue
                 iban = next((str(v) for k, v in x.items() if 'iban' in k.lower() and v), '')
-                val = next((str(v) for k, v in x.items() if k.lower() in ('currency', 'currencycode', 'ccy', 'valyuta') and v), '')
-                if isinstance(x.get('currency'), dict): val = x['currency'].get('code') or x['currency'].get('name') or val
+                val = ''
+                for k, v in x.items():
+                    if ('curr' in k.lower() or 'ccy' in k.lower() or 'valyut' in k.lower()) and v:
+                        if isinstance(v, dict): v = v.get('code') or v.get('name') or v.get('alphaCode') or ''
+                        val = str(v); break
+                # rəqəmli kod və ya heç yoxdursa: Azərbaycan hesab nömrəsində valyuta kodu (IBAN-ın 16-18-ci simvolları)
+                KOD = {'944': 'AZN', '840': 'USD', '978': 'EUR', '643': 'RUB', '826': 'GBP', '949': 'TRY'}
+                if val in KOD: val = KOD[val]
+                if not val and len(iban) == 28: val = KOD.get(iban[15:18], '')
                 qal = next((v for k, v in x.items() if 'balance' in k.lower() and isinstance(v, (int, float))), None)
                 self._hesab.append({'iban': iban.replace(' ', '').upper(), 'valyuta': val, 'qaliq': qal, 'xam': _sade(x)})
         return self._hesab
@@ -432,10 +439,10 @@ class Icraci:
                 for bb in B:
                     H = bb.hesablar()
                     if test:
-                        h = next((x for x in H if 'AZN' in str(x['valyuta']).upper() or x['iban'][4:8] == 'AIIB'), None)
+                        h = next((x for x in H if str(x['valyuta']).upper() == 'AZN'), None)
                         if h: b, iban = bb, h['iban']; break
                     elif any(x['iban'] == iban for x in H): b = bb; break
-                if not b: raise Xeta(f'{iban or "Ödəyən hesab"} bu kompüterdəki heç bir Birbank girişinə aid deyil')
+                if not b: raise Xeta('Test girişində AZN hesabı tapılmadı' if test else f'{iban or "Ödəyən hesab"} bu kompüterdəki heç bir Birbank girişinə aid deyil')
                 no = o.get('no') or f"FACTS{t['id']}N{i}"
                 r = b.kocurme(no, iban, o['mebleg'], o['teyinat'], o['alan'], o.get('budce_kod'), o.get('budce_sev'))
                 x = {'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'edv': o.get('edv') or 0, 'no': no, 'id': r.get('id'), 'processKey': r.get('processKey'), 'muhit': b.muhit, 'payer_iban': iban, 'ok': True}
