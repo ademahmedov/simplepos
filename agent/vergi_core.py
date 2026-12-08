@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.3.0'
+VERSIYA = '1.3.1'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -161,6 +161,10 @@ class Birbank:
         return L[0]['id']
 
     def kocurme(self, transfer_no, payer_iban, mebleg, teyinat, alan, budce_kod=None, budce_sev=None):
+        # alanın hesabı da Kapital Bankdadırsa (IBAN-da AIIB) — bankdaxili köçürmə, digər banklara — ölkədaxili
+        if not budce_kod and str(alan['iban']).upper()[4:8] == 'AIIB':
+            body = {'transferNo': transfer_no, 'payer': {'iban': payer_iban}, 'amount': round(float(mebleg), 2), 'description': teyinat[:140], 'payee': {'iban': alan['iban']}}
+            return self._s('POST', '/b2b/transfers/portal/v1/national-currency/internal', body, ne='bankdaxili köçürmə') or {}
         body = {'transferNo': transfer_no, 'payer': {'iban': payer_iban}, 'amount': round(float(mebleg), 2), 'description': teyinat[:140],
                 'payee': {'bank': {'id': self.bank_id(alan['iban'])}, 'iban': alan['iban'], 'name': alan['ad'][:100], 'tin': alan['voen']}}
         if budce_kod: body['budgetCode'] = budce_kod
