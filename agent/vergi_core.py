@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.3.1'
+VERSIYA = '1.3.2'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -408,15 +408,16 @@ class Icraci:
         return n
 
     # ---------------- bank
-    def _bank_girisleri(self, muhit=None):
-        G = [g for g in self.banklar() if not muhit or g.get('muhit') == muhit]
+    def _bank_girisleri(self, muhit=None, voen=None):
+        # hər giriş bir şirkətə (VÖEN) bağlana bilər — başqa şirkətin bank hesabları görünməsin
+        G = [g for g in self.banklar() if (not muhit or g.get('muhit') == muhit) and (not voen or not g.get('voen') or g.get('voen') == voen)]
         if not G: raise Xeta('Köməkçidə ' + ({'test': 'test ', 'real': 'real '}.get(muhit, '')) + 'bank girişi yoxdur — köməkçi pəncərəsində "Bank girişləri" düyməsi ilə əlavə edin')
         return [Birbank(g, self.log) for g in G]
 
     def _bank(self, t, p):
         if t['nov'] == 'bank_yoxla':
             N = []
-            for b in self._bank_girisleri():
+            for b in self._bank_girisleri(voen=t['voen']):
                 try: N.append({'ad': b.g.get('ad'), 'muhit': b.muhit, 'ok': True, 'hesablar': [{k: x[k] for k in ('iban', 'valyuta', 'qaliq')} for x in b.hesablar()]})
                 except Xeta as e: N.append({'ad': b.g.get('ad'), 'muhit': b.muhit, 'ok': False, 'xeta': str(e)})
             ok = sum(1 for x in N if x['ok'])
@@ -425,7 +426,7 @@ class Icraci:
             return
         if t['nov'] == 'bank_status':
             S = []
-            B = {b.muhit: b for b in self._bank_girisleri()}
+            B = {b.muhit: b for b in self._bank_girisleri(voen=t['voen'])}
             for x in p.get('kocurmeler') or []:
                 b = B.get(x.get('muhit') or 'real') or next(iter(B.values()))
                 try: S.append({**x, 'cavab': _sade(b.status(x['id'])), 'ok': True})
@@ -433,7 +434,7 @@ class Icraci:
             self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} köçürmənin statusu oxundu', 'kod': None})
             return
         if t['nov'] != 'bank_kocurme': raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
-        test = bool(p.get('test')); B = self._bank_girisleri('test' if test else 'real')
+        test = bool(p.get('test')); B = self._bank_girisleri('test' if test else 'real', t['voen'])
         O = p.get('odenisler') or []; N = []
         for i, o in enumerate(O, 1):
             self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda köçürmə yaradılır {i}/{len(O)}: {o['alan']['ad']}", 'kod': None})

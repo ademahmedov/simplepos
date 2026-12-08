@@ -178,7 +178,7 @@ class App:
         self.giris_goster(self.f.email or '')
 
     def bank_pencere(self):
-        w = tk.Toplevel(self.r); w.title('Bank girişləri'); w.geometry('560x430'); w.configure(bg='#f5f6fb'); w.transient(self.r); w.grab_set()
+        w = tk.Toplevel(self.r); w.title('Bank girişləri'); w.geometry('600x480'); w.configure(bg='#f5f6fb'); w.transient(self.r); w.grab_set()
         tk.Label(w, text='Birbank Biznes (Kapital Bank) API girişləri', bg='#f5f6fb', font=('Segoe UI', 12, 'bold')).pack(anchor='w', padx=16, pady=(14, 2))
         tk.Label(w, text='Şifrələr yalnız bu kompüterdə, Windows tərəfindən şifrələnmiş saxlanır və FACTS-a göndərilmir. '
                          'Köməkçi bankda köçürməni yalnız YARADIR — imzalamaq sizin özünüzün Birbank Biznesdə işidir.',
@@ -186,7 +186,7 @@ class App:
         lb = tk.Listbox(w, height=5, font=('Segoe UI', 10)); lb.pack(fill='x', padx=16, pady=8)
         def yenile():
             lb.delete(0, 'end')
-            for g in ayar_oxu().get('banklar') or []: lb.insert('end', f"{g.get('ad') or 'Birbank'}  ·  {'TEST' if g.get('muhit') == 'test' else 'REAL'}  ·  {g.get('istifadeci')}")
+            for g in ayar_oxu().get('banklar') or []: lb.insert('end', f"{g.get('ad') or 'Birbank'}  ·  {'TEST' if g.get('muhit') == 'test' else 'REAL'}  ·  {g.get('istifadeci')}  ·  {('VÖEN ' + g['voen']) if g.get('voen') else 'bütün şirkətlər'}")
         yenile()
         fr = tk.Frame(w, bg='#f5f6fb'); fr.pack(fill='x', padx=16)
         tk.Label(fr, text='Ad', bg='#f5f6fb').grid(row=0, column=0, sticky='w'); e_ad = ttk.Entry(fr, width=30); e_ad.grid(row=0, column=1, sticky='we', pady=3); e_ad.insert(0, 'Kapital Bank')
@@ -194,14 +194,18 @@ class App:
         mv = tk.StringVar(value='Test'); ttk.Combobox(fr, textvariable=mv, values=['Test', 'Real'], state='readonly', width=10).grid(row=1, column=1, sticky='w', pady=3)
         tk.Label(fr, text='İstifadəçi adı', bg='#f5f6fb').grid(row=2, column=0, sticky='w'); e_u = ttk.Entry(fr, width=30); e_u.grid(row=2, column=1, sticky='we', pady=3)
         tk.Label(fr, text='Şifrə', bg='#f5f6fb').grid(row=3, column=0, sticky='w'); e_p = ttk.Entry(fr, width=30, show='•'); e_p.grid(row=3, column=1, sticky='we', pady=3)
+        tk.Label(fr, text='Şirkətin VÖEN-i', bg='#f5f6fb').grid(row=4, column=0, sticky='w'); e_v = ttk.Entry(fr, width=30); e_v.grid(row=4, column=1, sticky='we', pady=3)
+        tk.Label(fr, text='(bu giriş yalnız həmin şirkət üçün işlədilsin; boş qalsa — bütün şirkətlər üçün)', bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 8)).grid(row=5, column=1, sticky='w')
         def elave():
             u, pw = e_u.get().strip(), e_p.get()
             if not u or not pw: return messagebox.showwarning('Bank', 'İstifadəçi adı və şifrəni yazın', parent=w)
-            g = {'ad': e_ad.get().strip() or 'Birbank', 'muhit': 'test' if mv.get() == 'Test' else 'real', 'istifadeci': u, 'sifre': pw}
+            vv = ''.join(ch for ch in e_v.get() if ch.isdigit())
+            if vv and len(vv) != 10: return messagebox.showwarning('Bank', 'VÖEN 10 rəqəm olmalıdır', parent=w)
+            g = {'ad': e_ad.get().strip() or 'Birbank', 'muhit': 'test' if mv.get() == 'Test' else 'real', 'istifadeci': u, 'sifre': pw, 'voen': vv}
             try: V.Birbank(g, self.log).giris()
             except Exception as x:
                 if not messagebox.askyesno('Bank', f'Giriş yoxlanmadı:\n{x}\n\nYenə də saxlansın?', parent=w): return
-            B = [b for b in ayar_oxu().get('banklar') or [] if not (b.get('istifadeci') == u and b.get('muhit') == g['muhit'])] + [g]
+            B = [b for b in ayar_oxu().get('banklar') or [] if not (b.get('istifadeci') == u and b.get('muhit') == g['muhit'] and (b.get('voen') or '') == vv)] + [g]
             ayar_yaz({'banklar': B}); e_p.delete(0, 'end'); yenile(); self.log(f"Bank girişi saxlandı: {g['ad']} ({g['muhit']})")
         def sil():
             i = lb.curselection()
