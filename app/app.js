@@ -2293,8 +2293,10 @@ const kecenAy = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMont
 const qisaAd = t => String(t || '').replace(/MƏHDUD MƏSULİYYƏTLİ CƏMİYYƏTİ/gi, 'MMC').replace(/AÇIQ SƏHMDAR CƏMİYYƏTİ/gi, 'ASC').replace(/QAPALI SƏHMDAR CƏMİYYƏTİ/gi, 'QSC').replace(/\s+/g, ' ').trim();
 const qaimeNo = r => [r.seriya, r.nomre].filter(Boolean).join(' ') || '—';
 const odenisBadge = r => num(r.qaliq) <= 0.005 ? '<span class="badge b-green">Ödənilib</span>' : num(r.odenilib) > 0 ? '<span class="badge b-amber">Qismən</span>' : '<span class="badge b-gray">Ödənilməyib</span>';
-// əvəzləşmə faylı üçün əsas hissə: ödənilmiş ƏDV ÷ 0,18 − 0,02, qəpiyə qədər aşağı — vergi 1 qəpik artığı qəbul etmir
-const evezEsas = d => Math.max(0, Math.floor(r2(num(d) / 0.18 - 0.02) * 100 + 1e-6) / 100);
+// əvəzləşmə faylı üçün əsas hissə — vergi 1 qəpik artığı qəbul etmir.
+// Vergidə ödənilmiş ƏDV 4 rəqəmlə saxlanılır (məs. 62,9856), proqramda isə qəpiyə yuvarlaqlaşdırılıb (62,99) — ona görə ƏDV ÷ 0,18 bəzən 1-3 qəpik artıq çıxır.
+// Əsas = min(ƏDV ÷ 0,18; ödənilmiş məbləğ − ƏDV) − 0,02, qəpiyə qədər aşağı.
+const evezEsas = (d, e) => { let b = num(d) / 0.18; if (e != null && num(e) > 0) b = Math.min(b, num(e)); return Math.max(0, Math.floor(r2(b - 0.02) * 100 + 1e-6) / 100); };
 const xlsxEndir = (ad, sheets) => { const a = document.createElement('a'); a.href = URL.createObjectURL(xlsxYarat(sheets)); a.download = ad.replace(/[^\wəöüğıçşƏÖÜĞIÇŞ .-]/g, '') + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); };
 async function bankHesablari() { if (!S.cache.bh) { S.cache.bh = await q(sb.from('bank_hesablari').select('*').order('id')); await bankKodQur(S.cache.bh).catch(() => {}); hpBankYukle(S.cache.bh); } return S.cache.bh; }
 /* bank hesablarının mühasibat hesabları: kassa — 221, ƏDV depozit — 226, banklar — 223.1, 223.2, … (yaradılma sırası ilə verilir və
@@ -3233,9 +3235,9 @@ async function pageEvez(params) {
   $$('[data-kos]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu yuvarlaqlaşdırma ödənişi silinsin? Qaimə-faktura saxlanılacaq.')) odSil([+b.dataset.kos]); });
   // vergiyə təqdim olunan fayl: yalnız 4 sütun, başlıqsız — 308 · seriya · nömrə · ödənilmiş ƏDV-nin əsas hissəsi (ƏDV ÷ 0,18), qaimə üzrə cəmlənir
   $('#exls').onclick = () => { const M_ = new Map();
-    od.forEach(x => { const d = num(x.edv); if (d <= 0.004) return; const k = `${x.seriya || ''}|${x.nomre || ''}`; const t = M_.get(k) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0 }; t.d += d; M_.set(k, t); });
+    od.forEach(x => { const d = num(x.edv); if (d <= 0.004) return; const k = `${x.seriya || ''}|${x.nomre || ''}`; const t = M_.get(k) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0, e: 0 }; t.d += d; t.e += num(x.mebleg) - d; M_.set(k, t); });
     if (!M_.size) return toast('Bu ayda ƏDV-si ödənilmiş qaimə yoxdur');
-    xlsxEndir(`evezleshme - ${firmaAdi()} - ${ayAdi(ay)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, rows: [...M_.values()].map(t => [308, t.s, t.n, evezEsas(t.d)]) }]); };
+    xlsxEndir(`evezleshme - ${firmaAdi()} - ${ayAdi(ay)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, ayiricisiz: true, rows: [...M_.values()].map(t => [308, t.s, t.n, evezEsas(t.d, t.e)]) }]); };
 }
 
 /* ---------- Əmək haqqı ---------- */
@@ -5857,7 +5859,7 @@ async function pageCedvel(params) {
   };
   $('#cgot').onclick = () => {
     let kod = '308'; try { kod = localStorage.getItem('evez_kod') || '308'; } catch (_) {}
-    const m = modal('Əvəzləşmə faylı', `<p class="muted" style="margin-top:0;font-size:13.5px;line-height:1.55">Seçdiyiniz ayda ƏDV-si ödənilmiş qaimələr vergiyə təqdim olunan formada Excel faylına çıxarılır — yalnız <b>4 sütun</b>, başlıqsız:<br><b>308 · seriya · nömrə · ödənilmiş ƏDV-nin əsas hissəsi</b>.<br>Əsas hissə = ödənilmiş ƏDV ÷ 0,18 − 0,02 (qəpiyə qədər aşağı yuvarlaqlaşdırılır) — vergi 1 qəpik artığı qəbul etmədiyi üçün.</p>
+    const m = modal('Əvəzləşmə faylı', `<p class="muted" style="margin-top:0;font-size:13.5px;line-height:1.55">Seçdiyiniz ayda ƏDV-si ödənilmiş qaimələr vergiyə təqdim olunan formada Excel faylına çıxarılır — yalnız <b>4 sütun</b>, başlıqsız:<br><b>308 · seriya · nömrə · ödənilmiş ƏDV-nin əsas hissəsi</b>.<br>Əsas hissə = ödənilmiş ƏDV ÷ 0,18 (ödənilmiş əsas məbləğdən çox olmamaq şərtilə) − 0,02, qəpiyə qədər aşağı — vergi 1 qəpik artığı qəbul etmədiyi üçün.</p>
       <div class="row2"><div class="field"><label class="f">Ay</label><select class="in" id="gay">${aylar.map(a => `<option value="${a}" ${a === ay ? 'selected' : ''}>${ayYazi(a)}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Kod (1-ci sütun)</label><input class="in" id="gkod" value="${esc(kod)}"></div></div>
       <div id="ginfo" class="muted" style="font-size:13.5px"></div>`,
@@ -5866,11 +5868,11 @@ async function pageCedvel(params) {
     const ayOd = a => { const M_ = new Map(); od.filter(o => o.tarix.slice(0, 7) === a).forEach(o => { const x = Q.get(o.qaime_id); if (!x) return;
       const t = M_.get(x.id) || { x, e: 0, d: 0 }; t.d += num(o.edv); t.e += num(o.mebleg) - num(o.edv); M_.set(x.id, t); }); return [...M_.values()].sort((a, b) => a.x.tarix < b.x.tarix ? -1 : 1); };
     const info = () => { const l = ayOd($('#gay', m).value), lv = l.filter(t => t.d > 0.004);
-      $('#ginfo', m).innerHTML = `${lv.length} qaimə · ödənilən ƏDV <b>${fmt(lv.reduce((s, t) => s + t.d, 0), 2)} ₼</b> · fayldakı məbləğ cəmi <b>${fmt(lv.reduce((s, t) => s + evezEsas(t.d), 0), 2)} ₼</b>`; return l; };
+      $('#ginfo', m).innerHTML = `${lv.length} qaimə · ödənilən ƏDV <b>${fmt(lv.reduce((s, t) => s + t.d, 0), 2)} ₼</b> · fayldakı məbləğ cəmi <b>${fmt(lv.reduce((s, t) => s + evezEsas(t.d, t.e), 0), 2)} ₼</b>`; return l; };
     $('#gay', m).onchange = info; info();
     $('#gok', m).onclick = () => { const a = $('#gay', m).value, l = info().filter(t => t.d > 0.004); if (!l.length) return toast('Bu ayda ƏDV-si ödənilmiş qaimə yoxdur');
       const k = $('#gkod', m).value.trim() || '308'; try { localStorage.setItem('evez_kod', k); } catch (_) {}
-      xlsxEndir(`evezleshme - ${S.magaza.ad} - ${ayYazi(a)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, rows: l.map(t => [/^\d+$/.test(k) ? +k : k, String(t.x.seriya || ''), String(t.x.nomre || ''), evezEsas(t.d)]) }]); closeModal(); };
+      xlsxEndir(`evezleshme - ${S.magaza.ad} - ${ayYazi(a)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, ayiricisiz: true, rows: l.map(t => [/^\d+$/.test(k) ? +k : k, String(t.x.seriya || ''), String(t.x.nomre || ''), evezEsas(t.d, t.e)]) }]); closeModal(); };
     if ($('#getr', m)) $('#getr', m).onclick = () => { const a = $('#gay', m).value, l = info(); if (!l.length) return toast('Bu ayda ödənilmiş qaimə yoxdur');
       xlsxEndir(`${S.magaza.ad} - əvəzləşən qaimələr - ${ayYazi(a)}`, [{ ad: ayYazi(a), rows: [['№', 'Kontragent', 'VÖEN', 'Seriya', 'Nömrə', 'Tarix', 'Qaimənin əsas məbləği', 'Qaimənin ƏDV-si', 'Ödənilən əsas məbləğ', 'Ödənilən ƏDV'],
         ...l.map((t, n) => [n + 1, t.x.kontragent || '', t.x.voen || '', t.x.seriya || '', t.x.nomre || '', fd(t.x.tarix), t.x.E, t.x.D, r2(t.e), r2(t.d)]),
@@ -9083,13 +9085,13 @@ function xlsxYarat(sheets) {
   files['_rels/.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
   files['xl/workbook.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.ad.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`;
   files['xl/_rels/workbook.xml.rels'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
-  files['xl/styles.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
+  files['xl/styles.xml'] = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs></styleSheet>`;
   sheets.forEach((s, i) => {
     const rows = s.rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => {
       const ref = col(ci) + (ri + 1);
       if (v == null || v === '') return '';
       if (ri === 0 && !s.basliqsiz) return `<c r="${ref}" s="1" t="inlineStr"><is><t>${x(v)}</t></is></c>`;
-      if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${Number.isInteger(v) && Math.abs(v) < 1e6 && ci === 0 ? '' : ' s="3"'}><v>${v}</v></c>`;
+      if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}"${Number.isInteger(v) && Math.abs(v) < 1e6 && ci === 0 ? '' : s.ayiricisiz ? ' s="4"' : ' s="3"'}><v>${v}</v></c>`;
       if (isDate(v)) return `<c r="${ref}" s="2"><v>${serial(v)}</v></c>`;
       return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
     }).join('')}</row>`).join('');
