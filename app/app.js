@@ -6150,6 +6150,9 @@ async function vkBankBagla(L) {
     await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id));
   }
 }
+// Birbank təyinat/ad: yalnız EN hərfləri, rəqəmlər və ( ) , № . / ? + boşluq
+const bankLatin = (t, ad) => String(t || '').replace(/[ƏəÜüÖöĞğIıİŞşÇç]/g, c => ({ Ə: 'E', ə: 'e', Ü: 'U', ü: 'u', Ö: 'O', ö: 'o', Ğ: 'G', ğ: 'g', I: 'I', ı: 'i', İ: 'I', Ş: 'S', ş: 's', Ç: 'C', ç: 'c' })[c])
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(ad ? /[^A-Za-z0-9(),№.\/?+\- ]/g : /[^A-Za-z0-9(),№.\/?+ ]/g, ' ').replace(/\s+/g, ' ').trim();
 async function vkBankSiyahi(test, vbTask) {
   const box = $('#vbl'); box.innerHTML = '<div class="empty">Yüklənir…</div>';
   const [G, bh, K] = await Promise.all([GOZL.hamisi(), bankHesablari(), all(() => sb.from('kontragentler').select('id,voen,ad,hesab').order('id'))]);
@@ -6171,8 +6174,8 @@ async function vkBankSiyahi(test, vbTask) {
       if (!ibanOk(iban)) return toast(`${qisaAd(g.kontragent || g.voen)}: alanın IBAN-ı düzgün deyil`);
       if (!test && !(h && ibanOk(h.hesab_no))) return toast(`${qisaAd(g.kontragent || g.voen)}: ödəyən bank hesabı və ya onun IBAN-ı yoxdur`);
       const qm = (g.setir || []).map(x => [x.seriya, x.nomre].filter(Boolean).join('')).filter(Boolean);
-      O.push({ gid: g.id, payer_iban: h ? h.hesab_no.replace(/\s/g, '') : '', mebleg: r2(cem(g) - edv(g)), edv: edv(g), alan: { iban, ad: g.kontragent || '', voen: g.voen },
-        teyinat: (qm.length ? `${qm.join(', ')} saylı qaimə${qm.length > 1 ? 'lər' : ''} üzrə ödəniş` : (g.qeyd || 'Ödəniş')).slice(0, 140) });
+      O.push({ gid: g.id, payer_iban: h ? h.hesab_no.replace(/\s/g, '') : '', mebleg: r2(cem(g) - edv(g)), edv: edv(g), alan: { iban, ad: bankLatin(g.kontragent || '', 1), voen: g.voen },
+        teyinat: bankLatin(qm.length ? `${qm.join(', ')} sayli qaime${qm.length > 1 ? 'ler' : ''} uzre odenis` : (g.qeyd || 'Odenis')).slice(0, 300).padEnd(5, '.') });
       const k = KM.get(g.voen); if (k && k.hesab !== iban) await q(sb.from('kontragentler').update({ hesab: iban }).eq('id', k.id)).catch(() => {});
     }
     const c = O.reduce((t, o) => t + o.mebleg + o.edv, 0);
