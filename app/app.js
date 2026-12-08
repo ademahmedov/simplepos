@@ -3093,6 +3093,7 @@ function bankIdxal(hesabId, bh) {
       { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'kreditməbləğ', 'daxilolma', 'credit'] },
       { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'debitməbləğ', 'silinmə'] },
       { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen', 'qarşıtərəfinvöeni'] },
+      { k: 'eiban', ad: 'Əks tərəfin IBAN-ı (ayrıca sütundursa)', ox: ['əkshesabınnömrəsi', 'qarşıtərəfinhesabı', 'qarşıtərəfiniban', 'benefisiarınhesabı', 'alanınhesabı', 'ödəyəninhesabı', 'korrespondenthesab'] },
       { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description'] },
       { k: 'balans', ad: 'Balans (qalıq sütunu)', tip: 'eded', ox: ['balans', 'balance'] }],
     numune: [['05.01.2026', '27225598585', 'AZ27IBAZ40060019445923365262 / CAHAN TICARAT MMC / 0200680041', -622.92, '', '', '', 'MT2601 10071114 EQ ESAS ODEN']],
@@ -3135,6 +3136,15 @@ function bankIdxal(hesabId, bh) {
       const emel = [], oden = []; let bagli = 0, fifo = 0, tekrar = 0, qalan = 0;
       // eyni istinadla həm mədaxil, həm məxaric varsa, məxaric həmin daxilolmanın bank komissiyasıdır (məs. ABB AniPay)
       const medSn = new Set(rows.filter(r => r.sened && (r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric)) > 0).map(r => String(r.sened).trim()));
+      // kontragentlərin IBAN-ları çıxarışdan (təkrar sətirlər də daxil — köhnə çıxarışı yenidən yükləmək IBAN-ları doldurur); təchizatçıya ödəniş üstündür
+      const IBAN_RE = /AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/, ibanlar = new Map();
+      rows.forEach(r => {
+        const p = String(r.eks || '').split('/').map(x => x.trim()), v = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, '');
+        const ib = (String(r.eiban || '').replace(/\s/g, '').toUpperCase().match(IBAN_RE) || String(r.eks || '').replace(/\s/g, '').toUpperCase().match(IBAN_RE) || [])[0];
+        if (!ib || /^AZ\d{2}CTRE/.test(ib) || !/^\d{10}$/.test(v) || v === voenOz || ib === iban) return;   // CTRE — Xəzinədarlıq (ƏDV depoziti), təchizatçının hesabı deyil
+        const mx = (r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric)) < 0, kh = ibanlar.get(v);
+        if (!kh || (mx && !kh.mx) || (mx === kh.mx && String(r.tarix) >= kh.t)) ibanlar.set(v, { ib, mx, t: String(r.tarix) });
+      });
       rows.forEach(r => {
         const sened = r.sened ? String(r.sened).trim() : null;
         let m = r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric); if (!m) return;
@@ -3177,6 +3187,12 @@ function bankIdxal(hesabId, bh) {
         }
         if (qal > 0.004) emel.push({ hesab_id: h.id, tarix: r.tarix, nov, mebleg: qal, kateqoriya: kat, voen: voen || null, kontragent: kontr || null, teyinat: (qal < m ? `[qaimələrdən artıq qalan] ` : '') + tey.slice(0, 480) || null, sened });
       });
+      let ibYaz = 0;
+      if (ibanlar.size) {
+        const KK_ = await all(() => sb.from('kontragentler').select('id,voen,hesab').in('voen', [...ibanlar.keys()]).order('id'));
+        for (const k of KK_) { const y = ibanlar.get(k.voen); if (!y || IBAN_RE.test(String(k.hesab || '').replace(/\s/g, '').toUpperCase())) continue;
+          await q(sb.from('kontragentler').update({ hesab: y.ib }).eq('id', k.id)).then(() => ibYaz++, () => {}); }
+      }
       const n = emel.length + oden.length; let i = 0;
       for (const x of hisse(emel, 500)) { await q(sb.from('bank_emeliyyatlari').insert(x)); i += x.length; ir(i, n); }
       for (const x of hisse(oden, 500)) { await q(sb.from('qaime_odenisleri').insert(x)); i += x.length; ir(i, n); }
@@ -3188,7 +3204,7 @@ function bankIdxal(hesabId, bh) {
         yoxla = Math.abs(hes - son) < 0.01 ? ` Son qalıq bankla eynidir: ${fmt(son, 2)} ₼ ✓` : ` Diqqət: hesablanan qalıq ${fmt(hes, 2)} ₼, bankda ${fmt(son, 2)} ₼.`;
       }
       try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-      return `${h.bank}: ${rows.length - tekrar} əməliyyat yükləndi${oden.length ? ` — ${oden.length} ödəniş qaimələrə bağlandı` : ''}${tekrar ? `, ${tekrar} təkrar buraxıldı` : ''}.${yoxla}`;
+      return `${h.bank}: ${rows.length - tekrar} əməliyyat yükləndi${oden.length ? ` — ${oden.length} ödəniş qaimələrə bağlandı` : ''}${tekrar ? `, ${tekrar} təkrar buraxıldı` : ''}.${ibYaz ? ` ${ibYaz} kontragentin IBAN-ı yazıldı.` : ''}${yoxla}`;
     },
   });
 }
