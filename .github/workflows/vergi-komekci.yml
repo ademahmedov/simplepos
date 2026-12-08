@@ -1,7 +1,8 @@
 name: Vergi köməkçisi (Windows)
 on:
   push:
-    tags: ['vergi-v*']
+    branches: [main]
+    paths: ['agent/**', '.github/workflows/vergi-komekci.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,7 +25,14 @@ jobs:
           name: FACTS-Vergi
           path: agent/dist/FACTS-Vergi.exe
       - name: Buraxılış
-        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" agent/dist/FACTS-Vergi.exe --title "FACTS Vergi köməkçisi ${{ github.ref_name }}" --notes "Windows üçün FACTS Vergi köməkçisi. Endirib işə salın."
+        run: |
+          V=$(cd agent && python -c "import vergi_core; print(vergi_core.VERSIYA)")
+          T="vergi-v$V"
+          if gh release view "$T" >/dev/null 2>&1; then
+            gh release upload "$T" agent/dist/FACTS-Vergi.exe --clobber
+          else
+            gh release create "$T" agent/dist/FACTS-Vergi.exe --target "$GITHUB_SHA" --latest --title "FACTS Vergi köməkçisi $V" --notes "Windows üçün FACTS Vergi köməkçisi. Endirib işə salın."
+          fi
