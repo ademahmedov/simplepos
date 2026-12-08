@@ -66,6 +66,40 @@ def ayar_yaz(yeni):
     with open(AYAR, 'w', encoding='utf-8') as f: json.dump(a, f)
 
 
+# ---------------------------------------------------------------- avtomatik yenilənmə (GitHub-dakı son buraxılış)
+YENI_API = 'https://api.github.com/repos/ademahmedov/simplepos/releases/latest'
+
+def _ver(t): 
+    try: return tuple(int(x) for x in str(t).split('v')[-1].split('.'))
+    except Exception: return (0,)
+
+def yenilik_yoxla():
+    """Yeni versiya varsa (versiya, yükləmə linki) qaytarır."""
+    import urllib.request
+    rq = urllib.request.Request(YENI_API, headers={'User-Agent': 'FACTS-Komekci', 'Accept': 'application/vnd.github+json'})
+    with urllib.request.urlopen(rq, timeout=20) as r: j = json.loads(r.read().decode())
+    v = _ver(j.get('tag_name', ''))
+    a = next((x['browser_download_url'] for x in j.get('assets') or [] if x.get('name', '').lower().endswith('.exe')), None)
+    return ('.'.join(map(str, v)), a) if a and v > _ver(V.VERSIYA) else None
+
+def ozunu_yenile(link, log):
+    """Yeni exe-ni yükləyir, işləyən faylı .old adlandırır, yenisini yerinə qoyur və işə salır."""
+    import urllib.request, subprocess
+    exe = sys.executable; yeni = exe + '.new'; kohne = exe + '.old'
+    rq = urllib.request.Request(link, headers={'User-Agent': 'FACTS-Komekci'})
+    with urllib.request.urlopen(rq, timeout=180) as r, open(yeni, 'wb') as f:
+        while True:
+            b = r.read(1 << 16)
+            if not b: break
+            f.write(b)
+    if os.path.getsize(yeni) < 1_000_000: raise RuntimeError('yüklənən fayl natamamdır')
+    try: os.remove(kohne)
+    except Exception: pass
+    os.replace(exe, kohne); os.replace(yeni, exe)
+    subprocess.Popen([exe, '--yenilendi'], close_fds=True, creationflags=0x00000008)   # DETACHED_PROCESS
+    log('Yeni versiya quruldu, köməkçi yenidən açılır…')
+
+
 def exe_yolu():
     return sys.executable if getattr(sys, 'frozen', False) else os.path.abspath(sys.argv[0])
 
@@ -230,7 +264,17 @@ class App:
     # ---------------- arxa plan
     def dovr(self):
         ic = V.Icraci(self.f, log=self.log, kod_cb=self.kod, banklar=lambda: ayar_oxu().get('banklar') or [])
+        son_yox = 0
         while self.isleyir:
+            # tapşırıqlar arasında (heç nə icra olunmayanda) hər 3 saatdan bir yeni versiyanı yoxla
+            if getattr(sys, 'frozen', False) and time.time() - son_yox > 3 * 3600:
+                son_yox = time.time()
+                try:
+                    y = yenilik_yoxla()
+                    if y:
+                        self.log(f'Yeni versiya var: {y[0]} — yüklənir…'); ozunu_yenile(y[1], self.log)
+                        self.isleyir = False; self.r.after(500, self.r.destroy); return
+                except Exception as e: self.log(f'Yeniləmə yoxlanmadı: {e}')
             try:
                 n = ic.bir_dovr()
                 if self.son_xeta: self.log('Bağlantı bərpa olundu'); self.son_xeta = None
@@ -245,8 +289,15 @@ class App:
 
 
 def main():
-    try:   # yalnız bir nüsxə işləsin
-        sk = socket.socket(); sk.bind(('127.0.0.1', PORT_TEK)); sk.listen(1); main._sk = sk
+    try:   # köhnə versiyanın faylını təmizlə
+        if getattr(sys, 'frozen', False) and os.path.exists(sys.executable + '.old'): os.remove(sys.executable + '.old')
+    except Exception: pass
+    try:   # yalnız bir nüsxə işləsin (yenilənmədən sonra köhnə nüsxənin bağlanmasını gözləyir)
+        for c in range(30 if '--yenilendi' in sys.argv else 1):
+            try: sk = socket.socket(); sk.bind(('127.0.0.1', PORT_TEK)); sk.listen(1); main._sk = sk; break
+            except OSError:
+                if c >= (29 if '--yenilendi' in sys.argv else 0): raise
+                sk.close(); time.sleep(1)
     except OSError:
         try:
             r = tk.Tk(); r.withdraw(); messagebox.showinfo('FACTS Köməkçi', 'Köməkçi artıq işləyir (tapşırıqlar panelində və ya kiçildilmiş pəncərədə).'); r.destroy()

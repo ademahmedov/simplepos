@@ -3377,6 +3377,67 @@ function odenisKodlari(fs, sahe, A = {}) {
     ...(sadeMi(A) ? [{ q: 'sade', ad: `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%, rüblük)`, sev: 1, kod: A.sade_kod || '—', k: 'sade' }]
       : [{ q: 'edv', ad: 'Əlavə dəyər vergisi (ƏDV)', sev: 1, kod: fs ? 114118 : 114117, k: 'edv' }])];
 }
+// ---------- Büdcə ödənişlərini bankda yaratmaq
+// alan (xəzinə) rekvizitləri qeydiyyat yerinə görə fərqlidir — şirkət üzrə bir dəfə yazılır
+const BUDCE_QRUP = [['vergi', 'Vergilər (gəlir vergisi, ƏDV, sadələşdirilmiş, icarə və s.)'], ['dsmf', 'Məcburi dövlət sosial sığorta (DSMF)'], ['issizlik', 'İşsizlikdən sığorta'], ['its', 'İcbari tibbi sığorta']];
+const budceQrupu = x => String(x.kod).startsWith('121') ? 'dsmf' : String(x.kod).startsWith('123') ? 'issizlik' : +x.sev === 7 ? 'its' : 'vergi';
+const budceRekv = A => { try { return JSON.parse(A.budce_rekv || '{}') || {}; } catch (_) { return {}; } };
+async function budceRekvModal(A, sonra) {
+  const R = budceRekv(A);
+  const m = modal('Büdcə ödənişlərinin rekvizitləri', `<form id="brf"><p class="muted" style="font-size:12.5px;margin-top:0">Vergi və sığorta haqları şirkətin qeydiyyatda olduğu şəhər/rayon üzrə xəzinə hesabına köçürülür. Hər qrup üçün <b>alan müştərinin</b> (xəzinə hesabının) məlumatlarını bir dəfə yazın — <a href="https://www.taxes.gov.az/az/page/budce-rekvizitleri-barede-melumatin-verilmesi" target="_blank" rel="noopener">vergi saytında rekvizitlər</a> və ya əvvəlki ödəniş tapşırığınızdan.</p>
+    ${BUDCE_QRUP.map(([k, t]) => `<div class="mk-sec" style="margin-bottom:10px"><b style="font-size:13.5px">${t}</b><div class="row3" style="margin-top:6px">
+      <div class="field"><label class="f">Alanın adı</label><input class="in" name="${k}_ad" value="${esc((R[k] || {}).ad || '')}"></div>
+      <div class="field"><label class="f">Alanın VÖEN-i</label><input class="in" name="${k}_voen" value="${esc((R[k] || {}).voen || '')}" inputmode="numeric"></div>
+      <div class="field"><label class="f">Alanın hesabı (IBAN)</label><input class="in" name="${k}_iban" value="${esc((R[k] || {}).iban || '')}" placeholder="AZ.." style="font-family:monospace"></div></div></div>`).join('')}</form>`,
+    `<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="brok">Yadda saxla</button>`, true);
+  $('#brok', m).onclick = async () => {
+    const f = $('#brf', m), Y = {};
+    for (const [k, t] of BUDCE_QRUP) {
+      const ad = f[k + '_ad'].value.trim(), voen = f[k + '_voen'].value.replace(/\D/g, ''), iban = f[k + '_iban'].value.replace(/\s/g, '').toUpperCase();
+      if (!ad && !voen && !iban) continue;
+      if (!/^AZ\d{2}[A-Z]{4}[A-Z0-9]{20}$/.test(iban)) return toast(`${t}: IBAN düzgün deyil`);
+      if (voen.length !== 10) return toast(`${t}: VÖEN 10 rəqəm olmalıdır`);
+      Y[k] = { ad, voen, iban };
+    }
+    try { await ayarYaz(A, 'budce_rekv', JSON.stringify(Y)); S.cache.ayar = null; closeModal(); toast('Rekvizitlər yadda saxlanıldı'); sonra && sonra(); } catch (er) { fail(er); }
+  };
+}
+function budceBankKart(L, dovrYazi, A) {
+  if (!L.length) return;
+  const R = budceRekv(A), d = document.createElement('div'); d.className = 'card no-print'; d.style.marginTop = '14px';
+  d.innerHTML = `<form id="bbf"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;flex:1">Bankda ödəniş yarat</h3><button type="button" class="btn sm" id="bbr">Rekvizitlər</button></div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 10px">Seçdiyiniz ödənişlər üçün FACTS Köməkçi bankda büdcə kodları ilə imzasız köçürmə yaradır — siz bankın kabinetində (və ya telefon tətbiqində) imzalayırsınız.</p>
+    <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th class="cb"></th><th>Kod</th><th>Ödəniş</th><th>Alan</th><th class="n">Məbləğ</th></tr></thead><tbody>${L.map((x, i) => { const r = R[budceQrupu(x)];
+      return `<tr><td class="cb"><input type="checkbox" data-bb="${i}" ${r ? 'checked' : 'disabled'}></td><td>${x.kod}<div class="cell-sub">səviyyə ${x.sev}</div></td><td style="white-space:normal">${esc(x.ad)}</td>
+        <td>${r ? `${esc(r.ad)}<div class="cell-sub">${esc(r.iban)}</div>` : '<span style="color:#b42318">rekvizit yazılmayıb</span>'}</td><td class="n"><input class="in" data-bm="${i}" value="${r2(x.mebleg).toFixed(2)}" style="width:110px;text-align:right"></td></tr>`; }).join('')}</tbody></table></div>
+    <div class="row2" style="margin-top:10px"><div class="field"><label class="f">Bankdakı hesab (pul buradan gedəcək)</label><div style="display:flex;gap:6px"><select class="in" name="bacc"><option value="">— ↻ ilə bankdan alın —</option></select><button type="button" class="btn sm" id="bby" title="Hesabları bankdan al">↻</button></div><div class="muted bkm" style="font-size:12.5px"></div></div>
+      <div class="field" style="display:flex;align-items:flex-end;justify-content:flex-end"><button class="btn primary" type="button" id="bbok">Bankda köçürmə yarat</button></div></div></form>`;
+  $('#page').appendChild(d);
+  const f = $('#bbf', d), msj = $('.bkm', d);
+  $('#bbr', d).onclick = () => budceRekvModal(A, () => refresh());
+  const hesY = async yen => { f.bacc.innerHTML = '<option value="">Yüklənir…</option>'; msj.textContent = '';
+    try { const H = await bankHesablariAl(yen, t => { msj.textContent = t; }); let sec = ''; try { sec = localStorage.getItem('bank_hesab') || ''; } catch (_) {}
+      f.bacc.innerHTML = H.map(h => { const v = `${h.muhit}|${h.iban}`; return `<option value="${esc(v)}" ${v === sec ? 'selected' : ''}>${esc(h.ad || 'Bank')} · ${esc(h.iban)}${h.qaliq != null ? ' · ' + fmt(h.qaliq, 2) + ' ₼' : ''}</option>`; }).join('') || '<option value="">— hesab yoxdur —</option>';
+      msj.textContent = H.length ? '' : 'Bankda AZN hesabı tapılmadı — FACTS Köməkçidə real bank girişi var?'; } catch (e) { f.bacc.innerHTML = '<option value="">— alınmadı —</option>'; msj.textContent = e.message || String(e); } };
+  $('#bby', d).onclick = () => hesY(true);
+  hesY(false);
+  $('#bbok', d).onclick = async () => {
+    const [muhit, payer] = (f.bacc.value || '').split('|'); if (!payer) return toast('Bankdakı hesabı seçin');
+    const O = []; const ay = dovrYazi;
+    for (const c of $$('[data-bb]', d).filter(c => c.checked)) {
+      const x = L[+c.dataset.bb], r = R[budceQrupu(x)], mb = r2(idxalEded($(`[data-bm="${c.dataset.bb}"]`, d).value) || 0);
+      if (mb <= 0) continue;
+      O.push({ payer_iban: payer, mebleg: mb, edv: 0, budce_kod: String(x.kod), budce_sev: String(x.sev), alan: { iban: r.iban, ad: bankLatin(r.ad, 1), voen: r.voen },
+        teyinat: bankLatin(`${x.ad.replace(/\(.*?\)/g, '')} ${ay}`).slice(0, 140).padEnd(5, '.') });
+    }
+    if (!O.length) return toast('Ödəniş seçin');
+    const cem = O.reduce((t, o) => t + o.mebleg, 0);
+    if (!await tesdiq(`${O.length} büdcə ödənişi (cəmi ${fmt(cem, 2)} ₼) bankda imzasız yaradılsın? Pul yalnız siz bankda imzalayanda gedəcək.`)) return;
+    try { try { localStorage.setItem('bank_hesab', f.bacc.value); } catch (_) {}
+      await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: String(A.firma_voen || '').replace(/\D/g, ''), nov: 'bank_kocurme', parametr: { test: muhit === 'test', odenisler: O } }));
+      toast('Tapşırıq göndərildi — nəticə FACTS Köməkçi bölməsində görünəcək', 6000); } catch (er) { fail(er); }
+  };
+}
 async function pageEmekOdenis(params) {
   const A = await ayarlar(), fs = fsMi(A), sahe = A.fs_sahe || 'Ticarət', rej = ['rub', 'ara'].includes(params.get('r')) ? params.get('r') : 'ay';
   const ay = params.get('ay') || ayBasi(today()), il = +ay.slice(0, 4);
@@ -3445,6 +3506,7 @@ async function pageEmekOdenis(params) {
     <p class="od-qeyd"><b>Qeyd:</b> ${qeyd}</p>
     <p class="muted no-print" style="font-size:12.5px">Mənbə: <a href="#/emek">Əmək haqqı</a>, <a href="#/msatis">Aylıq satış</a> və <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>.</p>`;
   if (aylar.length > 1) $('#page').insertAdjacentHTML('beforeend', `<details class="no-print" style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:13px">Aylar üzrə bölgü</summary><div class="tbl-wrap" style="margin-top:8px"><table class="t" data-flt="0"><thead><tr><th>Təyinatı</th>${aylar.map(a => `<th class="n">${esc(ayAdi(a))}</th>`).join('')}<th class="n">Cəmi</th></tr></thead><tbody>${K.filter(x => M[x.k] > 0).map(x => `<tr><td>${esc(x.ad)} <span class="muted">${x.kod}</span></td>${ayliq.map(([, m]) => `<td class="n">${fmt(m[x.k] || 0, 2)}</td>`).join('')}<td class="n"><b>${fmt(M[x.k], 2)}</b></td></tr>`).join('')}</tbody></table></div></details>`);
+  if (canWrite()) budceBankKart(K.filter(x => M[x.k] > 0.004 && /^\d+$/.test(String(x.kod))).map(x => ({ ...x, mebleg: M[x.k] })), dovrYazi, A);
   $('#oxls').onclick = () => xlsxEndir(`${S.magaza.ad} - ödənişlər - ${dovrYazi}`, [{ ad: dovrYazi.slice(0, 31), rows: [['№', 'Büdcə səviyyə kodu', 'Büdcə təsnifat kodu', 'Təyinatı', 'Məbləğ'], ...K.map((x, i) => [i + 1, x.sev, x.kod, x.ad, M[x.k]]), ['', '', '', 'Cəmi', CEM], [], ...qrup.map(([q_, t]) => ['', '', '', t, C(q_)]), [], ['Qeyd: ' + qeyd]] }]);
 }
 // Növbəti bəyannamə / ödəniş müddətləri (vergi rejiminə görə): [ad, son tarix, keçid]
@@ -5993,6 +6055,7 @@ async function pageOdenis(params) {
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
   if (tab === 'gozl') {
     await vkBankBagla(await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal').eq('magaza_id', S.magaza.id).like('nov', 'bank_%').eq('status', 'bitdi').eq('idxal', false).order('id')).catch(() => [])).catch(() => {});
+    bankStatusSoruş().catch(() => {});
     const L = (await GOZL.hamisi()).sort((a, b) => a.id - b.id); S.gozlSay = L.length;
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
     // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
@@ -6003,7 +6066,7 @@ async function pageOdenis(params) {
       ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
         <tbody>${L.map((g, i) => `<tr>${w && mob ? dym(i) : ''}<td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
           <td>${esc(qisaAd(g.kontragent || ''))}<div class="cell-sub">${esc(g.voen || '')}</div></td><td style="font-size:12.5px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
-          <td class="n"><b>${fmt(cem(g), 2)}</b></td><td class="n">${fmt((g.setir || []).reduce((t, x) => t + num(x.edv), 0), 2)}</td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}${g.bank ? `<div class="cell-sub" style="color:#175cd3">Bankda yaradılıb${g.bank.test ? ' (test)' : ''}${g.bank.status ? ' · ' + esc(g.bank.status) : ''}</div>` : ''}</td><td>${esc(g.qeyd || '')}</td>
+          <td class="n"><b>${fmt(cem(g), 2)}</b></td><td class="n">${fmt((g.setir || []).reduce((t, x) => t + num(x.edv), 0), 2)}</td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}${g.bank ? `${bankStatusNisan(g.bank)}` : ''}</td><td>${esc(g.qeyd || '')}</td>
           ${w && !mob ? dym(i) : ''}</tr>`).join('')}</tbody>
         <tfoot><tr>${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
@@ -6210,6 +6273,22 @@ function bankSecimBagla(m, f, voenFn, bh) {
   $('[data-bky]', m).onclick = () => hesY(true);
   if (f.gz) f.gz.addEventListener('change', () => { if (!f.gz.checked && f.bk.checked) { f.bk.checked = false; box.style.display = 'none'; } });
   return { ibanY };
+}
+// bankdakı köçürmənin vəziyyəti: icra olunub / rədd edilib / imza gözləyir
+const bankHal = st => /execut|complet|success|done|processed|paid|icra|tamamlan|ödənil/i.test(st || '') ? 'ok' : /reject|declin|cancel|fail|error|rədd|ləğv|xəta|imtina/i.test(st || '') ? 'red' : 'gozle';
+function bankStatusNisan(b) {
+  if (!b) return '';
+  const h = bankHal(b.status), [r, t] = h === 'ok' ? ['#1f8a4c', 'Bankda icra olunub — təsdiqləyə bilərsiniz'] : h === 'red' ? ['#b42318', 'Bank rədd edib'] : ['#175cd3', 'Bankda yaradılıb, imza gözləyir'];
+  return `<div class="cell-sub" style="color:${r}">${t}${b.test ? ' (test)' : ''}${b.status ? ` <span class="muted">· ${esc(b.status)}</span>` : ''}</div>`;
+}
+// gözləyən ödənişlərin bankdakı statusunu köməkçidən soruş (10 dəqiqədə bir dəfədən çox yox)
+async function bankStatusSoruş() {
+  const K = (await GOZL.hamisi()).filter(g => g.bank && g.bank.id && bankHal(g.bank.status) === 'gozle').map(g => ({ gid: g.id, id: g.bank.id, muhit: g.bank.test ? 'test' : 'real' }));
+  if (!K.length) return;
+  const son = await q(sb.from('vergi_tapsiriqlar').select('id').eq('magaza_id', S.magaza.id).eq('nov', 'bank_status').gte('yaradilib', new Date(Date.now() - 600000).toISOString()).limit(1)).catch(() => []);
+  if (son && son.length) return;
+  const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
+  await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_status', parametr: { kocurmeler: K } }));
 }
 function bankSecimDeyer(f) {
   if (!f.bk || !f.bk.checked) return null;
