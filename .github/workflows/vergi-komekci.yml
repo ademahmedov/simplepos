@@ -1,4 +1,4 @@
-name: Vergi köməkçisi (Windows)
+name: FACTS Köməkçi (Windows)
 on:
   push:
     branches: [main]
@@ -19,11 +19,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip pyinstaller
           python -c "import vergi_core, ast; ast.parse(open('facts_vergi.py', encoding='utf-8').read()); print(vergi_core.VERSIYA)"
-          pyinstaller --onefile --noconsole --name FACTS-Vergi --icon ikon.ico --add-data "ikon.ico;." facts_vergi.py
+          pyinstaller --onefile --noconsole --name FACTS-Komekci --icon ikon.ico --add-data "ikon.ico;." facts_vergi.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FACTS-Vergi
-          path: agent/dist/FACTS-Vergi.exe
+          name: FACTS-Komekci
+          path: agent/dist/FACTS-Komekci.exe
       - name: Buraxılış
         shell: bash
         env:
@@ -32,7 +32,7 @@ jobs:
           V=$(cd agent && python -c "import vergi_core; print(vergi_core.VERSIYA)")
           T="vergi-v$V"
           if gh release view "$T" >/dev/null 2>&1; then
-            gh release upload "$T" agent/dist/FACTS-Vergi.exe --clobber
+            gh release upload "$T" agent/dist/FACTS-Komekci.exe --clobber
           else
-            gh release create "$T" agent/dist/FACTS-Vergi.exe --target "$GITHUB_SHA" --latest --title "FACTS Vergi köməkçisi $V" --notes "Windows üçün FACTS Vergi köməkçisi. Endirib işə salın."
+            gh release create "$T" agent/dist/FACTS-Komekci.exe --target "$GITHUB_SHA" --latest --title "FACTS Köməkçi $V" --notes "Windows üçün FACTS Köməkçi (vergi kabineti və bank işləri). Endirib işə salın."
           fi

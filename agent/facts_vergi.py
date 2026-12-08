@@ -1,4 +1,4 @@
-"""FACTS Vergi köməkçisi — Windows pəncərəsi.
+"""FACTS Köməkçi — Windows pəncərəsi.
 
 Köməkçi FACTS-dakı tapşırıqları gözləyir, Asan İmza girişini başladır (təsdiq sizin telefonunuzda),
 vergi kabinetindən məlumatı oxuyub FACTS-a qaytarır. PIN-lər heç vaxt soruşulmur və saxlanmır.
@@ -14,7 +14,13 @@ QOVLUQ = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FAC
 AYAR = os.path.join(QOVLUQ, 'ayar.json')
 JURNAL = os.path.join(QOVLUQ, 'jurnal.txt')
 BASLA_QOVLUQ = os.path.join(os.environ.get('APPDATA') or '', r'Microsoft\Windows\Start Menu\Programs\Startup')
-BASLA_FAYL = os.path.join(BASLA_QOVLUQ, 'FACTS-Vergi.bat')
+BASLA_FAYL = os.path.join(BASLA_QOVLUQ, 'FACTS-Komekci.bat')
+_KOHNE_BAT = os.path.join(BASLA_QOVLUQ, 'FACTS-Vergi.bat')
+try:   # köhnə adla qurulmuş avtomatik başlamanı yeni proqrama keçir
+    if os.path.exists(_KOHNE_BAT) and getattr(sys, 'frozen', False):
+        with open(BASLA_FAYL, 'w', encoding='utf-8') as _f: _f.write(f'@echo off\r\nstart "" "{sys.executable}"\r\n')
+        os.remove(_KOHNE_BAT)
+except Exception: pass
 PORT_TEK = 47811
 ARALIQ = 5   # saniyə
 
@@ -66,7 +72,7 @@ def exe_yolu():
 
 class App:
     def __init__(self):
-        self.r = tk.Tk(); self.r.title(f'FACTS Vergi köməkçisi {V.VERSIYA}'); self.r.geometry('640x560'); self.r.minsize(560, 480)
+        self.r = tk.Tk(); self.r.title(f'FACTS Köməkçi {V.VERSIYA}'); self.r.geometry('640x560'); self.r.minsize(560, 480)
         self.r.configure(bg='#f5f6fb')
         try:
             if getattr(sys, 'frozen', False): self.r.iconbitmap(default=os.path.join(sys._MEIPASS, 'ikon.ico'))
@@ -89,7 +95,7 @@ class App:
         s.configure('TButton', font=('Segoe UI', 10), padding=6)
         ust = tk.Frame(self.r, bg=TUND, height=64); ust.pack(fill='x')
         tk.Label(ust, text='FACTS', fg='white', bg=TUND, font=('Segoe UI', 18, 'bold')).pack(side='left', padx=(18, 8), pady=12)
-        tk.Label(ust, text='Vergi köməkçisi', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 12)).pack(side='left', pady=12)
+        tk.Label(ust, text='Köməkçi', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 12)).pack(side='left', pady=12)
         self.v_hal = tk.Label(ust, text='', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 10)); self.v_hal.pack(side='right', padx=18)
 
         self.kod_q = tk.Frame(self.r, bg='#fff4d6', highlightthickness=1, highlightbackground='#f2c94c')
@@ -115,7 +121,7 @@ class App:
         self.bas_var = tk.BooleanVar(value=os.path.exists(BASLA_FAYL))
         if os.name == 'nt':
             ttk.Checkbutton(self.is_q, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', pady=(8, 0))
-        tk.Label(self.is_q, text='Bu pəncərəni bağlamayın — kiçildə bilərsiniz. Tapşırıqları FACTS-da "Vergi köməkçisi" bölməsindən verin.',
+        tk.Label(self.is_q, text='Bu pəncərəni bağlamayın — kiçildə bilərsiniz. Tapşırıqları FACTS-da "Köməkçi" bölməsindən verin.',
                  bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9), wraplength=580, justify='left').pack(anchor='w', pady=(6, 0))
 
         jq = tk.Frame(self.r, bg='#f5f6fb'); jq.pack(side='bottom', fill='both', expand=True, padx=18, pady=(4, 14))
@@ -239,7 +245,7 @@ def main():
         sk = socket.socket(); sk.bind(('127.0.0.1', PORT_TEK)); sk.listen(1); main._sk = sk
     except OSError:
         try:
-            r = tk.Tk(); r.withdraw(); messagebox.showinfo('FACTS Vergi köməkçisi', 'Köməkçi artıq işləyir (tapşırıqlar panelində və ya kiçildilmiş pəncərədə).'); r.destroy()
+            r = tk.Tk(); r.withdraw(); messagebox.showinfo('FACTS Köməkçi', 'Köməkçi artıq işləyir (tapşırıqlar panelində və ya kiçildilmiş pəncərədə).'); r.destroy()
         finally: return
     App().r.mainloop()
 

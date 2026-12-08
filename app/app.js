@@ -2276,7 +2276,7 @@ const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['mkart', 'Müştəri kartları', 'bina'], ['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['gozl', 'Gözləyən ödənişlər', 'hist'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
   ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
-  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['vkomek', 'Vergi köməkçisi', 'down'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc'], ['vteqvim', 'Vergi təqvimi', 'hist'], ['esasv', 'Əsas vəsaitlər', 'box'], ['anbarm', 'Mal ehtiyatları', 'box'], ['muhuc', 'Mühasibat uçotu', 'trend']];
+  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['vkomek', 'FACTS Köməkçi', 'down'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc'], ['vteqvim', 'Vergi təqvimi', 'hist'], ['esasv', 'Əsas vəsaitlər', 'box'], ['anbarm', 'Mal ehtiyatları', 'box'], ['muhuc', 'Mühasibat uçotu', 'trend']];
 const NAVBOLME_M = [['Əsas', ['mkart', 'bugun', 'xeber', 'vteqvim', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk']],
   ['Vergi və ödənişlər', ['vkomek', 'odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Aktivlər', ['esasv', 'anbarm']], ['Hesabatlar', ['muhuc', 'hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
 const MUH_SEHIFE = ['vkomek', 'mkart', 'muhuc', 'esasv', 'anbarm', 'vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
@@ -2751,7 +2751,7 @@ async function qaimeIdxal(ist) {
     yaz: (rows, ir) => qaimeYaz(ist, rows, ir),
   });
 }
-// Gələn/gedən qaimələri bazaya yazır (Excel idxalı və Vergi köməkçisi üçün ortaq).
+// Gələn/gedən qaimələri bazaya yazır (Excel idxalı və FACTS Köməkçi üçün ortaq).
 // rows: {voen, kontragent, seriya, nomre, tarix, esas, edv, umumi?, yekun?, status, qeyd, __xam}
 async function qaimeYaz(ist, rows, ir = () => {}) {
   const gelen = ist === 'gelen';
@@ -6084,14 +6084,14 @@ async function artiqKecmisDovr(il, sonra) {
   };
 }
 
-/* ---------- Vergi köməkçisi: FACTS ↔ Windows köməkçisi (Asan İmza təsdiqi istifadəçinin telefonunda) ---------- */
-const VK_ENDIR = 'https://github.com/ademahmedov/simplepos/releases/latest/download/FACTS-Vergi.exe';
+/* ---------- FACTS Köməkçi: FACTS ↔ Windows köməkçisi (Asan İmza təsdiqi istifadəçinin telefonunda) ---------- */
+const VK_ENDIR = 'https://github.com/ademahmedov/simplepos/releases/latest/download/FACTS-Komekci.exe';
 const VK_STATUS = { gozleyir: ['Köməkçini gözləyir', 'b-gray'], isleyir: ['İşlənir', 'b-blue'], asan: ['Telefonda təsdiq gözlənir', 'b-amber'], bitdi: ['Hazırdır', 'b-green'], xeta: ['Xəta', 'b-red'], legv: ['Ləğv edildi', 'b-gray'] };
 function vkSetirler(n) {
   return (n && n.qaimeler || []).map(x => ({ voen: x.voen, kontragent: x.ad, seriya: x.seriya, nomre: x.nomre, tarix: x.tarix,
     esas: x.esas, edv: x.edv, yekun: x.yekun, status: x.status, qeyd: x.qeyd || null,
     __xam: { 'Status': x.status, 'Əsas qeyd': x.qeyd || '', 'ƏDV-yə cəlb edilən': x.esas, 'ƏDV (dəqiq)': x.edv, 'ƏDV-dən azad': x.azad, 'Aksiz': x.aksiz, 'Yekun məbləğ': x.yekun,
-      'Vergidə ödənilmiş ƏDV': x.odenmis_edv, 'Yaradılma vaxtı': (x.vaxt || '').replace('T', ' '), 'Mənbə': 'Vergi köməkçisi' } }));
+      'Vergidə ödənilmiş ƏDV': x.odenmis_edv, 'Yaradılma vaxtı': (x.vaxt || '').replace('T', ' '), 'Mənbə': 'FACTS Köməkçi' } }));
 }
 function vkDepNetice(t) {
   const n = t.netice || {}, O = n.odenisler || [];
@@ -6139,7 +6139,7 @@ async function vkDepYaz(t, sonra) {
   if (!tesdiqli && !await tesdiq('Bu qaralamaları vergi kabinetində imzaladınızmı? Ödənişlər FACTS-da ƏDV depozit hesabından ödəniş kimi yazılacaq. İmzalamamısınızsa, Xeyr basın.')) return;
   const bh = await q(sb.from('bank_hesablari').select('id,edv_depozit').order('id')), dep = bh.find(h => h.edv_depozit);
   const var_ = new Set((await all(() => sb.from('qaime_odenisleri').select('sened').like('sened', 'vat:%').order('id'))).map(x => x.sened));
-  const yeni = []; O.forEach(o => (o.qaimeler || []).forEach(z => { const sn = `vat:${o.id}:${z.qid}`; if (z.qid && !var_.has(sn)) yeni.push({ qaime_id: z.qid, tarix: today(), mebleg: r2(z.edv), edv: r2(z.edv), hesab_id: dep ? dep.id : null, sened: sn, qeyd: 'ƏDV depozitindən (Vergi köməkçisi)' }); }));
+  const yeni = []; O.forEach(o => (o.qaimeler || []).forEach(z => { const sn = `vat:${o.id}:${z.qid}`; if (z.qid && !var_.has(sn)) yeni.push({ qaime_id: z.qid, tarix: today(), mebleg: r2(z.edv), edv: r2(z.edv), hesab_id: dep ? dep.id : null, sened: sn, qeyd: 'ƏDV depozitindən (FACTS Köməkçi)' }); }));
   try { if (yeni.length) await q(sb.from('qaime_odenisleri').insert(yeni)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {};
     toast(`${yeni.length} qaimənin ƏDV ödənişi FACTS-a yazıldı${dep ? ' (ƏDV depozit hesabından)' : ''}`, 5000); sonra(); } catch (e) { fail(e); }
 }
@@ -6206,7 +6206,7 @@ async function vkBankSiyahi(test, vbTask) {
 }
 async function pageVkomek(params) {
   const w = canWrite();
-  shell('vkomek', 'Vergi köməkçisi', 'Vergi kabinetindən məlumatı avtomatik almaq', `<a class="btn" href="${VK_ENDIR}" target="_blank" rel="noopener">${ico('down')}Köməkçini endir (Windows)</a>`);
+  shell('vkomek', 'FACTS Köməkçi', 'Vergi kabineti və bank işləri — sizin təsdiqinizlə', `<a class="btn" href="${VK_ENDIR}" target="_blank" rel="noopener">${ico('down')}Köməkçini endir (Windows)</a>`);
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, '');
   const asanlar = asanIcaze() ? (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'asan:%').order('acar')).catch(() => []))
     .map(x => { try { return { id: x.acar.slice(5), ...JSON.parse(x.deyer) }; } catch (_) { return null; } }).filter(x => x && x.tel && x.uid) : [];
@@ -6227,7 +6227,7 @@ async function pageVkomek(params) {
         <td style="white-space:nowrap">${w && !dep && t.status === 'bitdi' && !t.idxal && n.say ? `<button class="btn primary sm" data-vi="${t.id}">FACTS-a yaz</button>` : ''}${w && dep && t.status === 'bitdi' && !t.idxal && (n.odenisler || []).some(o => o.ok) ? `<button class="btn primary sm" data-vd="${t.id}">${(n.odenisler || []).some(o => o.imzalandi) ? 'Ödənişləri FACTS-a yaz' : 'İmzaladım — FACTS-a yaz'}</button>` : ''}${w && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="empty">Hələ tapşırıq yoxdur</div>';
     $('#vkhal').innerHTML = aktiv && !L.some(t => t.status !== 'gozleyir' && ['isleyir', 'asan'].includes(t.status)) && L.some(t => t.status === 'gozleyir' && Date.now() - new Date(t.yaradilib) > 20000)
-      ? `<div class="banner b-amber-bg">Tapşırıq köməkçini gözləyir. Kompüterinizdə <b>FACTS Vergi köməkçisi</b> açıqdırmı? Açıq deyilsə, işə salın — tapşırığı özü götürəcək.</div>` : '';
+      ? `<div class="banner b-amber-bg">Tapşırıq köməkçini gözləyir. Kompüterinizdə <b>FACTS Köməkçi</b> açıqdırmı? Açıq deyilsə, işə salın — tapşırığı özü götürəcək.</div>` : '';
     $$('[data-vi]').forEach(b => b.onclick = async () => { const t = L.find(x => x.id === +b.dataset.vi); b.disabled = true; b.textContent = 'Yazılır…';
       try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
     $$('[data-vd]').forEach(b => b.onclick = () => vkDepYaz(L.find(x => x.id === +b.dataset.vd), ciz));
