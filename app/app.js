@@ -802,7 +802,7 @@ function route() {
   const [p, id] = path.split('/');
   const run = { mkart: () => pageMKart(params), heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, vteqvim: () => pageVteqvim(params), esasv: () => pageEsasv(params), anbarm: () => pageAnbarM(params), muhuc: () => pageMuhuc(params), gozl: () => { location.replace('#/odenis?t=gozl'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
     bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), muqlar: () => pageMuqlar(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
-    gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
+    gomruk: () => pageGomruk(params), bank: () => pageBank(params), evez: () => pageEvez(params), vkomek: () => pageVkomek(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
     kassa: () => pageKassa(), sifarisler: () => pageSifarisler(params), hesabat: () => pageHesabat(params),
     teqvim: () => pageTeqvim(params), menfeet: () => pageMenfeet(), jurnal: () => pageJurnal(params), ayarlar: () => pageAyarlar(params),
@@ -2276,10 +2276,10 @@ const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['mkart', 'Müştəri kartları', 'bina'], ['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['gozl', 'Gözləyən ödənişlər', 'hist'], ['bank', 'Bank və kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
   ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['emek', 'Əmək haqqı', 'worker'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
-  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc'], ['vteqvim', 'Vergi təqvimi', 'hist'], ['esasv', 'Əsas vəsaitlər', 'box'], ['anbarm', 'Mal ehtiyatları', 'box'], ['muhuc', 'Mühasibat uçotu', 'trend']];
+  ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['vkomek', 'Vergi köməkçisi', 'down'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc'], ['vteqvim', 'Vergi təqvimi', 'hist'], ['esasv', 'Əsas vəsaitlər', 'box'], ['anbarm', 'Mal ehtiyatları', 'box'], ['muhuc', 'Mühasibat uçotu', 'trend']];
 const NAVBOLME_M = [['Əsas', ['mkart', 'bugun', 'xeber', 'vteqvim', 'cedvel', 'kontragent', 'bank']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk']],
-  ['Vergi və ödənişlər', ['odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Aktivlər', ['esasv', 'anbarm']], ['Hesabatlar', ['muhuc', 'hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['mkart', 'muhuc', 'esasv', 'anbarm', 'vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+  ['Vergi və ödənişlər', ['vkomek', 'odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit']], ['Əmək haqqı və satış', ['emek', 'msatis']], ['Aktivlər', ['esasv', 'anbarm']], ['Hesabatlar', ['muhuc', 'hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
+const MUH_SEHIFE = ['vkomek', 'mkart', 'muhuc', 'esasv', 'anbarm', 'vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'emek', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 /* sıra sayının şəkilçisi (ahəng qanunu): 1-ci, 3-cü, 6-cı, 9-cu, 2026-cı */
 const sirS = n => { n = Math.abs(Math.trunc(+n || 0)); const T = { 1: 'ci', 2: 'ci', 3: 'cü', 4: 'cü', 5: 'ci', 6: 'cı', 7: 'ci', 8: 'ci', 9: 'cu' }, O = { 1: 'cu', 2: 'ci', 3: 'cu', 4: 'cı', 5: 'ci', 6: 'cı', 7: 'ci', 8: 'ci', 9: 'cı' };
@@ -2746,50 +2746,55 @@ async function qaimeIdxal(ist) {
       { k: 'qeyd', ad: 'Əsas qeyd', ox: ['əsasqeyd', 'qeyd', 'açıqlama'] }],
     xam: true,
     numune: [['1300123451', 'Nümunə MMC', 'MT2611', '0012345', '05-11-2026', 1000, 180, 1000, 1180, 'Təsdiqləndi', 'Material'], ['9876543211', 'Test ASC', 'MT2611', '0012399', '12-11-2026', 2500, 450, 2600, 3050, 'Təsdiqləndi', '']],
-    yaz: async (rows, ir) => {
-      const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib').eq('istiqamet', ist).order('id'));
-      const acar = x => [x.voen || '', azLow(x.seriya || ''), azLow(String(x.nomre || '')).replace(/^0+/, '')].join('|');
-      const ix = new Map(var_.filter(x => !x.yazilib).map(x => [acar(x), x])), gor = new Set(), yazGor = new Set();
-      const yeni = [], yen = [], st = [], xamYaz = [], bag = []; let buraxildi = 0, eyni = 0;
-      rows.forEach(r => {
-        // məbləğlər: yekun = əsas (ƏDV-yə cəlb edilən) + ƏDV + qalan hissə (cəlb edilməyən, azad, 0%, aksiz, yol vergisi)
-        const edv = r2(r.edv || 0); let esas = r2(r.esas || 0);
-        if (!esas && edv > 0 && r.umumi) esas = r2(r.umumi);
-        const yekun = r.yekun != null ? r2(r.yekun) : r2((r.umumi != null ? num(r.umumi) : esas) + edv);
-        const edvsiz = Math.max(0, r2(yekun - esas - edv));
-        if (esas + edv > yekun + 0.01) esas = Math.max(0, r2(yekun - edv));
-        const v = { istiqamet: ist, voen: String(r.voen).replace(/\D/g, '') || r.voen, kontragent: r.kontragent, seriya: r.seriya, nomre: r.nomre, tarix: r.tarix,
-          esas, edv, edvsiz, status: r.status, qeyd: r.qeyd ? String(r.qeyd).slice(0, 500) : null, xam: r.__xam || null,
-          qaytarma: Object.entries(r.__xam || {}).some(([h, d]) => /növ/i.test(h) && /qaytarılması/i.test(String(d || ''))) };
-        const k = acar(v); if (gor.has(k)) return; gor.add(k);
-        const x = ix.get(k);
-        if (!x) {
-          if (LEGV_RE.test(r.status || '')) { buraxildi++; return; }
-          // saytda yazılıb paketlənmiş qaimə: VÖEN + yekun məbləğə görə tap və onu yenilə (təkrar yaratma)
-          const cem = r2(esas + edv + edvsiz), y = !gelen && var_.find(z => z.yazilib && !yazGor.has(z.id) && z.voen === v.voen && Math.abs(num(z.esas) + num(z.edv) + num(z.edvsiz) - cem) < 0.015);
-          if (y) { yazGor.add(y.id); bag.push([y.id, { ...v, yazilib: false }]); return; }
-          yeni.push(v); return;
-        }
-        const stDeyisib = (r.status || '') !== (x.status || '');
-        const meblegDeyisib = Math.abs(num(x.esas) - esas) > 0.005 || Math.abs(num(x.edv) - edv) > 0.005 || Math.abs(num(x.edvsiz) - edvsiz) > 0.005;
-        if (stDeyisib) st.push([x.id, { status: v.status, kohne_status: x.status, status_deyisib: new Date().toISOString(), status_bax: false, xam: v.xam, qaytarma: v.qaytarma, ...(meblegDeyisib ? { esas, edv, edvsiz } : {}) }]);
-        else if (meblegDeyisib || !!x.qaytarma !== v.qaytarma) yen.push([x.id, { esas, edv, edvsiz, xam: v.xam, qaytarma: v.qaytarma }]);
-        else { eyni++; if (!x.xam && v.xam) xamYaz.push({ id: x.id, xam: v.xam }); }
-      });
-      const n = yeni.length + yen.length + st.length + bag.length; let i = 0;
-      for (const h of hisse(yeni, 500)) { await q(sb.from('qaimeler').insert(h)); i += h.length; ir(i, n); }
-      for (const [id, v] of [...st, ...yen, ...bag]) { await q(sb.from('qaimeler').update(v).eq('id', id)); i++; if (i % 10 === 0) ir(i, n); }
-      for (const h of hisse(xamYaz, 300)) await q(sb.rpc('qaime_xam_yaz', { j: h }));
-      const yenMebleg = yen.length;
-      const k = await kontragentSaxla(rows.filter(r => !LEGV_RE.test(r.status || '')).map(r => ({ voen: String(r.voen).replace(/\D/g, '') || r.voen, ad: r.kontragent })), ist);
-      const sira = []; rows.forEach(r => Object.keys(r.__xam || {}).forEach(h => { if (!sira.includes(h)) sira.push(h); }));
-      const A2 = await ayarlar(); if (sira.length) await ayarYaz(A2, 'xam_sira_' + ist, JSON.stringify(sira));
-      if (!gelen) await yazilanBagla().catch(() => 0);
-      await ayarYaz(A2, 'son_yukleme_' + ist, new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 19).replace('T', ' ')); S.cache.ayar = null;
-      try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-      return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
-    },
+    yaz: (rows, ir) => qaimeYaz(ist, rows, ir),
   });
+}
+// Gələn/gedən qaimələri bazaya yazır (Excel idxalı və Vergi köməkçisi üçün ortaq).
+// rows: {voen, kontragent, seriya, nomre, tarix, esas, edv, umumi?, yekun?, status, qeyd, __xam}
+async function qaimeYaz(ist, rows, ir = () => {}) {
+  const gelen = ist === 'gelen';
+  const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib').eq('istiqamet', ist).order('id'));
+  const acar = x => [x.voen || '', azLow(x.seriya || ''), azLow(String(x.nomre || '')).replace(/^0+/, '')].join('|');
+  const ix = new Map(var_.filter(x => !x.yazilib).map(x => [acar(x), x])), gor = new Set(), yazGor = new Set();
+  const yeni = [], yen = [], st = [], xamYaz = [], bag = []; let buraxildi = 0, eyni = 0;
+  rows.forEach(r => {
+    // məbləğlər: yekun = əsas (ƏDV-yə cəlb edilən) + ƏDV + qalan hissə (cəlb edilməyən, azad, 0%, aksiz, yol vergisi)
+    const edv = r2(r.edv || 0); let esas = r2(r.esas || 0);
+    if (!esas && edv > 0 && r.umumi) esas = r2(r.umumi);
+    const yekun = r.yekun != null ? r2(r.yekun) : r2((r.umumi != null ? num(r.umumi) : esas) + edv);
+    const edvsiz = Math.max(0, r2(yekun - esas - edv));
+    if (esas + edv > yekun + 0.01) esas = Math.max(0, r2(yekun - edv));
+    const v = { istiqamet: ist, voen: String(r.voen).replace(/\D/g, '') || r.voen, kontragent: r.kontragent, seriya: r.seriya, nomre: r.nomre, tarix: r.tarix,
+      esas, edv, edvsiz, status: r.status, qeyd: r.qeyd ? String(r.qeyd).slice(0, 500) : null, xam: r.__xam || null,
+      qaytarma: Object.entries(r.__xam || {}).some(([h, d]) => /növ/i.test(h) && /qaytarılması/i.test(String(d || ''))) };
+    const k = acar(v); if (gor.has(k)) return; gor.add(k);
+    const x = ix.get(k);
+    if (!x) {
+      if (LEGV_RE.test(r.status || '')) { buraxildi++; return; }
+      // saytda yazılıb paketlənmiş qaimə: VÖEN + yekun məbləğə görə tap və onu yenilə (təkrar yaratma)
+      const cem = r2(esas + edv + edvsiz), y = !gelen && var_.find(z => z.yazilib && !yazGor.has(z.id) && z.voen === v.voen && Math.abs(num(z.esas) + num(z.edv) + num(z.edvsiz) - cem) < 0.015);
+      if (y) { yazGor.add(y.id); bag.push([y.id, { ...v, yazilib: false }]); return; }
+      yeni.push(v); return;
+    }
+    const stDeyisib = (r.status || '') !== (x.status || '');
+    const meblegDeyisib = Math.abs(num(x.esas) - esas) > 0.005 || Math.abs(num(x.edv) - edv) > 0.005 || Math.abs(num(x.edvsiz) - edvsiz) > 0.005;
+    if (stDeyisib) st.push([x.id, { status: v.status, kohne_status: x.status, status_deyisib: new Date().toISOString(), status_bax: false, xam: v.xam, qaytarma: v.qaytarma, ...(meblegDeyisib ? { esas, edv, edvsiz } : {}) }]);
+    else if (meblegDeyisib || !!x.qaytarma !== v.qaytarma) yen.push([x.id, { esas, edv, edvsiz, xam: v.xam, qaytarma: v.qaytarma }]);
+    else { eyni++; if (!x.xam && v.xam) xamYaz.push({ id: x.id, xam: v.xam }); }
+  });
+  const n = yeni.length + yen.length + st.length + bag.length; let i = 0;
+  for (const h of hisse(yeni, 500)) { await q(sb.from('qaimeler').insert(h)); i += h.length; ir(i, n); }
+  for (const [id, v] of [...st, ...yen, ...bag]) { await q(sb.from('qaimeler').update(v).eq('id', id)); i++; if (i % 10 === 0) ir(i, n); }
+  for (const h of hisse(xamYaz, 300)) await q(sb.rpc('qaime_xam_yaz', { j: h }));
+  const yenMebleg = yen.length;
+  const k = await kontragentSaxla(rows.filter(r => !LEGV_RE.test(r.status || '')).map(r => ({ voen: String(r.voen).replace(/\D/g, '') || r.voen, ad: r.kontragent })), ist);
+  const sira = []; rows.forEach(r => Object.keys(r.__xam || {}).forEach(h => { if (!sira.includes(h)) sira.push(h); }));
+  const A2 = await ayarlar(); let sira0 = []; try { sira0 = JSON.parse(A2['xam_sira_' + ist] || '[]'); } catch (_) {}
+  if (sira.length) await ayarYaz(A2, 'xam_sira_' + ist, JSON.stringify([...sira0, ...sira.filter(h => !sira0.includes(h))]));
+  if (!gelen) await yazilanBagla().catch(() => 0);
+  await ayarYaz(A2, 'son_yukleme_' + ist, new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 19).replace('T', ' ')); S.cache.ayar = null;
+  try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
+  return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
 }
 
 /* ---------- İdxal / İxrac ---------- */
@@ -6059,6 +6064,72 @@ async function artiqKecmisDovr(il, sonra) {
   };
 }
 
+/* ---------- Vergi köməkçisi: FACTS ↔ Windows köməkçisi (Asan İmza təsdiqi istifadəçinin telefonunda) ---------- */
+const VK_ENDIR = 'https://github.com/ademahmedov/simplepos/releases/latest/download/FACTS-Vergi.exe';
+const VK_STATUS = { gozleyir: ['Köməkçini gözləyir', 'b-gray'], isleyir: ['İşlənir', 'b-blue'], asan: ['Telefonda təsdiq gözlənir', 'b-amber'], bitdi: ['Hazırdır', 'b-green'], xeta: ['Xəta', 'b-red'], legv: ['Ləğv edildi', 'b-gray'] };
+function vkSetirler(n) {
+  return (n && n.qaimeler || []).map(x => ({ voen: x.voen, kontragent: x.ad, seriya: x.seriya, nomre: x.nomre, tarix: x.tarix,
+    esas: x.esas, edv: x.edv, yekun: x.yekun, status: x.status, qeyd: x.qeyd || null,
+    __xam: { 'Status': x.status, 'Əsas qeyd': x.qeyd || '', 'ƏDV-yə cəlb edilən': x.esas, 'ƏDV (dəqiq)': x.edv, 'ƏDV-dən azad': x.azad, 'Aksiz': x.aksiz, 'Yekun məbləğ': x.yekun,
+      'Vergidə ödənilmiş ƏDV': x.odenmis_edv, 'Yaradılma vaxtı': (x.vaxt || '').replace('T', ' '), 'Mənbə': 'Vergi köməkçisi' } }));
+}
+async function pageVkomek(params) {
+  const w = canWrite();
+  shell('vkomek', 'Vergi köməkçisi', 'Vergi kabinetindən məlumatı avtomatik almaq', `<a class="btn" href="${VK_ENDIR}" target="_blank" rel="noopener">${ico('down')}Köməkçini endir (Windows)</a>`);
+  const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, '');
+  const asanlar = asanIcaze() ? (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'asan:%').order('acar')).catch(() => []))
+    .map(x => { try { return { id: x.acar.slice(5), ...JSON.parse(x.deyer) }; } catch (_) { return null; } }).filter(x => x && x.tel && x.uid) : [];
+  const ayB = today().slice(0, 8) + '01';
+  const ciz = async () => {
+    if (!location.hash.startsWith('#/vkomek')) return false;
+    const L = await all(() => sb.from('vergi_tapsiriqlar').select('id,voen,nov,parametr,status,mesaj,kod,netice,idxal,yaradilib,yenilenib').eq('magaza_id', S.magaza.id).order('id', { ascending: false }).limit(20)).catch(e => { fail(e); return []; });
+    if (!location.hash.startsWith('#/vkomek')) return false;
+    const aktiv = L.some(t => ['gozleyir', 'isleyir', 'asan'].includes(t.status));
+    const sonAktiv = L.filter(t => t.status !== 'gozleyir').map(t => t.yenilenib).sort().pop();
+    $('#vkl').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Tarix</th><th>Tapşırıq</th><th>Dövr</th><th>Vəziyyət</th><th>Nəticə</th><th></th></tr></thead><tbody>${L.map(t => {
+      const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'], p = t.parametr || {}, n = t.netice || {};
+      return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>Gələn qaimələr<div class="cell-sub">VÖEN ${esc(t.voen)}</div></td>
+        <td>${p.a ? `${fd(p.a)} – ${fd(p.b)}` : ''}</td><td><span class="badge ${sk}">${sa}</span>${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}<div class="cell-sub" style="max-width:320px;white-space:normal">${esc(t.mesaj || '')}</div></td>
+        <td>${t.status === 'bitdi' ? `<b>${n.say || 0}</b> qaimə${t.idxal ? '<div class="cell-sub">idxal olunub</div>' : ''}` : ''}</td>
+        <td style="white-space:nowrap">${w && t.status === 'bitdi' && !t.idxal && n.say ? `<button class="btn primary sm" data-vi="${t.id}">FACTS-a yaz</button>` : ''}${w && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+      : '<div class="empty">Hələ tapşırıq yoxdur</div>';
+    $('#vkhal').innerHTML = aktiv && !L.some(t => t.status !== 'gozleyir' && ['isleyir', 'asan'].includes(t.status)) && L.some(t => t.status === 'gozleyir' && Date.now() - new Date(t.yaradilib) > 20000)
+      ? `<div class="banner b-amber-bg">Tapşırıq köməkçini gözləyir. Kompüterinizdə <b>FACTS Vergi köməkçisi</b> açıqdırmı? Açıq deyilsə, işə salın — tapşırığı özü götürəcək.</div>` : '';
+    $$('[data-vi]').forEach(b => b.onclick = async () => { const t = L.find(x => x.id === +b.dataset.vi); b.disabled = true; b.textContent = 'Yazılır…';
+      try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
+    $$('[data-vl]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'İstifadəçi ləğv etdi', parametr: {} }).eq('id', +b.dataset.vl)); ciz(); });
+    $$('[data-vs]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').delete().eq('id', +b.dataset.vs)); ciz(); });
+    clearTimeout(pageVkomek._t); if (aktiv) pageVkomek._t = setTimeout(ciz, 3000);
+    return true;
+  };
+  $('#page').innerHTML = `<div class="grid two">
+    <div class="card"><h3 style="margin-top:0">Gələn qaimələri vergidən al</h3>
+      ${!voen ? `<div class="banner b-amber-bg">Şirkətin VÖEN-i yazılmayıb — <a href="#/ayarlar?t=rekv">Ayarlar → Rekvizitlər</a>.</div>` : ''}
+      <form id="vkf" ${!w || !voen ? 'style="opacity:.6;pointer-events:none"' : ''}>
+        <div class="row2"><div class="field"><label class="f">Tarixdən</label><input class="in" type="date" name="a" value="${ayB}" required></div>
+          <div class="field"><label class="f">Tarixədək</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
+        <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}
+          <option value="">— köməkçidə açıq sessiya ilə (eyni Asan İmzanın başqa VÖEN-i) —</option></select>
+          ${asanlar.length ? '' : `<div class="cell-sub" style="margin-top:4px">Bu şirkət üçün Asan İmza nömrəsi və ID yazılmayıb — <a href="#/ayarlar?t=asan">Ayarlar → ASAN İmza</a>. PIN-lər köməkçiyə heç vaxt verilmir.</div>`}</div>
+        <button class="btn primary" type="submit">${ico('down')}Vergidən al</button>
+      </form>
+      <p class="muted" style="font-size:12.5px;margin-bottom:0">Telefonunuza Asan İmza sorğusu gələcək — burada və köməkçidə görünən <b>yoxlama kodu</b> telefondakı ilə eyni olmalıdır. Köməkçi vergidə heç nəyi dəyişmir, yalnız oxuyur.</p></div>
+    <div class="card"><h3 style="margin-top:0">Necə işləyir</h3>
+      <ol style="margin:0;padding-left:18px;line-height:1.7;font-size:14px">
+        <li><a href="${VK_ENDIR}" target="_blank" rel="noopener">Köməkçini endirin</a>, işə salın və FACTS hesabınızla daxil olun (bir dəfə).</li>
+        <li>Burada dövrü seçib <b>Vergidən al</b> basın.</li>
+        <li>Telefonunuzda Asan İmza sorğusunu təsdiqləyin.</li>
+        <li>Köməkçi qaimələri oxuyur — sonra <b>FACTS-a yaz</b> basın: yeni qaimələr əlavə olunur, statusu dəyişənlər yenilənir.</li></ol>
+      <p class="muted" style="font-size:12.5px">Eyni Asan İmza ilə bir neçə VÖEN-ə giriş varsa, birinci təsdiqdən sonra digər şirkətlər üçün yeni təsdiq lazım olmur (köməkçi açıq olduqca).</p></div></div>
+    <div id="vkhal" style="margin-top:12px"></div>
+    <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Tapşırıqlar</h3><div id="vkl"><div class="empty">Yüklənir…</div></div></div>`;
+  $('#vkf').onsubmit = async e => { e.preventDefault(); const f = e.target, x = asanlar.find(z => z.id === f.asan.value);
+    if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gelen_qaimeler', parametr: { a: f.a.value, b: f.b.value, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }));
+      toast('Tapşırıq göndərildi — köməkçi götürəcək'); ciz(); } catch (er) { fail(er); } finally { btn.disabled = false; } };
+  ciz();
+}
 /* ---------- ƏDV hesabatı ---------- */
 async function pageEdv(params) {
   const r = params.get('r');
