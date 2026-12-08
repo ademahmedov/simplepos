@@ -1157,10 +1157,10 @@ async function yazilanBagla() {
 /* ---------- Mal kataloqu ---------- */
 async function pageMalK() {
   const w = canWrite(); await kodlarYukle().catch(() => null);
-  shell('malk', 'Mal kataloqu', 'Qaimə-fakturalarda istifadə olunan mal və xidmətlərin siyahısı', w ? `<button class="btn" id="mknum">${ico('down')}Şablon</button><button class="btn" id="mkidx" title="Excel faylı, e-taxes Excel çıxarışı və ya qaimələrin XML / paket (.zip) faylları">${ico('up')}Import</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
+  shell('malk', 'Mal kataloqu', 'Qaimə-fakturalarda istifadə olunan mal və xidmətlərin siyahısı', w ? `<button class="btn primary" id="mkvg" title="Vergi kabinetindəki qaimələrin içindəki mallardan kataloq qur">${ico('down')}Vergidən al</button><button class="btn" id="mknum">${ico('down')}Şablon</button><button class="btn" id="mkidx" title="Excel faylı, e-taxes Excel çıxarışı və ya qaimələrin XML / paket (.zip) faylları">${ico('up')}Import</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
   const L = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
-  if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; }
+  if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; $('#mkvg').onclick = () => vergidenMallar(L); }
   $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
     <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw" style="${x.kod && !kodVar(x.kod) ? 'color:#c0392b;font-weight:600' : ''}" title="${x.kod && !kodVar(x.kod) ? 'Bu kod e-qaimə siyahısında yoxdur' : ''}">${esc(x.kod || '')}${KODLAR && x.kod && KODLAR.g.has(malKodu(x.kod)) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">"Import" və ya "Yeni mal" ilə əlavə edin.</div></div>`;
@@ -6191,6 +6191,48 @@ async function vergidenBanner(yer) {
       S.cache = {}; toast(r.join(' · '), 7000); refresh(); } catch (er) { e.target.disabled = false; fail(er); } };
 }
 // Qaimələr səhifəsindən birbaşa: köməkçi vergi kabinetindən gələn qaimələri oxuyur, bitəndə FACTS-a özü yazılır
+// Mal kataloqu: vergi kabinetindəki qaimələrin içindəki mallar (ildə bir dəfə kifayətdir)
+async function vergidenMallar(var_) {
+  const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
+  if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
+  const il = today().slice(0, 4), V_ = new Set((var_ || []).map(x => azLow(x.ad)));
+  const m = modal('Mal kataloqu: vergidəki qaimələrdən', `<form id="vmf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${il}-01-01" required></div>
+      <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
+    <div style="display:flex;gap:18px;margin:0 0 10px;font-size:13.5px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="gon" checked> Göndərilən qaimələr</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="gel"> Gələn qaimələr</label></div>
+    <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
+    <p class="muted" style="font-size:12.5px;margin:0">FACTS Köməkçi seçdiyiniz dövrdəki qaimələri bir-bir açıb içindəki malları toplayır (hər mal bir dəfə, son qiyməti ilə). Qaimə çoxdursa bir neçə dəqiqə çəkə bilər. Bunu ildə bir dəfə etmək kifayətdir — sonra qaimə yazanda mallar kataloqdan seçilir.</p>
+    <div id="vmh" style="margin-top:12px"></div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="vmok">Malları gətir</button>`, true);
+  const f = $('#vmf', m), h = $('#vmh', m); let tid = null;
+  const goster = n => {
+    const L = n.mallar || [];
+    if (!L.length) { h.innerHTML = `<div class="banner b-amber-bg" style="display:block">${n.qaime_say ? 'Qaimələrin içindən mal tanınmadı. Bu nəticəni proqramçıya göstərin (FACTS Köməkçi bölməsində tapşırıq).' : 'Bu dövrdə qaimə tapılmadı.'}</div>`; return; }
+    h.innerHTML = `<div class="muted" style="margin-bottom:6px">${n.qaime_say} qaimədən <b>${L.length}</b> mal tapıldı · yeni olanlar seçilib${n.sehv ? ` · ${n.sehv} qaimə oxunmadı` : ''}</div>
+      <div class="tbl-wrap" style="max-height:380px"><table class="t" data-flt="0"><thead><tr><th class="cb"><input type="checkbox" id="vmh0"></th><th>Ad</th><th>Mal kodu</th><th>Ölçü</th><th class="n">Son qiymət</th><th>ƏDV</th><th class="n">Qaimə</th><th></th></tr></thead>
+      <tbody>${L.map((x, i) => { const var1 = V_.has(azLow(x.ad)); return `<tr><td class="cb"><input type="checkbox" data-vm="${i}" ${var1 ? '' : 'checked'}></td><td>${esc(x.ad)}${x.satici ? `<div class="cell-sub">${esc(qisaAd(x.satici))}</div>` : ''}</td><td>${esc(x.kod || '—')}</td><td>${esc(x.olcu || '')}</td><td class="n">${fmt(x.qiymet, 2)}</td><td>${esc((EDV_NOV.find(([k]) => k === x.edv) || [, x.edv])[1])}</td><td class="n">${x.say}</td><td>${var1 ? '<span class="badge b-gray">kataloqda var</span>' : '<span class="badge b-green">yeni</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="muted" style="font-size:12px;margin-top:6px">Kataloqda olan mal seçilsə, onun kodu, ölçüsü və qiyməti yenilənir.</div>`;
+    $('#vmh0', h).onchange = e => $$('[data-vm]', h).forEach(c => c.checked = e.target.checked);
+    const b = $('#vmok', m); b.disabled = false; b.textContent = 'Kataloqa əlavə et';
+    b.onclick = async () => { const S_ = $$('[data-vm]', h).filter(c => c.checked).map(c => L[+c.dataset.vm]); if (!S_.length) return toast('Mal seçin');
+      b.disabled = true; try { const [y, d] = await katalogaYaz(S_); closeModal(); toast(`${y} yeni mal əlavə olundu${d ? `, ${d} mal yeniləndi` : ''}`, 5000); refresh(); } catch (er) { b.disabled = false; fail(er); } };
+  };
+  const izle = async () => {
+    if (!document.body.contains(m) || !tid) return;
+    const t = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod,netice').eq('id', tid).maybeSingle()).catch(() => null);
+    if (!t) return setTimeout(izle, 3000);
+    if (t.status === 'bitdi') return goster(t.netice || {});
+    const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'];
+    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>`;
+    if (['xeta', 'legv'].includes(t.status)) { tid = null; $('#vmok', m).disabled = false; $('#vmok', m).textContent = 'Yenidən cəhd et'; return; }
+    setTimeout(izle, 2000);
+  };
+  $('#vmok', m).onclick = async () => {
+    if (tid || !f.reportValidity()) return; if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
+    const ist = [f.gon.checked && 'gonderilen', f.gel.checked && 'gelen'].filter(Boolean); if (!ist.length) return toast('Qaimə növünü seçin');
+    const x = asanlar.find(z => z.id === f.asan.value); $('#vmok', m).disabled = true;
+    try { const r = await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'qaime_mallari', parametr: { a: f.a.value, b: f.b.value, istiqamet: ist, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }).select('id').single());
+      tid = r.id; h.innerHTML = '<div class="banner">Köməkçi gözlənilir…</div>'; setTimeout(izle, 1500); } catch (er) { $('#vmok', m).disabled = false; fail(er); }
+  };
+}
 async function vergidenAl(sonra) {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
   if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
@@ -6430,7 +6472,7 @@ async function pageVkomek(params) {
       const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'], p = t.parametr || {}, n = t.netice || {};
       if (t.nov.startsWith('bank_')) return vkBankSetir(t, w);
       const dep = t.nov === 'edv_depozit', dO = (n.odenisler || p.odenisler || []);
-      return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>${dep ? 'ƏDV depozitindən ödəniş' : 'Gələn qaimələr'}<div class="cell-sub">VÖEN ${esc(t.voen)}</div></td>
+      return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>${dep ? 'ƏDV depozitindən ödəniş' : t.nov === 'qaime_mallari' ? 'Qaimələrdəki mallar' : 'Gələn qaimələr'}<div class="cell-sub">VÖEN ${esc(t.voen)}</div></td>
         <td>${p.a ? `${fd(p.a)} – ${fd(p.b)}` : dep ? `${dO.length} təchizatçı · ${fmt(dO.reduce((a_, o) => a_ + num(o.mebleg), 0), 2)} ₼` : ''}</td><td><span class="badge ${sk}">${sa}</span>${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}<div class="cell-sub" style="max-width:320px;white-space:normal">${esc(t.mesaj || '')}</div></td>
         <td>${dep ? vkDepNetice(t) : t.status === 'bitdi' ? `<b>${n.say || 0}</b> qaimə${t.idxal ? '<div class="cell-sub">import olunub</div>' : ''}` : ''}</td>
         <td style="white-space:nowrap">${w && !dep && t.status === 'bitdi' && !t.idxal && n.say ? `<button class="btn primary sm" data-vi="${t.id}">FACTS-a yaz</button>` : ''}${w && dep && t.status === 'bitdi' && !t.idxal && (n.odenisler || []).some(o => o.ok) ? `<button class="btn primary sm" data-vd="${t.id}">${(n.odenisler || []).some(o => o.imzalandi) ? 'Ödənişləri FACTS-a yaz' : 'İmzaladım — FACTS-a yaz'}</button>` : ''}${w && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`

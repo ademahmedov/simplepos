@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.4.0'
+VERSIYA = '1.5.0'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -259,8 +259,14 @@ class Vergi:
         if not self.token: return False
         self.yenile(); return bool(self.token)
 
-    def gelen_qaimeler(self, a, b, irəli=None):
+    def gelen_qaimeler(self, a, b, irəli=None, xam=False):
         """[a, b] tarix aralığında gələn qaimələr (siyahı məlumatı). a, b: 'YYYY-MM-DD'."""
+        return self._qaime_siyahi('find.inbox', a, b, irəli, xam)
+
+    def gonderilen_qaimeler(self, a, b, irəli=None, xam=False):
+        return self._qaime_siyahi('find.outbox', a, b, irəli, xam)
+
+    def _qaime_siyahi(self, yol, a, b, irəli=None, xam=False):
         f = lambda s: datetime.date.fromisoformat(s)
         A = f(a).strftime('%d-%m-%Y 00:00'); B = (f(b) + datetime.timedelta(days=1)).strftime('%d-%m-%Y 00:00')
         statuslar = STATUS_HAMISI; L = []; off = 0
@@ -271,18 +277,26 @@ class Vergi:
                     'productName': None, 'productCode': None, 'receiverTin': None, 'receiverName': None,
                     'creationDateFrom': A, 'creationDateTo': B, 'amountFrom': None, 'amountTo': None,
                     'offset': off, 'maxCount': 50, 'actionOwner': None}
-            kod, hd, j = self.h.sorgu('POST', '/api/po/invoice/public/v2/invoice/find.inbox', body, self._bh())
+            kod, hd, j = self.h.sorgu('POST', '/api/po/invoice/public/v2/invoice/' + yol, body, self._bh())
             if kod == 400 and statuslar is STATUS_HAMISI and off == 0:
                 self.log('Geniş status süzgəci qəbul olunmadı, saytın standart süzgəci ilə davam edilir')
                 statuslar = STATUS_SAYT; continue
             if kod in (401, 403): raise Xeta('Vergi sessiyası bitib — yenidən Asan İmza ilə giriş lazımdır')
-            if kod >= 400 or not isinstance(j, dict): raise Xeta('Gələn qaimələr alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+            if kod >= 400 or not isinstance(j, dict): raise Xeta(('Gələn' if 'inbox' in yol else 'Göndərilən') + ' qaimələr alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
             p = j.get('invoices') or []
             L.extend(p); off += len(p)
             if irəli: irəli(len(L))
             if len(p) < 50: break
             time.sleep(0.4)
-        return [qisa(x) for x in L]
+        return L if xam else [qisa(x) for x in L]
+
+    def qaime_mallari(self, eid):
+        """Bir qaimənin mal sətirləri (sayt qaiməni açanda istifadə etdiyi sorğu)."""
+        self.yenile()
+        kod, hd, j = self.h.sorgu('GET', f'/api/po/invoice/public/v2/invoice/{eid}?sourceSystem=avis', basliq=self._bh())
+        if kod in (401, 403): raise Xeta('Vergi sessiyası bitib — yenidən Asan İmza ilə giriş lazımdır')
+        if kod >= 400: raise Xeta('Qaimənin malları alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return _mal_setirleri(j)
 
     # ---------------- ƏDV depozit hesabı
     def depozit_qaliq(self):
@@ -325,6 +339,41 @@ class Vergi:
         if kod >= 400 or not isinstance(j, dict) or j.get('status') != 'OK':
             raise Xeta('İmzaya göndərilmədi: ' + mesaj_cixar({'message': j.get('error')} if isinstance(j, dict) and j.get('error') else j, f'HTTP {kod}'))
         return str(j.get('verificationCode') or '')
+
+
+def _mal_setirleri(j):
+    """Qaimə cavabında mal sətirləri siyahısını tapır və FACTS kataloq formatına çevirir."""
+    def siyahilar(x, d=0):
+        if d > 5: return
+        if isinstance(x, list):
+            if x and all(isinstance(e, dict) for e in x) and any(any('name' in k.lower() for k in e) for e in x): yield x
+            for e in x: yield from siyahilar(e, d + 1)
+        elif isinstance(x, dict):
+            for v in x.values(): yield from siyahilar(v, d + 1)
+    L = max(list(siyahilar(j)), key=len, default=[])
+    def tap(e, *ac, tip=None):
+        for k, v in e.items():
+            kl = k.lower()
+            if any(a in kl for a in ac) and v not in (None, ''):
+                if isinstance(v, dict): v = v.get('name') or v.get('code') or v.get('value')
+                if tip is float:
+                    try: return float(v)
+                    except Exception: continue
+                return v
+        return None
+    out = []
+    for e in L:
+        ad = tap(e, 'productname', 'goodsname', 'itemname') or tap(e, 'name')
+        if not ad: continue
+        kodu = str(tap(e, 'productcode', 'goodscode', 'classif', 'itemcode') or '')
+        kodu = ''.join(ch for ch in kodu if ch.isdigit())
+        vat18, azad, sifir, celbsiz = (tap(e, k, tip=float) or 0 for k in ('vat18', 'vatfree', 'zerovat', 'withoutvat'))
+        edv = '18' if vat18 else 'azad' if azad else '0' if sifir else 'celbsiz' if celbsiz else '18'
+        bk = str(tap(e, 'barcode', 'gtin') or '')
+        out.append({'ad': str(ad).strip(), 'kod': kodu if len(kodu) == 10 else '', 'olcu': str(tap(e, 'unit', 'measure') or 'ədəd'),
+                    'qiymet': tap(e, 'priceperunit', 'unitprice', 'price', tip=float) or 0, 'miqdar': tap(e, 'quantity', 'count', 'amountofgoods', tip=float) or 0,
+                    'aksiz': tap(e, 'exciserate', 'excisepercent', tip=float) or 0, 'edv': edv, 'barkod': bk if bk and bk != '0' else None})
+    return out, (L[0] if L else (list(j.keys()) if isinstance(j, dict) else None))
 
 
 def qisa(x):
@@ -397,9 +446,10 @@ class Icraci:
             n += 1
             try:
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # bank tapşırıqları Asan İmza istəmir
-                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
+                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
+                elif t['nov'] == 'qaime_mallari': self._mallar(t, p, v)
                 else: self._depozit(t, p, v)
             except Xeta as e:
                 self.log(f"Tapşırıq #{t['id']}: {e}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': str(e), 'kod': None})
@@ -463,6 +513,37 @@ class Icraci:
         if any(x.get('edv_xeta') for x in N): msj += ' · ƏDV hissəsi bəzilərində yaradılmadı (nəticəyə baxın)'
         self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'netice': {'kocurmeler': N, 'test': test, 'versiya': VERSIYA}, 'mesaj': msj if ok else (N[0].get('xeta') if N else msj), 'kod': None})
         self.log(f"Tapşırıq #{t['id']}: {msj}")
+
+    def _mallar(self, t, p, v):
+        """Dövrdəki qaimələrin içindəki malları toplayır (ildə bir dəfə kataloq üçün) — hər mal bir dəfə, son qiymətlə."""
+        Q = []
+        for ist in (p.get('istiqamet') or ['gonderilen', 'gelen']):
+            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"{'Göndərilən' if ist == 'gonderilen' else 'Gələn'} qaimələrin siyahısı oxunur…", 'kod': None})
+            try: L = (v.gonderilen_qaimeler if ist == 'gonderilen' else v.gelen_qaimeler)(p['a'], p['b'], xam=True)
+            except Xeta as e:
+                if ist == 'gonderilen' and len(p.get('istiqamet') or ['', '']) > 1: self.log(f'Göndərilən qaimələr oxunmadı: {e}'); continue
+                raise
+            Q += [(ist, x) for x in L if str(x.get('status') or '').lower() not in ('canceled', 'cancelled', 'deleted')]
+        M = {}; numune = None; sehv = 0
+        for i, (ist, x) in enumerate(Q, 1):
+            if i == 1 or i % 5 == 0: self.f.yaz(t['id'], {'mesaj': f'Qaimələrin malları oxunur… {i}/{len(Q)}'})
+            try: S, xam = v.qaime_mallari(x['id'])
+            except Xeta as e:
+                sehv += 1
+                if sehv >= 5 and sehv == i: raise
+                continue
+            if numune is None: numune = _sade(xam)
+            tarix = x.get('createdAt') or x.get('creationDate') or ''
+            for m in S:
+                k = m['ad'].lower().strip()
+                o = M.get(k)
+                if not o or tarix >= o['_t']: M[k] = {**m, '_t': tarix, 'say': (o['say'] if o else 0) + 1, 'ist': ist, 'satici': (x.get('sender') or {}).get('name') if ist == 'gelen' else None}
+                else: o['say'] += 1
+            time.sleep(0.25)
+        mallar = sorted(({k: v_ for k, v_ in m.items() if k != '_t'} for m in M.values()), key=lambda m: m['ad'].lower())
+        self.f.yaz(t['id'], {'status': 'bitdi' if mallar or not Q else 'xeta', 'kod': None, 'netice': {'mallar': mallar, 'qaime_say': len(Q), 'sehv': sehv, 'numune': numune},
+                             'mesaj': f'{len(Q)} qaimədən {len(mallar)} müxtəlif mal tapıldı' + (f' · {sehv} qaimə oxunmadı' if sehv else '') if mallar or not Q else 'Qaimələrin içindən mal tanınmadı — nəticəni proqramçıya göndərin'})
+        self.log(f"Tapşırıq #{t['id']}: {len(mallar)} mal")
 
     def _gelen(self, t, p, v):
         self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Gələn qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
