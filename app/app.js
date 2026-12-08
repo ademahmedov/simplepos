@@ -6185,7 +6185,9 @@ async function bankHesablariAl(yenile, ir = () => {}) {
     }
     if (!t) { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'Köməkçi cavab vermədi' }).eq('id', r.id)).catch(() => {}); throw new Error('FACTS Köməkçi cavab vermir — kompüterinizdə açıq olduğunu yoxlayın'); }
   }
-  return ((t.netice || {}).girisler || []).filter(g => g.ok).flatMap(g => (g.hesablar || []).map(h => ({ ...h, muhit: g.muhit, ad: g.ad }))).filter(h => String(h.valyuta).toUpperCase() === 'AZN');
+  // yalnız real hesablar (test mühiti istifadədən çıxarılıb); köhnə nəticədə real hesab yoxdursa — bankdan yenidən soruş
+  if (!yenile && !((t.netice || {}).girisler || []).some(g => g.ok && g.muhit !== 'test')) return bankHesablariAl(true, ir);
+  return ((t.netice || {}).girisler || []).filter(g => g.ok && g.muhit !== 'test').flatMap(g => (g.hesablar || []).map(h => ({ ...h, muhit: g.muhit, ad: g.ad }))).filter(h => String(h.valyuta).toUpperCase() === 'AZN');
 }
 const bankSecimHtml = () => `<div class="bk-blok" style="margin:0 0 8px"><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" name="bk"> <span><b>Bankda köçürmə yarat</b> — FACTS Köməkçi bankda imzasız köçürmə yaradır, siz bankın kabinetində imzalayırsınız</span></label>
   <div class="bkx" style="display:none;margin-top:8px"><div class="row2"><div class="field"><label class="f">Bankdakı hesab (pul buradan gedəcək)</label><div style="display:flex;gap:6px"><select class="in" name="bacc"><option value="">Yüklənir…</option></select><button type="button" class="btn sm" data-bky title="Hesabları bankdan yenidən al">↻</button></div></div>
@@ -6197,7 +6199,7 @@ function bankSecimBagla(m, f, voenFn, bh) {
   const hesY = async yen => {
     f.bacc.innerHTML = '<option value="">Yüklənir…</option>'; msj.textContent = '';
     try { const H = await bankHesablariAl(yen, t => { msj.textContent = t; });
-      msj.textContent = H.length ? '' : 'Bankda AZN hesabı tapılmadı. FACTS Köməkçidə "Bank girişləri" əlavə edilibmi?';
+      msj.textContent = H.length ? '' : 'Bankda AZN hesabı tapılmadı. FACTS Köməkçidə real bank girişi (Mühit: Real) əlavə edilibmi? ↻ ilə yeniləyin.';
       let sec = ''; try { sec = localStorage.getItem('bank_hesab') || ''; } catch (_) {}
       if (!H.some(h => `${h.muhit}|${h.iban}` === sec)) sec = (H.find(h => h.muhit !== 'test') || H.find(h => h.iban === BANK_TEST_IBAN) || H[0] || {}).iban ? `${(H.find(h => h.muhit !== 'test') || H.find(h => h.iban === BANK_TEST_IBAN) || H[0]).muhit}|${(H.find(h => h.muhit !== 'test') || H.find(h => h.iban === BANK_TEST_IBAN) || H[0]).iban}` : '';
       f.bacc.innerHTML = H.map(h => { const v = `${h.muhit}|${h.iban}`; return `<option value="${esc(v)}" ${v === sec ? 'selected' : ''}>${h.muhit === 'test' ? '[TEST] ' : ''}${esc(h.ad || 'Bank')} · ${esc(h.iban)}${h.qaliq != null ? ' · ' + fmt(h.qaliq, 2) + ' ₼' : ''}</option>`; }).join('') || '<option value="">— hesab yoxdur —</option>';
@@ -6388,8 +6390,8 @@ async function pageVkomek(params) {
       <p class="muted" style="font-size:12.5px;margin:6px 0 0">Seçdiyiniz gələn qaimələrin ƏDV-si üçün vergi kabinetində ƏDV depozit hesabından <b>imzasız qaralama</b> yaradılır — hər təchizatçıya bir köçürmə. Pul yalnız siz imzalayanda gedir.</p>
       <div id="vkdl"></div></div>
     <div class="card" style="margin-top:12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;flex:1">Bankda ödəniş yarat</h3>
-      ${w ? `<label style="display:flex;gap:6px;align-items:center;font-size:13.5px"><input type="checkbox" id="vbt" checked> Test rejimi</label><button class="btn" id="vby">Bank bağlantısını yoxla</button><button class="btn" id="vbs">Statusları yenilə</button><button class="btn primary" id="vbg">Gözləyən ödənişlər</button>` : ''}</div>
-      <p class="muted" style="font-size:12.5px;margin:6px 0 0">Ödənişlər bölməsindəki <b>gözləyən ödənişlər</b> üçün köməkçi Birbank Biznesdə köçürmə <b>yaradır</b> (ƏDV hissəsi ayrıca ƏDV köçürməsi kimi). İmzalamaq sizin işinizdir — Birbank Biznesdə Asan İmza ilə. Bank girişi köməkçi pəncərəsində <b>Bank girişləri</b> düyməsi ilə əlavə olunur. Test rejimində köçürmələr bankın test mühitində, test hesabından yaradılır.</p>
+      ${w ? `<input type="checkbox" id="vbt" hidden><button class="btn" id="vby">Bank bağlantısını yoxla</button><button class="btn" id="vbs">Statusları yenilə</button><button class="btn primary" id="vbg">Gözləyən ödənişlər</button>` : ''}</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 0">Ödənişlər bölməsindəki <b>gözləyən ödənişlər</b> üçün köməkçi Birbank Biznesdə köçürmə <b>yaradır</b> (ƏDV hissəsi ayrıca ƏDV köçürməsi kimi). İmzalamaq sizin işinizdir — Birbank Biznesdə Asan İmza ilə. Bank girişi köməkçi pəncərəsində <b>Bank girişləri</b> düyməsi ilə əlavə olunur.</p>
       <div id="vbl"></div></div>
     <div id="vkhal" style="margin-top:12px"></div>
     <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Tapşırıqlar</h3><div id="vkl"><div class="empty">Yüklənir…</div></div></div>`;
