@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.0.0'
+VERSIYA = '1.1.0'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -181,6 +181,48 @@ class Vergi:
             time.sleep(0.4)
         return [qisa(x) for x in L]
 
+    # ---------------- ƏDV depozit hesabı
+    def depozit_qaliq(self):
+        self.yenile()
+        kod, hd, j = self.h.sorgu('GET', '/api/po/vatacc/public/v1/accountInfo', basliq=self._bh())
+        if kod >= 400 or not isinstance(j, dict): raise Xeta('ƏDV depozit qalığı alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return float(j.get('mainAccount') or 0), float(j.get('blocked') or 0)
+
+    def depozit_qaralama(self, tin, mebleg, teyinat, qaimeler):
+        """Təchizatçıya qaimə üzrə ƏDV köçürməsi — İMZASIZ qaralama ("İmza gözləyən"). Qaytarır: əməliyyat id."""
+        self.yenile()
+        body = {'id': None, 'account': 'MAIN', 'tin': tin, 'paymentPurpose': teyinat[:250], 'isAdvance': False,
+                'paymentAmount': round(float(mebleg), 2),
+                'invoices': [{'serialNumber': q['serialNumber'], 'amount': round(float(q['amount']), 2), 'date': q['date']} for q in qaimeler]}
+        kod, hd, j = self.h.sorgu('PUT', '/api/po/vatacc/public/v1/invoiceOperation/draft', body, self._bh())
+        if kod >= 400 or not isinstance(j, dict) or j.get('status') != 'OK' or not j.get('id'):
+            raise Xeta(mesaj_cixar({'message': (j or {}).get('errorMessage')} if isinstance(j, dict) and j.get('errorMessage') else j, f'HTTP {kod}'))
+        return j['id']
+
+    def depozit_qaralamalar(self):
+        self.yenile(); il = datetime.date.today().year
+        kod, hd, j = self.h.sorgu('POST', '/api/po/vatacc/public/v1/operation/find.draft',
+                                 {'creationDateFrom': f'{il - 1}-01-01', 'creationDateTo': f'{il}-12-31', 'accounts': None, 'offset': 0, 'maxCount': 200, 'sortAsc': False, 'sortBy': 'DATE'}, self._bh())
+        if kod >= 400 or not isinstance(j, dict): raise Xeta('Qaralamalar oxunmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return j.get('operations') or []
+
+    def depozit_gonderilmis(self):
+        self.yenile(); il = datetime.date.today().year
+        kod, hd, j = self.h.sorgu('POST', '/api/po/vatacc/public/v1/operation/find.outbox',
+                                 {'creationDateFrom': f'{il - 1}-01-01', 'creationDateTo': f'{il}-12-31', 'accounts': None, 'offset': 0, 'maxCount': 100, 'sortAsc': False, 'sortBy': 'DATE'}, self._bh())
+        if kod >= 400 or not isinstance(j, dict): raise Xeta('Göndərilmiş əməliyyatlar oxunmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return j.get('operations') or []
+
+    def depozit_imzaya(self, ids):
+        """Qaralamaları Asan İmza ilə imzaya göndərir — təsdiq TELEFONDA verilir. Qaytarır: yoxlama kodu."""
+        self.yenile()
+        kod, hd, j = self.h.sorgu('POST', '/api/po/vatacc/public/v1/operation/check-insert-operation', {'ids': ids}, self._bh())
+        if kod >= 400: raise Xeta('Vergi qaralamanı yoxlamadan keçirmədi: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        kod, hd, j = self.h.sorgu('POST', '/api/po/vatacc/public/v1/send/withAsanImza', {'operationsIds': ids}, self._bh())
+        if kod >= 400 or not isinstance(j, dict) or j.get('status') != 'OK':
+            raise Xeta('İmzaya göndərilmədi: ' + mesaj_cixar({'message': j.get('error')} if isinstance(j, dict) and j.get('error') else j, f'HTTP {kod}'))
+        return str(j.get('verificationCode') or '')
+
 
 def qisa(x):
     """e-taxes qaiməsini FACTS-ın idxal formatına çevirir. ƏDV dəqiq (4 rəqəm) saxlanır."""
@@ -250,18 +292,72 @@ class Icraci:
             if not self.f.yaz(t['id'], {'status': 'isleyir', 'parametr': p, 'mesaj': 'Köməkçi işə başladı'}, sert='gozleyir'): continue
             n += 1
             try:
-                if t['nov'] != 'gelen_qaimeler': raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
+                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
-                self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Gələn qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
-                L = v.gelen_qaimeler(p['a'], p['b'], irəli=lambda k: self.f.yaz(t['id'], {'mesaj': f'Oxunur… {k} qaimə'}))
-                self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'qaimeler': L, 'say': len(L), 'voen': t['voen'], 'a': p['a'], 'b': p['b']},
-                                     'mesaj': f'{len(L)} gələn qaimə oxundu', 'kod': None})
-                self.log(f"Tapşırıq #{t['id']}: {len(L)} qaimə")
+                if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
+                else: self._depozit(t, p, v)
             except Xeta as e:
                 self.log(f"Tapşırıq #{t['id']}: {e}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': str(e), 'kod': None})
             except Exception as e:  # gözlənilməz
                 self.log(f"Tapşırıq #{t['id']}: gözlənilməz xəta {e!r}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': f'Gözlənilməz xəta: {e}', 'kod': None})
         return n
+
+    def _gelen(self, t, p, v):
+        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Gələn qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
+        L = v.gelen_qaimeler(p['a'], p['b'], irəli=lambda k: self.f.yaz(t['id'], {'mesaj': f'Oxunur… {k} qaimə'}))
+        self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'qaimeler': L, 'say': len(L), 'voen': t['voen'], 'a': p['a'], 'b': p['b']},
+                             'mesaj': f'{len(L)} gələn qaimə oxundu', 'kod': None})
+        self.log(f"Tapşırıq #{t['id']}: {len(L)} qaimə")
+
+    def _depozit(self, t, p, v):
+        """ƏDV depozitindən təchizatçılara ödəniş qaralamaları. Pul yalnız istifadəçi telefonda imzalayanda gedir."""
+        O = p.get('odenisler') or []
+        if not O: raise Xeta('Ödəniş siyahısı boşdur')
+        cem = round(sum(float(o['mebleg']) for o in O), 2)
+        qal, blok = v.depozit_qaliq()
+        self.log(f'ƏDV depozit qalığı: {qal:.2f} ₼, ödəniləcək: {cem:.2f} ₼')
+        if cem > qal + 0.004:
+            raise Xeta(f'ƏDV depozit hesabında kifayət qədər vəsait yoxdur: qalıq {qal:.2f} ₼, lazımdır {cem:.2f} ₼')
+        N = []
+        for i, o in enumerate(O, 1):
+            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f'Qaralama yaradılır {i}/{len(O)}: {o.get("ad") or o["tin"]}', 'kod': None})
+            try:
+                oid = v.depozit_qaralama(o['tin'], o['mebleg'], o['teyinat'], o['qaimeler'])
+                N.append({**{k: o[k] for k in ('tin', 'ad', 'mebleg') if k in o}, 'qaimeler': o['qaimeler'], 'id': oid, 'ok': True})
+            except Xeta as e:
+                N.append({**{k: o[k] for k in ('tin', 'ad', 'mebleg') if k in o}, 'qaimeler': o['qaimeler'], 'ok': False, 'xeta': str(e)})
+                self.log(f'{o.get("ad") or o["tin"]}: {e}')
+            time.sleep(0.3)
+        ids = [x['id'] for x in N if x.get('ok')]
+        netice = {'odenisler': N, 'qaliq': qal, 'cem': cem, 'imza': 'gozlenmir'}
+        if ids and p.get('imzaya'):
+            kodu = v.depozit_imzaya(ids)
+            self.kod_cb(kodu, t['voen'])
+            netice['imza'] = 'gozlenir'
+            self.f.yaz(t['id'], {'status': 'asan', 'kod': kodu, 'netice': netice,
+                                 'mesaj': f'{len(ids)} ödəniş imzaya göndərildi. Telefonunuzda təsdiqləyin. Yoxlama kodu: {kodu}'})
+            try:
+                son = time.time() + 180
+                while time.time() < son:
+                    time.sleep(4)
+                    qalan = {x.get('id') for x in v.depozit_qaralamalar()}
+                    if not (set(ids) & qalan):
+                        # qaralamadan çıxıb — göndərilmişlərdə varsa imzalanıb, yoxdursa silinib
+                        gon = {x.get('id') for x in v.depozit_gonderilmis()}
+                        netice['imza'] = 'imzalandi' if set(ids) <= gon else ('qismen' if set(ids) & gon else 'silindi')
+                        for x in N:
+                            if x.get('ok'): x['imzalandi'] = x['id'] in gon
+                        break
+                else: netice['imza'] = 'vaxt_bitdi'
+            finally: self.kod_cb(None, t['voen'])
+            if netice['imza'] in ('imzalandi', 'qismen'): netice['qaliq_sonra'] = v.depozit_qaliq()[0]
+        ok = len(ids); sehv = len(N) - ok
+        msj = {'imzalandi': f'{ok} ödəniş imzalandı və göndərildi', 'qismen': f'{sum(1 for x in N if x.get("imzalandi"))} ödəniş imzalandı, qalanları imzalanmadı',
+               'silindi': 'Qaralamalar imzalanmadan silindi — heç bir ödəniş getmədi', 'vaxt_bitdi': f'{ok} qaralama yaradıldı, amma telefonda imza gözlənildi və vaxt bitdi — vergi kabinetində "İmza gözləyən" bölməsində imzalaya bilərsiniz',
+               'gozlenmir': f'{ok} qaralama yaradıldı — vergi kabinetində "ƏDV depozit hesabı → İmza gözləyən" bölməsində yoxlayıb imzalayın'}[netice['imza']]
+        if sehv: msj += f' · {sehv} ödəniş yaradılmadı (səbəbi nəticədə)'
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok and netice['imza'] != 'silindi' else 'xeta', 'netice': netice, 'mesaj': msj, 'kod': None})
+        self.log(f"Tapşırıq #{t['id']}: {msj}")
 
     def _sessiya(self, t, tel, uid):
         voen = t['voen']; dayan = lambda: self.f.status_al(t['id']) == 'legv'

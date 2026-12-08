@@ -6073,6 +6073,56 @@ function vkSetirler(n) {
     __xam: { 'Status': x.status, 'Əsas qeyd': x.qeyd || '', 'ƏDV-yə cəlb edilən': x.esas, 'ƏDV (dəqiq)': x.edv, 'ƏDV-dən azad': x.azad, 'Aksiz': x.aksiz, 'Yekun məbləğ': x.yekun,
       'Vergidə ödənilmiş ƏDV': x.odenmis_edv, 'Yaradılma vaxtı': (x.vaxt || '').replace('T', ' '), 'Mənbə': 'Vergi köməkçisi' } }));
 }
+function vkDepNetice(t) {
+  const n = t.netice || {}, O = n.odenisler || [];
+  if (!O.length) return '';
+  const imza = { imzalandi: 'imzalandı', qismen: 'qismən imzalandı', silindi: 'imzalanmadan silindi', vaxt_bitdi: 'imza gözlənir (kabinetdə)', gozlenmir: 'kabinetdə imza gözləyir' }[n.imza] || '';
+  return `<b>${O.filter(o => o.ok).length}</b> qaralama${imza ? ` · ${imza}` : ''}${O.filter(o => !o.ok).map(o => `<div class="cell-sub" style="color:#b42318;white-space:normal">${esc(o.ad || o.tin)}: ${esc(o.xeta || '')}</div>`).join('')}${t.idxal ? '<div class="cell-sub">FACTS-a yazılıb</div>' : ''}`;
+}
+async function vkDepSiyahi(voen, asanlar, sonra) {
+  const box = $('#vkdl'); box.innerHTML = '<div class="empty">Yüklənir…</div>';
+  const [qm, od, bh] = await Promise.all([all(() => sb.from('qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,esas,edv,status,ilkin').eq('istiqamet', 'gelen').gt('edv', 0).order('tarix')),
+    all(() => sb.from('qaime_odenisleri').select('qaime_id,edv').order('id')), q(sb.from('bank_hesablari').select('id,edv_depozit').order('id'))]);
+  const P = new Map(); od.forEach(o => P.set(o.qaime_id, (P.get(o.qaime_id) || 0) + num(o.edv)));
+  const L = qm.filter(x => !x.ilkin && !LEGV_RE.test(x.status || '') && x.voen).map(x => ({ ...x, qal: r2(num(x.edv) - (P.get(x.id) || 0)) })).filter(x => x.qal > 0.004);
+  if (!L.length) { box.innerHTML = '<div class="empty">ƏDV-si ödənilməmiş gələn qaimə yoxdur</div>'; return; }
+  const kontr = [...new Map(L.map(x => [x.voen, x.kontragent])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'az'));
+  box.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0 8px">
+      <div class="field" style="margin:0;min-width:260px;flex:1"><label class="f">Təchizatçı</label><select class="in" id="vdk"><option value="">Hamısı (${kontr.length})</option>${kontr.map(([v, a]) => `<option value="${esc(v)}">${esc(qisaAd(a || v))}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0;min-width:220px"><label class="f">Asan İmza</label><select class="in" id="vda">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
+      <label style="display:flex;gap:6px;align-items:center;font-size:13.5px;margin-bottom:8px"><input type="checkbox" id="vdi"> Telefonuma imza sorğusu da göndərilsin</label></div>
+    <div class="tbl-wrap" style="max-height:420px"><table class="t" data-flt="0"><thead><tr><th style="width:34px"><input type="checkbox" id="vdh"></th><th>Tarix</th><th>Təchizatçı</th><th>Qaimə</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Ödənilməmiş ƏDV</th></tr></thead>
+      <tbody>${L.map(x => `<tr data-v="${esc(x.voen)}"><td><input type="checkbox" data-q="${x.id}"></td><td>${fd(x.tarix)}</td><td>${esc(qisaAd(x.kontragent || x.voen))}<div class="cell-sub">${esc(x.voen)}</div></td><td>${esc(x.seriya || '')} ${esc(x.nomre || '')}</td><td class="n">${fmt(x.esas, 2)}</td><td class="n">${fmt(x.edv, 2)}</td><td class="n"><b>${fmt(x.qal, 2)}</b></td></tr>`).join('')}</tbody></table></div>
+    <div style="display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap"><span id="vds" class="muted" style="flex:1">Heç nə seçilməyib</span><button class="btn primary" id="vdok" disabled>Qaralamaları yarat</button></div>`;
+  const sec = () => $$('[data-q]', box).filter(c => c.checked && c.closest('tr').style.display !== 'none').map(c => L.find(x => x.id === +c.dataset.q));
+  const yaz = () => { const S_ = sec(), t = new Set(S_.map(x => x.voen)).size; $('#vds').innerHTML = S_.length ? `${S_.length} qaimə · ${t} təchizatçı · ödəniləcək ƏDV <b>${fmt(S_.reduce((a, x) => a + x.qal, 0), 2)} ₼</b>` : 'Heç nə seçilməyib'; $('#vdok').disabled = !S_.length; };
+  $('#vdk').onchange = () => { const v = $('#vdk').value; $$('tbody tr', box).forEach(tr => { tr.style.display = !v || tr.dataset.v === v ? '' : 'none'; }); yaz(); };
+  $('#vdh').onchange = e => { $$('tbody tr', box).forEach(tr => { if (tr.style.display !== 'none') tr.querySelector('[data-q]').checked = e.target.checked; }); yaz(); };
+  $$('[data-q]', box).forEach(c => c.onchange = yaz);
+  $('#vdok').onclick = async () => {
+    const S_ = sec(); if (!S_.length) return;
+    const G = new Map(); S_.forEach(x => { if (!G.has(x.voen)) G.set(x.voen, []); G.get(x.voen).push(x); });
+    const odenisler = [...G.entries()].map(([tin, l]) => {
+      const sn = x => `${x.seriya || ''}${x.nomre || ''}`.replace(/\s+/g, '');
+      return { tin, ad: l[0].kontragent || '', mebleg: r2(l.reduce((a, x) => a + x.qal, 0)), teyinat: ('ƏDV köçürməsi ' + l.map(sn).join(', ')).slice(0, 250),
+        qaimeler: l.map(x => ({ serialNumber: sn(x), amount: Math.abs(x.qal - num(x.edv)) < 0.005 ? r2(num(x.esas)) : evezEsas(x.qal, x.esas), date: x.tarix, qid: x.id, edv: x.qal })) };
+    });
+    const cem = odenisler.reduce((a, o) => a + o.mebleg, 0), x = asanlar.find(z => z.id === $('#vda').value), imzaya = $('#vdi').checked;
+    if (!await tesdiq(`${odenisler.length} təchizatçı üçün cəmi ${fmt(cem, 2)} ₼ ƏDV köçürməsinin qaralaması vergi kabinetində yaradılsın?${imzaya ? ' Telefonunuza imza sorğusu da göndəriləcək — təsdiq etməsəniz pul getməyəcək.' : ' Pul yalnız siz kabinetdə imzalayanda gedəcək.'}`)) return;
+    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'edv_depozit', parametr: { odenisler, imzaya, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }));
+      toast('Tapşırıq göndərildi — köməkçi götürəcək'); box.innerHTML = ''; sonra(); } catch (er) { fail(er); }
+  };
+}
+async function vkDepYaz(t, sonra) {
+  const n = t.netice || {}, O = (n.odenisler || []).filter(o => o.ok && (o.imzalandi || n.imza !== 'imzalandi'));
+  const tesdiqli = O.some(o => o.imzalandi);
+  if (!tesdiqli && !await tesdiq('Bu qaralamaları vergi kabinetində imzaladınızmı? Ödənişlər FACTS-da ƏDV depozit hesabından ödəniş kimi yazılacaq. İmzalamamısınızsa, Xeyr basın.')) return;
+  const bh = await q(sb.from('bank_hesablari').select('id,edv_depozit').order('id')), dep = bh.find(h => h.edv_depozit);
+  const var_ = new Set((await all(() => sb.from('qaime_odenisleri').select('sened').like('sened', 'vat:%').order('id'))).map(x => x.sened));
+  const yeni = []; O.forEach(o => (o.qaimeler || []).forEach(z => { const sn = `vat:${o.id}:${z.qid}`; if (z.qid && !var_.has(sn)) yeni.push({ qaime_id: z.qid, tarix: today(), mebleg: r2(z.edv), edv: r2(z.edv), hesab_id: dep ? dep.id : null, sened: sn, qeyd: 'ƏDV depozitindən (Vergi köməkçisi)' }); }));
+  try { if (yeni.length) await q(sb.from('qaime_odenisleri').insert(yeni)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {};
+    toast(`${yeni.length} qaimənin ƏDV ödənişi FACTS-a yazıldı${dep ? ' (ƏDV depozit hesabından)' : ''}`, 5000); sonra(); } catch (e) { fail(e); }
+}
 async function pageVkomek(params) {
   const w = canWrite();
   shell('vkomek', 'Vergi köməkçisi', 'Vergi kabinetindən məlumatı avtomatik almaq', `<a class="btn" href="${VK_ENDIR}" target="_blank" rel="noopener">${ico('down')}Köməkçini endir (Windows)</a>`);
@@ -6088,15 +6138,17 @@ async function pageVkomek(params) {
     const sonAktiv = L.filter(t => t.status !== 'gozleyir').map(t => t.yenilenib).sort().pop();
     $('#vkl').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Tarix</th><th>Tapşırıq</th><th>Dövr</th><th>Vəziyyət</th><th>Nəticə</th><th></th></tr></thead><tbody>${L.map(t => {
       const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'], p = t.parametr || {}, n = t.netice || {};
-      return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>Gələn qaimələr<div class="cell-sub">VÖEN ${esc(t.voen)}</div></td>
-        <td>${p.a ? `${fd(p.a)} – ${fd(p.b)}` : ''}</td><td><span class="badge ${sk}">${sa}</span>${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}<div class="cell-sub" style="max-width:320px;white-space:normal">${esc(t.mesaj || '')}</div></td>
-        <td>${t.status === 'bitdi' ? `<b>${n.say || 0}</b> qaimə${t.idxal ? '<div class="cell-sub">idxal olunub</div>' : ''}` : ''}</td>
-        <td style="white-space:nowrap">${w && t.status === 'bitdi' && !t.idxal && n.say ? `<button class="btn primary sm" data-vi="${t.id}">FACTS-a yaz</button>` : ''}${w && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+      const dep = t.nov === 'edv_depozit', dO = (n.odenisler || p.odenisler || []);
+      return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>${dep ? 'ƏDV depozitindən ödəniş' : 'Gələn qaimələr'}<div class="cell-sub">VÖEN ${esc(t.voen)}</div></td>
+        <td>${p.a ? `${fd(p.a)} – ${fd(p.b)}` : dep ? `${dO.length} təchizatçı · ${fmt(dO.reduce((a_, o) => a_ + num(o.mebleg), 0), 2)} ₼` : ''}</td><td><span class="badge ${sk}">${sa}</span>${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}<div class="cell-sub" style="max-width:320px;white-space:normal">${esc(t.mesaj || '')}</div></td>
+        <td>${dep ? vkDepNetice(t) : t.status === 'bitdi' ? `<b>${n.say || 0}</b> qaimə${t.idxal ? '<div class="cell-sub">idxal olunub</div>' : ''}` : ''}</td>
+        <td style="white-space:nowrap">${w && !dep && t.status === 'bitdi' && !t.idxal && n.say ? `<button class="btn primary sm" data-vi="${t.id}">FACTS-a yaz</button>` : ''}${w && dep && t.status === 'bitdi' && !t.idxal && (n.odenisler || []).some(o => o.ok) ? `<button class="btn primary sm" data-vd="${t.id}">${(n.odenisler || []).some(o => o.imzalandi) ? 'Ödənişləri FACTS-a yaz' : 'İmzaladım — FACTS-a yaz'}</button>` : ''}${w && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="empty">Hələ tapşırıq yoxdur</div>';
     $('#vkhal').innerHTML = aktiv && !L.some(t => t.status !== 'gozleyir' && ['isleyir', 'asan'].includes(t.status)) && L.some(t => t.status === 'gozleyir' && Date.now() - new Date(t.yaradilib) > 20000)
       ? `<div class="banner b-amber-bg">Tapşırıq köməkçini gözləyir. Kompüterinizdə <b>FACTS Vergi köməkçisi</b> açıqdırmı? Açıq deyilsə, işə salın — tapşırığı özü götürəcək.</div>` : '';
     $$('[data-vi]').forEach(b => b.onclick = async () => { const t = L.find(x => x.id === +b.dataset.vi); b.disabled = true; b.textContent = 'Yazılır…';
       try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
+    $$('[data-vd]').forEach(b => b.onclick = () => vkDepYaz(L.find(x => x.id === +b.dataset.vd), ciz));
     $$('[data-vl]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'İstifadəçi ləğv etdi', parametr: {} }).eq('id', +b.dataset.vl)); ciz(); });
     $$('[data-vs]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').delete().eq('id', +b.dataset.vs)); ciz(); });
     clearTimeout(pageVkomek._t); if (aktiv) pageVkomek._t = setTimeout(ciz, 3000);
@@ -6121,8 +6173,12 @@ async function pageVkomek(params) {
         <li>Telefonunuzda Asan İmza sorğusunu təsdiqləyin.</li>
         <li>Köməkçi qaimələri oxuyur — sonra <b>FACTS-a yaz</b> basın: yeni qaimələr əlavə olunur, statusu dəyişənlər yenilənir.</li></ol>
       <p class="muted" style="font-size:12.5px">Eyni Asan İmza ilə bir neçə VÖEN-ə giriş varsa, birinci təsdiqdən sonra digər şirkətlər üçün yeni təsdiq lazım olmur (köməkçi açıq olduqca).</p></div></div>
+    <div class="card" style="margin-top:12px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;flex:1">ƏDV-ni depozitdən ödə</h3>${w && voen ? '<button class="btn" id="vkdep">Ödənilməmiş ƏDV-ləri göstər</button>' : ''}</div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 0">Seçdiyiniz gələn qaimələrin ƏDV-si üçün vergi kabinetində ƏDV depozit hesabından <b>imzasız qaralama</b> yaradılır — hər təchizatçıya bir köçürmə. Pul yalnız siz imzalayanda gedir.</p>
+      <div id="vkdl"></div></div>
     <div id="vkhal" style="margin-top:12px"></div>
     <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Tapşırıqlar</h3><div id="vkl"><div class="empty">Yüklənir…</div></div></div>`;
+  if ($('#vkdep')) $('#vkdep').onclick = () => vkDepSiyahi(voen, asanlar, ciz);
   $('#vkf').onsubmit = async e => { e.preventDefault(); const f = e.target, x = asanlar.find(z => z.id === f.asan.value);
     if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
     const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
