@@ -2722,7 +2722,7 @@ async function qaimeKart(r) {
 }
 async function qaimeKartYenile(id) { const r = await q(sb.from('v_qaimeler').select('*').eq('id', id).maybeSingle()); refresh(); if (r) setTimeout(() => qaimeKart(r), 300); }
 
-const LEGV_RE = /passiv|ləğv edildi/i;
+const LEGV_RE = /passiv|ləğv edildi/i, GOZLE_RE = /gözlə|düzəlişə qaytarıl/i;
 async function qaimeIdxal(ist) {
   const gelen = ist === 'gelen';
   // harada qalmışdıq: sonuncu yükləmə vaxtı və bazadakı ən son qaimənin tarixi
@@ -2756,7 +2756,7 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
   const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib').eq('istiqamet', ist).order('id'));
   const acar = x => [x.voen || '', azLow(x.seriya || ''), azLow(String(x.nomre || '')).replace(/^0+/, '')].join('|');
   const ix = new Map(var_.filter(x => !x.yazilib).map(x => [acar(x), x])), gor = new Set(), yazGor = new Set();
-  const yeni = [], yen = [], st = [], xamYaz = [], bag = []; let buraxildi = 0, eyni = 0;
+  const yeni = [], yen = [], st = [], xamYaz = [], bag = []; let buraxildi = 0, eyni = 0, gozleyen = 0;
   rows.forEach(r => {
     // məbləğlər: yekun = əsas (ƏDV-yə cəlb edilən) + ƏDV + qalan hissə (cəlb edilməyən, azad, 0%, aksiz, yol vergisi)
     const edv = r2(r.edv || 0); let esas = r2(r.esas || 0);
@@ -2771,6 +2771,8 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
     const x = ix.get(k);
     if (!x) {
       if (LEGV_RE.test(r.status || '')) { buraxildi++; return; }
+      // gələn qaimə vergidə hələ təsdiqlənməyibsə gətirilmir — təsdiqlənəndən sonrakı yükləmədə gələcək
+      if (gelen && GOZLE_RE.test(r.status || '')) { gozleyen++; gor.delete(k); return; }
       // saytda yazılıb paketlənmiş qaimə: VÖEN + yekun məbləğə görə tap və onu yenilə (təkrar yaratma)
       const cem = r2(esas + edv + edvsiz), y = !gelen && var_.find(z => z.yazilib && !yazGor.has(z.id) && z.voen === v.voen && Math.abs(num(z.esas) + num(z.edv) + num(z.edvsiz) - cem) < 0.015);
       if (y) { yazGor.add(y.id); bag.push([y.id, { ...v, yazilib: false }]); return; }
@@ -2787,14 +2789,14 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
   for (const [id, v] of [...st, ...yen, ...bag]) { await q(sb.from('qaimeler').update(v).eq('id', id)); i++; if (i % 10 === 0) ir(i, n); }
   for (const h of hisse(xamYaz, 300)) await q(sb.rpc('qaime_xam_yaz', { j: h }));
   const yenMebleg = yen.length;
-  const k = await kontragentSaxla(rows.filter(r => !LEGV_RE.test(r.status || '')).map(r => ({ voen: String(r.voen).replace(/\D/g, '') || r.voen, ad: r.kontragent })), ist);
+  const k = await kontragentSaxla(rows.filter(r => !LEGV_RE.test(r.status || '') && !(gelen && GOZLE_RE.test(r.status || ''))).map(r => ({ voen: String(r.voen).replace(/\D/g, '') || r.voen, ad: r.kontragent })), ist);
   const sira = []; rows.forEach(r => Object.keys(r.__xam || {}).forEach(h => { if (!sira.includes(h)) sira.push(h); }));
   const A2 = await ayarlar(); let sira0 = []; try { sira0 = JSON.parse(A2['xam_sira_' + ist] || '[]'); } catch (_) {}
   if (sira.length) await ayarYaz(A2, 'xam_sira_' + ist, JSON.stringify([...sira0, ...sira.filter(h => !sira0.includes(h))]));
   if (!gelen) await yazilanBagla().catch(() => 0);
   await ayarYaz(A2, 'son_yukleme_' + ist, new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 19).replace('T', ' ')); S.cache.ayar = null;
   try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-  return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
+  return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu${gozleyen ? ` · ${gozleyen} qaimə vergidə hələ təsdiq gözləyir, gətirilmədi` : ''} · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
 }
 
 /* ---------- İdxal / İxrac ---------- */
@@ -6084,7 +6086,7 @@ async function vkDepSiyahi(voen, asanlar, sonra) {
   const [qm, od, bh] = await Promise.all([all(() => sb.from('qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,esas,edv,status,ilkin').eq('istiqamet', 'gelen').gt('edv', 0).order('tarix')),
     all(() => sb.from('qaime_odenisleri').select('qaime_id,edv').order('id')), q(sb.from('bank_hesablari').select('id,edv_depozit').order('id'))]);
   const P = new Map(); od.forEach(o => P.set(o.qaime_id, (P.get(o.qaime_id) || 0) + num(o.edv)));
-  const L = qm.filter(x => !x.ilkin && !LEGV_RE.test(x.status || '') && x.voen).map(x => ({ ...x, qal: r2(num(x.edv) - (P.get(x.id) || 0)) })).filter(x => x.qal > 0.004);
+  const L = qm.filter(x => !x.ilkin && !LEGV_RE.test(x.status || '') && !GOZLE_RE.test(x.status || '') && !/ləğv/i.test(x.status || '') && x.voen).map(x => ({ ...x, qal: r2(num(x.edv) - (P.get(x.id) || 0)) })).filter(x => x.qal > 0.004);
   if (!L.length) { box.innerHTML = '<div class="empty">ƏDV-si ödənilməmiş gələn qaimə yoxdur</div>'; return; }
   const kontr = [...new Map(L.map(x => [x.voen, x.kontragent])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'az'));
   box.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0 8px">
