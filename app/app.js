@@ -2453,10 +2453,11 @@ async function pageQaimeler(ist, params) {
   const ay = params.has('ay') ? params.get('ay') : '', yalniz = params.get('q') === '1';
   shell(ist, gelen ? 'Gələn qaimələr' : 'Göndərilən qaimələr', '', `<select class="in" id="qay" style="width:auto">${ayOpt(ay, true)}</select>
     <label style="display:flex;align-items:center;gap:6px;font-size:13.5px;white-space:nowrap"><input type="checkbox" id="qyal" ${yalniz ? 'checked' : ''}> Ödənilməmiş</label>
-    ${w ? `<button class="btn" id="qidx">${ico('up')}Import</button><button class="btn" id="qyeni" title="Portalda qeydiyyatda olan qaimə-fakturanı yekun məbləğlərlə əl ilə daxil etmək">${ico('plus')}Əl ilə əlavə et</button>` : ''}`);
+    ${w ? `${gelen ? `<button class="btn primary" id="qvg">${ico('down')}Vergidən al</button>` : ''}<button class="btn" id="qidx">${ico('up')}Import</button><button class="btn" id="qyeni" title="Portalda qeydiyyatda olan qaimə-fakturanı yekun məbləğlərlə əl ilə daxil etmək">${ico('plus')}Əl ilə əlavə et</button>` : ''}`);
   const yol = () => { const p = new URLSearchParams(); if ($('#qay').value) p.set('ay', $('#qay').value); if ($('#qyal').checked) p.set('q', '1'); location.hash = `#/${ist}?${p}`; };
   $('#qay').onchange = yol; $('#qyal').onchange = yol;
   if ($('#qidx')) $('#qidx').onclick = () => qaimeIdxal(ist);
+  if ($('#qvg')) { $('#qvg').onclick = () => vergidenAl(() => refresh()); vergidenBanner('#page'); }
   if ($('#qyeni')) $('#qyeni').onclick = () => qaimeForm(ist, null);
   const rows = await all(() => { let s = sb.from('v_qaimeler').select('*').eq('istiqamet', ist); if (ay) s = s.gte('tarix', ay).lte('tarix', ayinSonu(ay)); return s.order('tarix', { ascending: false }).order('id', { ascending: false }); });
   const list = yalniz ? rows.filter(r => num(r.qaliq) > 0.005) : rows;
@@ -2597,6 +2598,8 @@ async function topluOdenis(ist, voen0, opt = {}) {
       <div class="field"><label class="f">Bank hesabı</label><select class="in" name="h"><option value="">— seçilməyib —</option>${bh.filter(h => h.aktiv !== false).map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no.slice(-4)) : ''}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Qeyd</label><input class="in" name="q" placeholder="məs. ödəniş tapşırığı №"></div></div>
     ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz" ${opt.gz ? 'checked' : ''}> <span><b>Gözləmədə</b> — ödəniş tapşırığı bankda tərtib edilib və rəhbərin təsdiqini gözləyir. Təsdiq edilənədək qaimə-faktura ödənilmiş hesab olunmur.</span></label>` : ''}
+    ${ist === 'gelen' ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:13.5px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="bk"> <span><b>Birbank-da köçürmə yarat</b> — FACTS Köməkçi bankda imzasız köçürmə yaradır, siz Birbank Biznesdə imzalayırsınız</span></label>
+      <span id="bkx" style="display:none;gap:8px;align-items:center;flex-wrap:wrap"><input class="in" name="bi" placeholder="Alanın IBAN-ı AZ.." style="width:300px;font-family:monospace"><select class="in" name="bm" style="width:auto"><option value="real">Real bank</option><option value="test">Test mühiti</option></select></span></div>` : ''}
     <div id="tlist"></div></form>`,
     `<button class="btn" id="tbpdf" style="margin-right:0" title="Bank üçün ödənilən qaimələrin siyahısı">${ico('down')}PDF</button><button class="btn" id="tbxls" style="margin-right:auto" title="Bank üçün ödənilən qaimələrin siyahısı">Excel</button><button class="btn" data-close>Ləğv et</button><button class="btn primary" id="tok">Ödənişi yaz</button>`, true);
   const f = $('#tf', m); let secim = new Set(), list = [], plan = [];
@@ -2625,7 +2628,11 @@ async function topluOdenis(ist, voen0, opt = {}) {
     try { await navigator.clipboard.writeText(tey); toast('Siyahı açıldı: çap pəncərəsində "PDF kimi saxla" seçimini edin. Ödənişin təyinatı mübadilə buferinə köçürüldü', 6000); } catch (e) { toast('Siyahı açıldı: çap pəncərəsində "PDF kimi saxla" seçimini edin', 5000); }
   };
   $('#tbpdf', m).onclick = () => elave('pdf'); $('#tbxls', m).onclick = () => elave('xls');
-  const yukle = () => { list = qm.filter(x => x.voen === f.k.value); secim = new Set(list.map(x => x.id)); f.m.value = r2(list.reduce((a, x) => a + x.qal, 0)); paylas(); };
+  const ibanY = async () => { if (!f.bi) return; const k = await q(sb.from('kontragentler').select('hesab').eq('voen', f.k.value).limit(1)).catch(() => []); f.bi.value = ((k && k[0] && k[0].hesab) || '').replace(/\s/g, '').toUpperCase(); };
+  if (f.bk) { try { f.bm.value = localStorage.getItem('bank_muhit') || 'test'; } catch (_) {}
+    f.bk.onchange = () => { $('#bkx', m).style.display = f.bk.checked ? 'flex' : 'none'; if (f.bk.checked) { if (f.gz) f.gz.checked = true; ibanY(); } };
+    if (f.gz) f.gz.addEventListener('change', () => { if (!f.gz.checked) { f.bk.checked = false; $('#bkx', m).style.display = 'none'; } }); }
+  const yukle = () => { list = qm.filter(x => x.voen === f.k.value); secim = new Set(list.map(x => x.id)); f.m.value = r2(list.reduce((a, x) => a + x.qal, 0)); paylas(); if (f.bk && f.bk.checked) ibanY(); };
   const paylas = () => {
     let qalan = r2(idxalEded(f.m.value) || 0); plan = [];
     list.forEach(x => {
@@ -2650,10 +2657,25 @@ async function topluOdenis(ist, voen0, opt = {}) {
     const P = plan.filter(p => p.a > 0); if (!P.length) return toast('Ödəniləcək məbləğ yoxdur');
     const qeyd = f.q.value.trim() || `Ödəniş ${fmt(r2(idxalEded(f.m.value)), 2)} ₼ — ${qisaAd(list[0].kontragent)}`;
     $('#tok', m).disabled = true;
+    const bank = f.bk && f.bk.checked;
+    let bIban = '', bPayer = '', bTest = false, fvoen = '';
+    if (bank) {
+      bIban = f.bi.value.replace(/\s/g, '').toUpperCase(); bTest = f.bm.value === 'test'; try { localStorage.setItem('bank_muhit', f.bm.value); } catch (_) {}
+      if (!/^AZ\d{2}[A-Z]{4}[A-Z0-9]{20}$/.test(bIban)) { $('#tok', m).disabled = false; return toast('Alanın IBAN-ı düzgün deyil (AZ ilə başlayan 28 simvol)'); }
+      const h = bh.find(x => x.id === +f.h.value);
+      if (!bTest && !(h && /^AZ\d{2}[A-Z]{4}/.test(String(h.hesab_no || '').replace(/\s/g, '')))) { $('#tok', m).disabled = false; return toast('Bank hesabını seçin (Kapital Bank hesabı, IBAN-ı yazılmış olmalıdır)'); }
+      bPayer = bTest ? BANK_TEST_IBAN : String(h.hesab_no).replace(/\s/g, '').toUpperCase();
+      fvoen = String((await ayarlar()).firma_voen || '').replace(/\D/g, ''); if (!fvoen) { $('#tok', m).disabled = false; return toast('Ayarlarda firmanın VÖEN-i yazılmayıb'); }
+    }
     if (f.gz && f.gz.checked) {
-      try { await GOZL.yaz({ ist, voen: list[0].voen, kontragent: list[0].kontragent, tarix: f.t.value, hesab_id: f.h.value ? +f.h.value : null, qeyd, setir: P.map(p => ({ qaime_id: p.x.id, mebleg: p.a, edv: p.e, seriya: p.x.seriya, nomre: p.x.nomre })),
-          yaradan: S.user && S.user.email, vaxt: new Date().toISOString() });
-        closeModal(); toast(`Gözləmədə: ${P.length} qaimə, ${fmt(r2(P.reduce((t, p) => t + p.a, 0)), 2)} ₼ — gözləmədə statusu ilə qeydə alındı`, 5000); refresh(); } catch (er) { fail(er); $('#tok', m).disabled = false; }
+      try { const g = { ist, voen: list[0].voen, kontragent: list[0].kontragent, tarix: f.t.value, hesab_id: f.h.value ? +f.h.value : null, qeyd, setir: P.map(p => ({ qaime_id: p.x.id, mebleg: p.a, edv: p.e, seriya: p.x.seriya, nomre: p.x.nomre })),
+          yaradan: S.user && S.user.email, vaxt: new Date().toISOString() };
+        g.id = await GOZL.yaz(g);
+        if (bank) {
+          await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: fvoen, nov: 'bank_kocurme', parametr: { test: bTest, odenisler: [bankOdenisObj(g, bIban, bPayer)] } }));
+          await q(sb.from('kontragentler').update({ hesab: bIban }).eq('voen', g.voen)).catch(() => {});
+        }
+        closeModal(); toast(bank ? `Gözləmədə qeydə alındı və Birbank-da köçürmə tapşırığı göndərildi${bTest ? ' (test)' : ''} — nəticə FACTS Köməkçi bölməsində görünəcək` : `Gözləmədə: ${P.length} qaimə, ${fmt(r2(P.reduce((t, p) => t + p.a, 0)), 2)} ₼ — gözləmədə statusu ilə qeydə alındı`, 6000); refresh(); } catch (er) { fail(er); $('#tok', m).disabled = false; }
       return;
     }
     try { await q(sb.from('qaime_odenisleri').insert(P.map(p => ({ qaime_id: p.x.id, tarix: f.t.value, mebleg: p.a, edv: p.e, hesab_id: f.h.value ? +f.h.value : null, qeyd }))));
@@ -5581,9 +5603,11 @@ async function pageQaime(params) {
   const ist = params.get('ist') || '', w = canWrite(), gor = params.get('v') === 'tam' ? 'tam' : '';
   const D = dovrPanel(params, '#/qaime');
   shell('qaime', 'Qaimələr', 'Elektron qaimə-fakturalar', `<div class="seg" id="qgor">${[['', 'Sadə'], ['tam', 'e-taxes görünüşü']].map(([k, t]) => `<button data-v="${k}" class="${gor === k ? 'on' : ''}" title="${k ? 'Yüklənmiş Excel-in bütün sütunları' : 'Əsas sütunlar'}">${t}</button>`).join('')}</div><div class="seg" id="qist">${[['', 'Hamısı'], ['gelen', 'Gələn'], ['geden', 'Göndərilən']].map(([k, t]) => `<button data-i="${k}" class="${ist === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    ${w ? `<button class="btn" id="qy1">${ico('up')}Import: gələn</button><button class="btn" id="qy2">${ico('up')}Import: göndərilən</button><button class="btn" id="qyeni" title="Portalda qeydiyyatda olan qaimə-fakturanı yekun məbləğlərlə əl ilə daxil etmək">${ico('plus')}Əl ilə əlavə et</button><button class="btn primary" id="qode">₼ Ödəniş et</button>` : ''}`);
+    ${w ? `<button class="btn primary" id="qvg">${ico('down')}Vergidən al</button><button class="btn" id="qy1">${ico('up')}Import: gələn</button><button class="btn" id="qy2">${ico('up')}Import: göndərilən</button><button class="btn" id="qyeni" title="Portalda qeydiyyatda olan qaimə-fakturanı yekun məbləğlərlə əl ilə daxil etmək">${ico('plus')}Əl ilə əlavə et</button><button class="btn" id="qode">₼ Ödəniş et</button>` : ''}`);
   $$('#qist button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); if (b.dataset.i) p.set('ist', b.dataset.i); else p.delete('ist'); location.hash = '#/qaime?' + p; });
   $$('#qgor button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); if (b.dataset.v) p.set('v', b.dataset.v); else p.delete('v'); location.hash = '#/qaime?' + p; });
+  if ($('#qvg')) $('#qvg').onclick = () => vergidenAl(() => refresh());
+  vergidenBanner('#page');
   if ($('#qy1')) { $('#qy1').onclick = () => qaimeIdxal('gelen'); $('#qy2').onclick = () => qaimeIdxal('geden'); $('#qyeni').onclick = () => qaimeForm(ist || 'gelen', null); $('#qode').onclick = () => topluOdenis(ist || 'gelen'); }
   // e-taxes görünüşü: bütün sütunlar qaimələrlə eyni vaxtda yüklənir
   const xrP = gor === 'tam' ? Promise.all([all(() => { let z = sb.from('qaimeler').select('id,xam').gte('tarix', D.a).lte('tarix', D.b); if (ist) z = z.eq('istiqamet', ist); return z.order('id'); }), ayarlar()]) : null;
@@ -5974,6 +5998,7 @@ async function pageOdenis(params) {
   $$('#ot button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); p.set('t', b.dataset.t); location.hash = '#/odenis?' + p; });
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
   if (tab === 'gozl') {
+    await vkBankBagla(await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal').eq('magaza_id', S.magaza.id).like('nov', 'bank_%').eq('status', 'bitdi').eq('idxal', false).order('id')).catch(() => [])).catch(() => {});
     const L = (await GOZL.hamisi()).sort((a, b) => a.id - b.id); S.gozlSay = L.length;
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
     // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
@@ -6093,6 +6118,63 @@ function vkSetirler(n) {
     __xam: { 'Status': x.status, 'Əsas qeyd': x.qeyd || '', 'ƏDV-yə cəlb edilən': x.esas, 'ƏDV (dəqiq)': x.edv, 'ƏDV-dən azad': x.azad, 'Aksiz': x.aksiz, 'Yekun məbləğ': x.yekun,
       'Vergidə ödənilmiş ƏDV': x.odenmis_edv, 'Yaradılma vaxtı': (x.vaxt || '').replace('T', ' '), 'Mənbə': 'FACTS Köməkçi' } }));
 }
+async function vkAsanlar() {
+  return asanIcaze() ? (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'asan:%').order('acar')).catch(() => []))
+    .map(x => { try { return { id: x.acar.slice(5), ...JSON.parse(x.deyer) }; } catch (_) { return null; } }).filter(x => x && x.tel && x.uid) : [];
+}
+// köməkçinin oxuyub FACTS-a hələ yazılmamış gələn qaimələri varsa — qaimələr səhifəsində xəbərdarlıq
+async function vergidenBanner(yer) {
+  const L = await q(sb.from('vergi_tapsiriqlar').select('id,netice').eq('magaza_id', S.magaza.id).eq('nov', 'gelen_qaimeler').eq('status', 'bitdi').eq('idxal', false).order('id')).catch(() => []);
+  const T = (L || []).filter(t => (t.netice || {}).say > 0); if (!T.length || !$(yer)) return;
+  const d = document.createElement('div'); d.className = 'banner b-amber-bg no-print'; d.style.cssText = 'margin-bottom:12px;display:flex;gap:12px;align-items:center';
+  d.innerHTML = `<span style="flex:1">Vergidən alınmış <b>${T.reduce((a, t) => a + t.netice.say, 0)}</b> qaimə hələ FACTS-a yazılmayıb.</span><button class="btn primary sm">İndi yaz</button>`;
+  $(yer).prepend(d);
+  d.querySelector('button').onclick = async e => { e.target.disabled = true; const r = [];
+    try { for (const t of T) { r.push(await qaimeYaz('gelen', vkSetirler(t.netice))); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); }
+      S.cache = {}; toast(r.join(' · '), 7000); refresh(); } catch (er) { e.target.disabled = false; fail(er); } };
+}
+// Qaimələr səhifəsindən birbaşa: köməkçi vergi kabinetindən gələn qaimələri oxuyur, bitəndə FACTS-a özü yazılır
+async function vergidenAl(sonra) {
+  const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
+  if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
+  const m = modal('Vergidən al: gələn qaimələr', `<form id="vgf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 8)}01" required></div>
+      <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
+    <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
+    <p class="muted" style="font-size:12.5px;margin:0">Kompüterinizdə <b>FACTS Köməkçi</b> açıq olmalıdır. Lazım olsa telefonunuza Asan İmza sorğusu gələcək. Vergidə hələ təsdiq gözləyən qaimələr gətirilmir. Qaimələr oxunan kimi FACTS-a avtomatik yazılır.</p>
+    <div id="vgh" style="margin-top:12px"></div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="vgok">Vergidən al</button>`);
+  const f = $('#vgf', m), h = $('#vgh', m); let tid = null, dur = false;
+  const izle = async () => {
+    if (dur || !document.body.contains(m)) return;
+    const t = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod,netice,idxal').eq('id', tid).maybeSingle()).catch(() => null);
+    if (!t) return setTimeout(izle, 3000);
+    const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'];
+    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>`;
+    if (t.status === 'bitdi') {
+      if (t.idxal) { h.innerHTML += '<div class="muted" style="margin-top:6px">Artıq FACTS-a yazılıb.</div>'; return; }
+      try { const n = t.netice || {}, r = n.say ? await qaimeYaz('gelen', vkSetirler(n)) : 'Bu dövrdə gələn qaimə yoxdur';
+        await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {};
+        h.innerHTML = `<div class="banner b-green-bg" style="display:block">${esc(r)}</div>`; $('#vgok', m).textContent = 'Hazırdır'; $('#vgok', m).onclick = () => { closeModal(); sonra && sonra(); }; $('#vgok', m).disabled = false;
+      } catch (er) { fail(er); }
+      return;
+    }
+    if (['xeta', 'legv'].includes(t.status)) { $('#vgok', m).disabled = false; $('#vgok', m).textContent = 'Yenidən cəhd et'; tid = null; return; }
+    setTimeout(izle, t.status === 'gozleyir' ? 3000 : 2000);
+  };
+  $('#vgok', m).onclick = async () => {
+    if (tid) return; if (!f.reportValidity()) return; if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
+    const x = asanlar.find(z => z.id === f.asan.value); $('#vgok', m).disabled = true;
+    try { const r = await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gelen_qaimeler', parametr: { a: f.a.value, b: f.b.value, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }).select('id').single());
+      tid = r.id; h.innerHTML = '<div class="banner">Köməkçi gözlənilir…</div>'; setTimeout(izle, 1500); } catch (er) { $('#vgok', m).disabled = false; fail(er); }
+  };
+}
+// gözləyən ödəniş → Birbank köçürməsi üçün obyekt
+function bankOdenisObj(g, iban, payerIban) {
+  const cem = r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0)), edv = r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0));
+  const qm = (g.setir || []).map(x => [x.seriya, x.nomre].filter(Boolean).join('')).filter(Boolean);
+  return { gid: g.id, payer_iban: payerIban || '', mebleg: r2(cem - edv), edv, alan: { iban, ad: bankLatin(g.kontragent || '', 1), voen: g.voen },
+    teyinat: bankLatin(qm.length ? `${qm.join(', ')} sayli qaime${qm.length > 1 ? 'ler' : ''} uzre odenis` : (g.qeyd || 'Odenis')).slice(0, 300).padEnd(5, '.') };
+}
+const BANK_TEST_IBAN = 'AZ28AIIB40060019440185231221';
 function vkDepNetice(t) {
   const n = t.netice || {}, O = n.odenisler || [];
   if (!O.length) return '';
@@ -6195,8 +6277,7 @@ async function vkBankSiyahi(test, vbTask) {
       if (!ibanOk(iban)) return toast(`${qisaAd(g.kontragent || g.voen)}: alanın IBAN-ı düzgün deyil`);
       if (!test && !(h && ibanOk(h.hesab_no))) return toast(`${qisaAd(g.kontragent || g.voen)}: ödəyən bank hesabı və ya onun IBAN-ı yoxdur`);
       const qm = (g.setir || []).map(x => [x.seriya, x.nomre].filter(Boolean).join('')).filter(Boolean);
-      O.push({ gid: g.id, payer_iban: test ? $('#vbth').value : h ? h.hesab_no.replace(/\s/g, '') : '', mebleg: r2(cem(g) - edv(g)), edv: edv(g), alan: { iban, ad: bankLatin(g.kontragent || '', 1), voen: g.voen },
-        teyinat: bankLatin(qm.length ? `${qm.join(', ')} sayli qaime${qm.length > 1 ? 'ler' : ''} uzre odenis` : (g.qeyd || 'Odenis')).slice(0, 300).padEnd(5, '.') });
+      O.push(bankOdenisObj(g, iban, test ? $('#vbth').value : h ? h.hesab_no.replace(/\s/g, '') : ''));
       const k = KM.get(g.voen); if (k && k.hesab !== iban) await q(sb.from('kontragentler').update({ hesab: iban }).eq('id', k.id)).catch(() => {});
     }
     const c = O.reduce((t, o) => t + o.mebleg + o.edv, 0);
