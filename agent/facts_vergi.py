@@ -1,0 +1,200 @@
+"""FACTS Vergi köməkçisi — Windows pəncərəsi.
+
+Köməkçi FACTS-dakı tapşırıqları gözləyir, Asan İmza girişini başladır (təsdiq sizin telefonunuzda),
+vergi kabinetindən məlumatı oxuyub FACTS-a qaytarır. PIN-lər heç vaxt soruşulmur və saxlanmır.
+"""
+import os, sys, json, time, threading, socket, base64, ctypes, datetime, traceback
+import tkinter as tk
+from tkinter import ttk, messagebox
+import vergi_core as V
+
+SUPABASE_URL = 'https://eodjsbfdpdjtzxvemlrr.supabase.co'
+SUPABASE_ACAR = 'sb_publishable_LSJYFA4_KAYIbh4vryE7kg_j87A29po'   # ictimai (brauzerdəki config.js ilə eyni)
+QOVLUQ = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
+AYAR = os.path.join(QOVLUQ, 'ayar.json')
+JURNAL = os.path.join(QOVLUQ, 'jurnal.txt')
+BASLA_QOVLUQ = os.path.join(os.environ.get('APPDATA') or '', r'Microsoft\Windows\Start Menu\Programs\Startup')
+BASLA_FAYL = os.path.join(BASLA_QOVLUQ, 'FACTS-Vergi.bat')
+PORT_TEK = 47811
+ARALIQ = 5   # saniyə
+
+BENOVSEYI, GOY, TUND, BOZ = '#6d5dfc', '#3b82f6', '#141633', '#6b7280'
+
+
+# ---------------------------------------------------------------- Windows DPAPI (giriş açarını yalnız bu kompüterdə açılan şəkildə saxlamaq)
+class _BLOB(ctypes.Structure):
+    _fields_ = [('cbData', ctypes.c_uint32), ('pbData', ctypes.POINTER(ctypes.c_char))]
+
+def _dpapi(data, sifrele):
+    if os.name != 'nt': return data
+    cr = ctypes.windll.crypt32; k32 = ctypes.windll.kernel32
+    buf = ctypes.create_string_buffer(data, len(data)); gir = _BLOB(len(data), buf); cix = _BLOB()
+    f = cr.CryptProtectData if sifrele else cr.CryptUnprotectData
+    if not f(ctypes.byref(gir), None, None, None, None, 0, ctypes.byref(cix)): raise OSError('DPAPI')
+    try: return ctypes.string_at(cix.pbData, cix.cbData)
+    finally: k32.LocalFree(cix.pbData)
+
+def ayar_oxu():
+    try:
+        with open(AYAR, encoding='utf-8') as f: a = json.load(f)
+        if a.get('r'): a['refresh'] = _dpapi(base64.b64decode(a.pop('r')), False).decode()
+        return a
+    except Exception: return {}
+
+def ayar_yaz(a):
+    os.makedirs(QOVLUQ, exist_ok=True); a = dict(a)
+    if a.get('refresh'): a['r'] = base64.b64encode(_dpapi(a.pop('refresh').encode(), True)).decode()
+    with open(AYAR, 'w', encoding='utf-8') as f: json.dump(a, f)
+
+
+def exe_yolu():
+    return sys.executable if getattr(sys, 'frozen', False) else os.path.abspath(sys.argv[0])
+
+
+class App:
+    def __init__(self):
+        self.r = tk.Tk(); self.r.title(f'FACTS Vergi köməkçisi {V.VERSIYA}'); self.r.geometry('640x560'); self.r.minsize(560, 480)
+        self.r.configure(bg='#f5f6fb')
+        try:
+            if getattr(sys, 'frozen', False): self.r.iconbitmap(default=os.path.join(sys._MEIPASS, 'ikon.ico'))
+        except Exception: pass
+        self.f = V.Facts(SUPABASE_URL, SUPABASE_ACAR, log=self.log)
+        self.isleyir = False; self.son_xeta = None
+        self.ciz()
+        a = ayar_oxu()
+        if a.get('refresh'):
+            try: self.f.berpa(a['refresh']); self.f.email = a.get('email'); self.giris_ok()
+            except Exception as e: self.log(f'Yadda saxlanmış giriş işləmədi: {e}'); self.giris_goster(a.get('email', ''))
+        else: self.giris_goster(a.get('email', ''))
+        self.r.protocol('WM_DELETE_WINDOW', self.bagla)
+
+    # ---------------- pəncərə
+    def ciz(self):
+        s = ttk.Style(); s.theme_use('clam')
+        s.configure('B.TButton', font=('Segoe UI', 10, 'bold'), foreground='white', background=BENOVSEYI, padding=8, borderwidth=0)
+        s.map('B.TButton', background=[('active', GOY)])
+        s.configure('TButton', font=('Segoe UI', 10), padding=6)
+        ust = tk.Frame(self.r, bg=TUND, height=64); ust.pack(fill='x')
+        tk.Label(ust, text='FACTS', fg='white', bg=TUND, font=('Segoe UI', 18, 'bold')).pack(side='left', padx=(18, 8), pady=12)
+        tk.Label(ust, text='Vergi köməkçisi', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 12)).pack(side='left', pady=12)
+        self.v_hal = tk.Label(ust, text='', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 10)); self.v_hal.pack(side='right', padx=18)
+
+        self.kod_q = tk.Frame(self.r, bg='#fff4d6', highlightthickness=1, highlightbackground='#f2c94c')
+        self.kod_t = tk.Label(self.kod_q, text='', bg='#fff4d6', fg='#7a5500', font=('Segoe UI', 11)); self.kod_t.pack(pady=(10, 0))
+        self.kod_l = tk.Label(self.kod_q, text='', bg='#fff4d6', fg='#3d2b00', font=('Segoe UI', 34, 'bold')); self.kod_l.pack(pady=(0, 10))
+
+        self.giris_q = tk.Frame(self.r, bg='#f5f6fb')
+        tk.Label(self.giris_q, text='FACTS hesabınıza daxil olun', bg='#f5f6fb', font=('Segoe UI', 13, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 8))
+        tk.Label(self.giris_q, text='E-poçt', bg='#f5f6fb', font=('Segoe UI', 10)).grid(row=1, column=0, sticky='w')
+        self.e_mail = ttk.Entry(self.giris_q, width=36, font=('Segoe UI', 11)); self.e_mail.grid(row=1, column=1, pady=4, sticky='we')
+        tk.Label(self.giris_q, text='Şifrə', bg='#f5f6fb', font=('Segoe UI', 10)).grid(row=2, column=0, sticky='w')
+        self.e_sifre = ttk.Entry(self.giris_q, width=36, show='•', font=('Segoe UI', 11)); self.e_sifre.grid(row=2, column=1, pady=4, sticky='we')
+        self.e_sifre.bind('<Return>', lambda e: self.daxil_ol())
+        ttk.Button(self.giris_q, text='Daxil ol', style='B.TButton', command=self.daxil_ol).grid(row=3, column=1, sticky='e', pady=(8, 0))
+        tk.Label(self.giris_q, text='Şifrə bu kompüterdə saxlanmır — yalnız giriş açarı, Windows tərəfindən şifrələnmiş şəkildə.', bg='#f5f6fb', fg=BOZ,
+                 font=('Segoe UI', 9), wraplength=520, justify='left').grid(row=4, column=0, columnspan=2, sticky='w', pady=(10, 0))
+
+        self.is_q = tk.Frame(self.r, bg='#f5f6fb')
+        sat = tk.Frame(self.is_q, bg='#f5f6fb'); sat.pack(fill='x')
+        self.hal = tk.Label(sat, text='', bg='#f5f6fb', font=('Segoe UI', 11, 'bold'), fg='#1f8a4c'); self.hal.pack(side='left')
+        ttk.Button(sat, text='Hesabdan çıx', command=self.cix).pack(side='right')
+        self.bas_var = tk.BooleanVar(value=os.path.exists(BASLA_FAYL))
+        if os.name == 'nt':
+            ttk.Checkbutton(self.is_q, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', pady=(8, 0))
+        tk.Label(self.is_q, text='Bu pəncərəni bağlamayın — kiçildə bilərsiniz. Tapşırıqları FACTS-da "Vergi köməkçisi" bölməsindən verin.',
+                 bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9), wraplength=580, justify='left').pack(anchor='w', pady=(6, 0))
+
+        jq = tk.Frame(self.r, bg='#f5f6fb'); jq.pack(side='bottom', fill='both', expand=True, padx=18, pady=(4, 14))
+        tk.Label(jq, text='İş jurnalı', bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9, 'bold')).pack(anchor='w')
+        self.jurnal = tk.Text(jq, height=12, font=('Consolas', 9), bg='white', relief='flat', highlightthickness=1, highlightbackground='#e3e5f0', state='disabled')
+        self.jurnal.pack(fill='both', expand=True)
+
+    def giris_goster(self, email=''):
+        self.is_q.pack_forget(); self.giris_q.pack(fill='x', padx=18, pady=16)
+        self.e_mail.delete(0, 'end'); self.e_mail.insert(0, email or ''); (self.e_sifre if email else self.e_mail).focus_set()
+        self.v_hal.config(text='giriş edilməyib')
+
+    def giris_ok(self):
+        self.giris_q.pack_forget(); self.is_q.pack(fill='x', padx=18, pady=16)
+        self.v_hal.config(text=self.f.email or ''); self.hal_yaz('Hazırdır — tapşırıq gözlənilir', '#1f8a4c')
+        ayar_yaz({'email': self.f.email, 'refresh': self.f.refresh})
+        if not self.isleyir:
+            self.isleyir = True; threading.Thread(target=self.dovr, daemon=True).start()
+
+    def hal_yaz(self, t, reng='#1f8a4c'): self.r.after(0, lambda: self.hal.config(text=t, fg=reng))
+
+    def log(self, m):
+        s = f'{datetime.datetime.now():%d.%m %H:%M:%S}  {m}\n'
+        def y():
+            self.jurnal.config(state='normal'); self.jurnal.insert('end', s); self.jurnal.see('end'); self.jurnal.config(state='disabled')
+        try: self.r.after(0, y)
+        except Exception: pass
+        try:
+            os.makedirs(QOVLUQ, exist_ok=True)
+            with open(JURNAL, 'a', encoding='utf-8') as f: f.write(s)
+        except Exception: pass
+
+    def kod(self, k, voen):
+        def y():
+            if k:
+                self.kod_t.config(text=f'VÖEN {voen} — telefonunuzda Asan İmza sorğusunu təsdiqləyin. Telefondakı kod bu olmalıdır:')
+                self.kod_l.config(text=k); self.kod_q.pack(fill='x', padx=18, pady=(14, 0), after=self.r.winfo_children()[0])
+                self.r.deiconify(); self.r.lift(); self.r.attributes('-topmost', True); self.r.after(800, lambda: self.r.attributes('-topmost', False))
+            else: self.kod_q.pack_forget()
+        self.r.after(0, y)
+
+    # ---------------- əməllər
+    def daxil_ol(self):
+        e, p = self.e_mail.get().strip(), self.e_sifre.get()
+        if not e or not p: return
+        try: self.f.giris(e, p); self.e_sifre.delete(0, 'end'); self.log(f'FACTS: {e} ilə daxil olundu'); self.giris_ok()
+        except Exception as x: messagebox.showerror('Giriş', str(x))
+
+    def cix(self):
+        if not messagebox.askyesno('Hesabdan çıx', 'Köməkçi bu kompüterdə hesabdan çıxsın? Tapşırıqlar icra olunmayacaq.'): return
+        self.isleyir = False; self.f.access = self.f.refresh = None
+        try: os.remove(AYAR)
+        except Exception: pass
+        self.giris_goster(self.f.email or '')
+
+    def basla_deyis(self):
+        try:
+            if self.bas_var.get():
+                os.makedirs(BASLA_QOVLUQ, exist_ok=True)
+                with open(BASLA_FAYL, 'w', encoding='utf-8') as f: f.write(f'@echo off\r\nstart "" "{exe_yolu()}"\r\n')
+                self.log('Windows açılanda avtomatik başlayacaq')
+            elif os.path.exists(BASLA_FAYL): os.remove(BASLA_FAYL); self.log('Avtomatik başlama söndürüldü')
+        except Exception as e: messagebox.showerror('Xəta', str(e))
+
+    def bagla(self):
+        if messagebox.askyesno('Bağla', 'Köməkçi bağlansın? Bağlı olanda FACTS-dakı vergi tapşırıqları icra olunmur.'): self.r.destroy()
+
+    # ---------------- arxa plan
+    def dovr(self):
+        ic = V.Icraci(self.f, log=self.log, kod_cb=self.kod)
+        while self.isleyir:
+            try:
+                n = ic.bir_dovr()
+                if self.son_xeta: self.log('Bağlantı bərpa olundu'); self.son_xeta = None
+                self.hal_yaz('Hazırdır — tapşırıq gözlənilir' if not n else f'{n} tapşırıq icra olundu', '#1f8a4c')
+            except V.Xeta as e:
+                if str(e) != self.son_xeta: self.log(str(e)); self.son_xeta = str(e)
+                self.hal_yaz('Bağlantı problemi — yenidən cəhd edilir', '#b54708')
+            except Exception as e:
+                if repr(e) != self.son_xeta: self.log('Xəta: ' + repr(e)); self.son_xeta = repr(e)
+                self.hal_yaz('Xəta — jurnala baxın', '#b42318')
+            time.sleep(ARALIQ)
+
+
+def main():
+    try:   # yalnız bir nüsxə işləsin
+        sk = socket.socket(); sk.bind(('127.0.0.1', PORT_TEK)); sk.listen(1); main._sk = sk
+    except OSError:
+        try:
+            r = tk.Tk(); r.withdraw(); messagebox.showinfo('FACTS Vergi köməkçisi', 'Köməkçi artıq işləyir (tapşırıqlar panelində və ya kiçildilmiş pəncərədə).'); r.destroy()
+        finally: return
+    App().r.mainloop()
+
+
+if __name__ == '__main__':
+    main()
