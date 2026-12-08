@@ -3201,7 +3201,7 @@ async function yuvarlaqQaimeler() {
 }
 async function pageEvez(params) {
   const ay = params.get('ay') || kecenAy(), son = ayinSonu(ay);
-  shell('evez', 'Əvəzləşmə (ƏDV)', ayAdi(ay), `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select><button class="btn primary" id="exls">${ico('down')}İxrac</button>`);
+  shell('evez', 'Əvəzləşmə (ƏDV)', ayAdi(ay), `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select><button class="btn primary" id="exls">${ico('down')}Əvəzləşmə faylı</button>`);
   $('#eay').onchange = e => { location.hash = '#/evez?ay=' + e.target.value; };
   const [od, gd, gm] = await Promise.all([
     all(() => sb.from('v_qaime_odenisleri').select('*').eq('istiqamet', 'gelen').gte('tarix', ay).lte('tarix', son).order('tarix').order('id')),
@@ -3233,7 +3233,7 @@ async function pageEvez(params) {
   $('#exls').onclick = () => { const M_ = new Map();
     od.forEach(x => { const d = num(x.edv); if (d <= 0.004) return; const k = `${x.seriya || ''}|${x.nomre || ''}`; const t = M_.get(k) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0 }; t.d += d; M_.set(k, t); });
     if (!M_.size) return toast('Bu ayda ƏDV-si ödənilmiş qaimə yoxdur');
-    xlsxEndir(`Əvəzləşmə ${ayAdi(ay)} — ${firmaAdi()}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, rows: [...M_.values()].map(t => [308, t.s, t.n, r2(t.d / 0.18)]) }]); };
+    xlsxEndir(`evezleshme - ${firmaAdi()} - ${ayAdi(ay)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, rows: [...M_.values()].map(t => [308, t.s, t.n, r2(t.d / 0.18)]) }]); };
 }
 
 /* ---------- Əmək haqqı ---------- */
@@ -5754,7 +5754,7 @@ async function pageCedvel(params) {
   const ayB = ay + '-01', ayS = ayinSonu(ayB);
   const aylar = Array.from({ length: 24 }, (_, i) => { const d = new Date(today().slice(0, 7) + '-01T00:00:00'); d.setMonth(d.getMonth() + 1 - i); return iso(d).slice(0, 7); });
   shell('cedvel', 'Əvəzləşmə', 'Gələn qaimə-fakturalar üzrə ödənişlərin aylar üzrə əvəzləşdirilməsi', `<select class="in" id="cay" style="width:auto">${aylar.map(a => `<option value="${a}" ${a === ay ? 'selected' : ''}>${ayYazi(a)}</option>`).join('')}</select>
-    <button class="btn danger" id="cyuvsil" hidden>Yuvarlaqlaşdırmaları sil</button><button class="btn" id="cyuv" hidden>Yuvarlaqlaşdırma fərqləri</button><button class="btn primary" id="cgot">${ico('down')}İxrac</button>`);
+    <button class="btn danger" id="cyuvsil" hidden>Yuvarlaqlaşdırmaları sil</button><button class="btn" id="cyuv" hidden>Yuvarlaqlaşdırma fərqləri</button><button class="btn primary" id="cgot">${ico('down')}Əvəzləşmə faylı</button>`);
   const go = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); location.hash = '#/cedvel?' + p; };
   if (w) yuvarlaqYoxla();
   $('#cay').onchange = e => go('ay', e.target.value);
@@ -5855,7 +5855,7 @@ async function pageCedvel(params) {
   };
   $('#cgot').onclick = () => {
     let kod = '308'; try { kod = localStorage.getItem('evez_kod') || '308'; } catch (_) {}
-    const m = modal('İxrac: əvəzləşən qaimələr', `<p class="muted" style="margin-top:0;font-size:13.5px;line-height:1.55">Seçdiyiniz ayda ƏDV-si ödənilmiş qaimələr vergiyə təqdim olunan formada Excel faylına çıxarılır — yalnız <b>4 sütun</b>, başlıqsız:<br><b>308 · seriya · nömrə · ödənilmiş ƏDV-nin əsas hissəsi</b> (ödənilmiş ƏDV ÷ 0,18).</p>
+    const m = modal('Əvəzləşmə faylı', `<p class="muted" style="margin-top:0;font-size:13.5px;line-height:1.55">Seçdiyiniz ayda ƏDV-si ödənilmiş qaimələr vergiyə təqdim olunan formada Excel faylına çıxarılır — yalnız <b>4 sütun</b>, başlıqsız:<br><b>308 · seriya · nömrə · ödənilmiş ƏDV-nin əsas hissəsi</b> (ödənilmiş ƏDV ÷ 0,18).</p>
       <div class="row2"><div class="field"><label class="f">Ay</label><select class="in" id="gay">${aylar.map(a => `<option value="${a}" ${a === ay ? 'selected' : ''}>${ayYazi(a)}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Kod (1-ci sütun)</label><input class="in" id="gkod" value="${esc(kod)}"></div></div>
       <div id="ginfo" class="muted" style="font-size:13.5px"></div>`,
@@ -5868,7 +5868,7 @@ async function pageCedvel(params) {
     $('#gay', m).onchange = info; info();
     $('#gok', m).onclick = () => { const a = $('#gay', m).value, l = info().filter(t => t.d > 0.004); if (!l.length) return toast('Bu ayda ƏDV-si ödənilmiş qaimə yoxdur');
       const k = $('#gkod', m).value.trim() || '308'; try { localStorage.setItem('evez_kod', k); } catch (_) {}
-      xlsxEndir(`${S.magaza.ad} - əvəzləşmə - ${ayYazi(a)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, rows: l.map(t => [/^\d+$/.test(k) ? +k : k, String(t.x.seriya || ''), String(t.x.nomre || ''), r2(t.d / 0.18)]) }]); closeModal(); };
+      xlsxEndir(`evezleshme - ${S.magaza.ad} - ${ayYazi(a)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, rows: l.map(t => [/^\d+$/.test(k) ? +k : k, String(t.x.seriya || ''), String(t.x.nomre || ''), r2(t.d / 0.18)]) }]); closeModal(); };
     if ($('#getr', m)) $('#getr', m).onclick = () => { const a = $('#gay', m).value, l = info(); if (!l.length) return toast('Bu ayda ödənilmiş qaimə yoxdur');
       xlsxEndir(`${S.magaza.ad} - əvəzləşən qaimələr - ${ayYazi(a)}`, [{ ad: ayYazi(a), rows: [['№', 'Kontragent', 'VÖEN', 'Seriya', 'Nömrə', 'Tarix', 'Qaimənin əsas məbləği', 'Qaimənin ƏDV-si', 'Ödənilən əsas məbləğ', 'Ödənilən ƏDV'],
         ...l.map((t, n) => [n + 1, t.x.kontragent || '', t.x.voen || '', t.x.seriya || '', t.x.nomre || '', fd(t.x.tarix), t.x.E, t.x.D, r2(t.e), r2(t.d)]),
