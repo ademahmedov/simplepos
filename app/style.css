@@ -332,6 +332,7 @@ table.t td .btn.sm{vertical-align:middle;padding:4px 9px}table.t td .btn.sm .ico
 .flt-pager .btn{min-width:32px;justify-content:center}
 .card[style*="padding:0"] > .flt-pager{padding:0 16px 12px}
 @media screen{ table.t tr.pg-gizli{display:none} }
+@media screen{ #page table.t:not([data-flt]) > tbody > tr:nth-child(n+101){display:none} }  /* böyük cədvəl: süzgəc/səhifələmə qoşulana qədər hamısını çəkmə */
 @media (max-width:760px){ .flt-axtar{min-width:0;flex:1} .flt-sol{flex:1 1 100%} }
 /* telefon menyusu — kafellər */
 .kafel-tez{display:flex;gap:8px;margin-bottom:6px}

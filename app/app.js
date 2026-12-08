@@ -100,11 +100,14 @@ async function modalBagla() { if (await cixIcaze(true)) closeModal(); }
 window.addEventListener('beforeunload', e => { if (KIRLI.s || KIRLI.m) { e.preventDefault(); e.returnValue = ''; return ''; } });
 // 1000 sətirdən çox olanda hissə-hissə oxu
 async function all(make) {
-  const out = []; const step = 1000;
-  for (let from = 0; ; from += step) {
-    const part = await q(make().range(from, from + step - 1));
-    out.push(...part);
-    if (part.length < step) break;
+  // böyük cədvəllər: ilk səhifə doludursa, növbəti səhifələr 4-4 paralel yüklənir (ardıcıl gözləmə yox)
+  const step = 1000, first = await q(make().range(0, step - 1));
+  if (first.length < step) return first;
+  const out = [...first];
+  for (let from = step; ; from += 4 * step) {
+    const P = await Promise.all([0, 1, 2, 3].map(i => q(make().range(from + i * step, from + (i + 1) * step - 1))));
+    let son = false; for (const part of P) { if (!son) out.push(...part); if (part.length < step) son = true; }
+    if (son) break;
   }
   return out;
 }
@@ -3415,12 +3418,12 @@ function budceBankKart(L, dovrYazi, A) {
   $('#page').appendChild(d);
   const f = $('#bbf', d), msj = $('.bkm', d);
   $('#bbr', d).onclick = () => budceRekvModal(A, () => refresh());
-  const hesY = async yen => { f.bacc.innerHTML = '<option value="">Yüklənir…</option>'; msj.textContent = '';
-    try { const H = await bankHesablariAl(yen, t => { msj.textContent = t; }); let sec = ''; try { sec = localStorage.getItem('bank_hesab') || ''; } catch (_) {}
+  const hesY = async (yen, sorus = true) => { f.bacc.innerHTML = '<option value="">Yüklənir…</option>'; msj.textContent = '';
+    try { const H = await bankHesablariAl(yen, t => { msj.textContent = t; }, sorus); let sec = ''; try { sec = localStorage.getItem('bank_hesab') || ''; } catch (_) {}
       f.bacc.innerHTML = H.map(h => { const v = `${h.muhit}|${h.iban}`; return `<option value="${esc(v)}" ${v === sec ? 'selected' : ''}>${esc(h.ad || 'Bank')} · ${esc(h.iban)}${h.qaliq != null ? ' · ' + fmt(h.qaliq, 2) + ' ₼' : ''}</option>`; }).join('') || '<option value="">— hesab yoxdur —</option>';
-      msj.textContent = H.length ? '' : 'Bankda AZN hesabı tapılmadı — FACTS Köməkçidə real bank girişi var?'; } catch (e) { f.bacc.innerHTML = '<option value="">— alınmadı —</option>'; msj.textContent = e.message || String(e); } };
+      msj.textContent = H.length ? '' : sorus ? 'Bankda AZN hesabı tapılmadı — FACTS Köməkçidə real bank girişi var?' : 'Bank hesablarını görmək üçün ↻ basın'; } catch (e) { f.bacc.innerHTML = '<option value="">— alınmadı —</option>'; msj.textContent = e.message || String(e); } };
   $('#bby', d).onclick = () => hesY(true);
-  hesY(false);
+  hesY(false, false);
   $('#bbok', d).onclick = async () => {
     const [muhit, payer] = (f.bacc.value || '').split('|'); if (!payer) return toast('Bankdakı hesabı seçin');
     const O = []; const ay = dovrYazi;
@@ -3653,10 +3656,11 @@ async function mzMelumat(il) {
     if (fakt != null && fakt !== '') { const son = num(fakt), maya = r2(evvel + alis - son); return { alis, satis, maya, son, r: satis ? r2((satis - maya) / satis * 100) : 0, faktiki: true }; }
     const maya = r2(satis * (1 - rent / 100)); return { alis, satis, maya, son: r2(evvel + alis - maya), r: rent, faktiki: false };
   };
-  const setir = await ilVer(il);
   let evvel = A['mal_qaliq_' + il], evvelMenbe = '';
+  // keçən il lazımdırsa, bu il ilə paralel yüklənir
+  const [setir, ksP] = await Promise.all([ilVer(il), evvel == null || evvel === '' ? ilVer(il - 1) : null]);
   if (evvel == null || evvel === '') { // yazılmayıbsa — keçən ilin son qalığı
-    const ks = await ilVer(il - 1), kEv = num(A['mal_qaliq_' + (il - 1)]), K = malHesab(ks, kEv, A['mal_qaliq_son_' + (il - 1)]);
+    const ks = ksP, kEv = num(A['mal_qaliq_' + (il - 1)]), K = malHesab(ks, kEv, A['mal_qaliq_son_' + (il - 1)]);
     const varMi = kEv || K.alis || K.satis || (A['mal_qaliq_son_' + (il - 1)] || '') !== '';
     evvel = varMi ? K.son : 0; evvelMenbe = varMi ? `${sir(il - 1)} ilin son qalığı` : '';
   }
@@ -6277,9 +6281,10 @@ function bankOdenisObj(g, iban, payerIban) {
 }
 const BANK_TEST_IBAN = 'AZ28AIIB40060019440185231221';
 // bankdakı hesablar (FACTS Köməkçinin son "bank yoxla" nəticəsi; yoxdursa və ya yenilə — köməkçiyə soruşur)
-async function bankHesablariAl(yenile, ir = () => {}) {
+async function bankHesablariAl(yenile, ir = () => {}, sorus = true) {
   const son = async () => ((await q(sb.from('vergi_tapsiriqlar').select('id,netice,yenilenib').eq('magaza_id', S.magaza.id).eq('nov', 'bank_yoxla').eq('status', 'bitdi').order('id', { ascending: false }).limit(1)).catch(() => []))[0]);
   let t = yenile ? null : await son();
+  if (!t && !sorus) return [];   // səhifə açılanda köməkçiyə avtomatik sorğu göndərmə — yalnız istifadəçi istəyəndə
   if (!t) {
     const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
     const r = await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_yoxla', parametr: {} }).select('id').single());
@@ -6293,7 +6298,7 @@ async function bankHesablariAl(yenile, ir = () => {}) {
     if (!t) { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'Köməkçi cavab vermədi' }).eq('id', r.id)).catch(() => {}); throw new Error('FACTS Köməkçi cavab vermir — kompüterinizdə açıq olduğunu yoxlayın'); }
   }
   // yalnız real hesablar (test mühiti istifadədən çıxarılıb); köhnə nəticədə real hesab yoxdursa — bankdan yenidən soruş
-  if (!yenile && !((t.netice || {}).girisler || []).some(g => g.ok && g.muhit !== 'test')) return bankHesablariAl(true, ir);
+  if (!yenile && !((t.netice || {}).girisler || []).some(g => g.ok && g.muhit !== 'test')) return sorus ? bankHesablariAl(true, ir) : [];
   return ((t.netice || {}).girisler || []).filter(g => g.ok && g.muhit !== 'test').flatMap(g => (g.hesablar || []).map(h => ({ ...h, muhit: g.muhit, ad: g.ad }))).filter(h => String(h.valyuta).toUpperCase() === 'AZN');
 }
 const bankSecimHtml = () => `<div class="bk-blok" style="margin:0 0 8px"><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" name="bk"> <span><b>Bankda köçürmə yarat</b> — FACTS Köməkçi bankda imzasız köçürmə yaradır, siz bankın kabinetində imzalayırsınız</span></label>
@@ -7148,7 +7153,9 @@ async function defterQur(b) {
   gm.filter(x => x.nov === 'idxal').forEach(x => { y(x.tarix, '241', '521.3', num(x.edv), `İdxal ƏDV-si, bəyannamə ${x.beyanname || ''}`, 'Gömrük'); y(x.tarix, '731', '521.3', num(x.rusum) + num(x.diger), `Gömrük rüsumu və yığımlar, bəyannamə ${x.beyanname || ''}`, 'Gömrük'); });
   // aylıq (pərakəndə) satış və satılmış malın maya dəyəri — Mənfəət/Zərər qaydası ilə
   const il1 = +((qm[0] && qm[0].tarix) || today()).slice(0, 4), il2 = +b.slice(0, 4);
-  for (let il = il1; il <= il2; il++) { const M = await mzMelumat(il);
+  // illərin hesablaması bir-birini gözləmədən paralel
+  const MZ_ = await Promise.all(Array.from({ length: Math.max(0, il2 - il1 + 1) }, (_, i) => mzMelumat(il1 + i)));
+  for (let il = il1; il <= il2; il++) { const M = MZ_[il - il1];
     if (il === il1) y(`${il}-01-01`, '205', '343', num(M.evvel), 'Malların ilin əvvəlinə qalığı', 'İlkin qalıqlar');
     M.setir.forEach(x => { const k = x.f.slice(0, 7), t = ayinSonu(x.f), g = num(A['mdss_gelir_' + k]), az = num(A['satis_azad_' + k]);
       y(t, '221', '601', r2(g * 100 / 118) + az, `Pərakəndə satış — ${ayAdi(x.f)}`, 'Aylıq satış'); y(t, '221', '521.1', r2(g * 18 / 118), `Pərakəndə satış üzrə ƏDV — ${ayAdi(x.f)}`, 'Aylıq satış');
