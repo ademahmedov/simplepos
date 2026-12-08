@@ -5668,12 +5668,14 @@ async function pageQaime(params) {
   // e-taxes görünüşü: bütün sütunlar qaimələrlə eyni vaxtda yüklənir
   const xrP = gor === 'tam' ? Promise.all([all(() => { let z = sb.from('qaimeler').select('id,xam').gte('tarix', D.a).lte('tarix', D.b); if (ist) z = z.eq('istiqamet', ist); return z.order('id'); }), ayarlar()]) : null;
   const vz = params.get('o') || '';
+  // status dəyişiklikləri sorğusu əsas siyahı ilə paralel (ardıcıl yox)
+  const sdlP = all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,kontragent,tarix,kohne_status,status,status_deyisib,esas,edv,edvsiz').eq('status_bax', false).order('status_deyisib', { ascending: false })).catch(() => []);
   const [rows0, GM] = await Promise.all([all(() => { let s = sb.from('v_qaimeler').select('*').gte('tarix', D.a).lte('tarix', D.b); if (ist) s = s.eq('istiqamet', ist); return s.order('tarix', { ascending: false }).order('id', { ascending: false }); }), GOZL.qaimeUzre().catch(() => new Map())]);
   const rows = rows0.filter(r => !vz || (vz === 'gozl' ? GM.has(r.id) : vz === 'acik' ? num(r.qaliq) > 0.005 && !GM.has(r.id) : num(r.qaliq) <= 0.005));
   const vzBadge = r => GM.has(r.id) && num(r.qaliq) > 0.005 ? `<span class="badge b-blue">Gözləmədə</span><div class="cell-sub">${fmt(GM.get(r.id).m, 2)} ₼</div>` : odenisBadge(r);
   const sum = (l, k) => l.reduce((a, r) => a + num(r[k]), 0), g = rows.filter(r => r.istiqamet === 'gelen'), d = rows.filter(r => r.istiqamet === 'geden');
   $('.topbar .sub').textContent = `${rows.length} qaimə · gələn ${man(sum(g, 'cem'))} · göndərilən ${man(sum(d, 'cem'))}`;
-  const sdl = await all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,kontragent,tarix,kohne_status,status,status_deyisib,esas,edv,edvsiz').eq('status_bax', false).order('status_deyisib', { ascending: false })).catch(() => []);
+  const sdl = await sdlP;
   const sdHtml = sdl.length ? `<div class="card" style="border-left:4px solid #c0392b;margin-bottom:14px;padding:14px 16px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b>${sdl.length} qaimənin statusu e-taxes-də dəyişib</b>${w ? '<button class="btn sm" id="sdbax">Hamısına baxdım</button>' : ''}</div>
       <table class="t" data-flt="0" style="margin-top:8px"><thead><tr><th>Qaimə</th><th>Kontragent</th><th>Tarix</th><th>Əvvəl</th><th>İndi</th><th>Dəyişdi</th>${w ? '<th></th>' : ''}</tr></thead><tbody>${sdl.map(x => `<tr><td style="white-space:nowrap">${esc(x.seriya || '')} ${esc(x.nomre || '')}</td><td>${esc(qisaAd(x.kontragent))}</td><td>${fd(x.tarix)}</td>
         <td class="muted">${esc(x.kohne_status || '—')}</td><td><b class="${LEGV_RE.test(x.status || '') ? 'neg' : ''}">${esc(x.status || '')}</b></td><td>${fd(String(x.status_deyisib).slice(0, 10))}</td>${w ? `<td><button class="btn sm" data-sdb="${x.id}">Baxdım</button></td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
