@@ -34,16 +34,29 @@ def _dpapi(data, sifrele):
     try: return ctypes.string_at(cix.pbData, cix.cbData)
     finally: k32.LocalFree(cix.pbData)
 
+def _ac(x): return _dpapi(base64.b64decode(x), False).decode()
+def _bagla(x): return base64.b64encode(_dpapi(x.encode(), True)).decode()
+
 def ayar_oxu():
     try:
         with open(AYAR, encoding='utf-8') as f: a = json.load(f)
-        if a.get('r'): a['refresh'] = _dpapi(base64.b64decode(a.pop('r')), False).decode()
-        return a
     except Exception: return {}
+    try:
+        if a.get('r'): a['refresh'] = _ac(a.pop('r'))
+    except Exception: a.pop('r', None)
+    B = []
+    for g in a.get('banklar') or []:
+        try: B.append({**{k: v for k, v in g.items() if k != 's'}, 'sifre': _ac(g['s'])})
+        except Exception: pass
+    a['banklar'] = B
+    return a
 
-def ayar_yaz(a):
-    os.makedirs(QOVLUQ, exist_ok=True); a = dict(a)
-    if a.get('refresh'): a['r'] = base64.b64encode(_dpapi(a.pop('refresh').encode(), True)).decode()
+def ayar_yaz(yeni):
+    """Yalnız verilən sahələri dəyişir (bank girişləri və FACTS girişi bir-birini silmir)."""
+    os.makedirs(QOVLUQ, exist_ok=True); a = ayar_oxu(); a.update(yeni)
+    if a.get('refresh'): a['r'] = _bagla(a.pop('refresh'))
+    else: a.pop('refresh', None)
+    a['banklar'] = [{**{k: v for k, v in g.items() if k != 'sifre'}, 's': _bagla(g['sifre'])} for g in a.get('banklar') or []]
     with open(AYAR, 'w', encoding='utf-8') as f: json.dump(a, f)
 
 
@@ -98,6 +111,7 @@ class App:
         sat = tk.Frame(self.is_q, bg='#f5f6fb'); sat.pack(fill='x')
         self.hal = tk.Label(sat, text='', bg='#f5f6fb', font=('Segoe UI', 11, 'bold'), fg='#1f8a4c'); self.hal.pack(side='left')
         ttk.Button(sat, text='Hesabdan çıx', command=self.cix).pack(side='right')
+        ttk.Button(sat, text='Bank girişləri', command=self.bank_pencere).pack(side='right', padx=(0, 8))
         self.bas_var = tk.BooleanVar(value=os.path.exists(BASLA_FAYL))
         if os.name == 'nt':
             ttk.Checkbutton(self.is_q, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', pady=(8, 0))
@@ -153,9 +167,43 @@ class App:
     def cix(self):
         if not messagebox.askyesno('Hesabdan çıx', 'Köməkçi bu kompüterdə hesabdan çıxsın? Tapşırıqlar icra olunmayacaq.'): return
         self.isleyir = False; self.f.access = self.f.refresh = None
-        try: os.remove(AYAR)
+        try: ayar_yaz({'refresh': None})
         except Exception: pass
         self.giris_goster(self.f.email or '')
+
+    def bank_pencere(self):
+        w = tk.Toplevel(self.r); w.title('Bank girişləri'); w.geometry('560x430'); w.configure(bg='#f5f6fb'); w.transient(self.r); w.grab_set()
+        tk.Label(w, text='Birbank Biznes (Kapital Bank) API girişləri', bg='#f5f6fb', font=('Segoe UI', 12, 'bold')).pack(anchor='w', padx=16, pady=(14, 2))
+        tk.Label(w, text='Şifrələr yalnız bu kompüterdə, Windows tərəfindən şifrələnmiş saxlanır və FACTS-a göndərilmir. '
+                         'Köməkçi bankda köçürməni yalnız YARADIR — imzalamaq sizin özünüzün Birbank Biznesdə işidir.',
+                 bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9), wraplength=520, justify='left').pack(anchor='w', padx=16)
+        lb = tk.Listbox(w, height=5, font=('Segoe UI', 10)); lb.pack(fill='x', padx=16, pady=8)
+        def yenile():
+            lb.delete(0, 'end')
+            for g in ayar_oxu().get('banklar') or []: lb.insert('end', f"{g.get('ad') or 'Birbank'}  ·  {'TEST' if g.get('muhit') == 'test' else 'REAL'}  ·  {g.get('istifadeci')}")
+        yenile()
+        fr = tk.Frame(w, bg='#f5f6fb'); fr.pack(fill='x', padx=16)
+        tk.Label(fr, text='Ad', bg='#f5f6fb').grid(row=0, column=0, sticky='w'); e_ad = ttk.Entry(fr, width=30); e_ad.grid(row=0, column=1, sticky='we', pady=3); e_ad.insert(0, 'Kapital Bank')
+        tk.Label(fr, text='Mühit', bg='#f5f6fb').grid(row=1, column=0, sticky='w')
+        mv = tk.StringVar(value='Test'); ttk.Combobox(fr, textvariable=mv, values=['Test', 'Real'], state='readonly', width=10).grid(row=1, column=1, sticky='w', pady=3)
+        tk.Label(fr, text='İstifadəçi adı', bg='#f5f6fb').grid(row=2, column=0, sticky='w'); e_u = ttk.Entry(fr, width=30); e_u.grid(row=2, column=1, sticky='we', pady=3)
+        tk.Label(fr, text='Şifrə', bg='#f5f6fb').grid(row=3, column=0, sticky='w'); e_p = ttk.Entry(fr, width=30, show='•'); e_p.grid(row=3, column=1, sticky='we', pady=3)
+        def elave():
+            u, pw = e_u.get().strip(), e_p.get()
+            if not u or not pw: return messagebox.showwarning('Bank', 'İstifadəçi adı və şifrəni yazın', parent=w)
+            g = {'ad': e_ad.get().strip() or 'Birbank', 'muhit': 'test' if mv.get() == 'Test' else 'real', 'istifadeci': u, 'sifre': pw}
+            try: V.Birbank(g, self.log).giris()
+            except Exception as x:
+                if not messagebox.askyesno('Bank', f'Giriş yoxlanmadı:\n{x}\n\nYenə də saxlansın?', parent=w): return
+            B = [b for b in ayar_oxu().get('banklar') or [] if not (b.get('istifadeci') == u and b.get('muhit') == g['muhit'])] + [g]
+            ayar_yaz({'banklar': B}); e_p.delete(0, 'end'); yenile(); self.log(f"Bank girişi saxlandı: {g['ad']} ({g['muhit']})")
+        def sil():
+            i = lb.curselection()
+            if not i or not messagebox.askyesno('Bank', 'Seçilmiş giriş bu kompüterdən silinsin?', parent=w): return
+            B = ayar_oxu().get('banklar') or []; B.pop(i[0]); ayar_yaz({'banklar': B}); yenile()
+        bt = tk.Frame(w, bg='#f5f6fb'); bt.pack(fill='x', padx=16, pady=10)
+        ttk.Button(bt, text='Yoxla və saxla', style='B.TButton', command=elave).pack(side='right')
+        ttk.Button(bt, text='Seçiləni sil', command=sil).pack(side='left')
 
     def basla_deyis(self):
         try:
@@ -171,7 +219,7 @@ class App:
 
     # ---------------- arxa plan
     def dovr(self):
-        ic = V.Icraci(self.f, log=self.log, kod_cb=self.kod)
+        ic = V.Icraci(self.f, log=self.log, kod_cb=self.kod, banklar=lambda: ayar_oxu().get('banklar') or [])
         while self.isleyir:
             try:
                 n = ic.bir_dovr()

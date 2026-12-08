@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.1.0'
+VERSIYA = '1.2.0'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -75,6 +75,98 @@ def mesaj_cixar(j, ehtiyat='naməlum xəta'):
         if isinstance(m, dict): m = m.get('az') or m.get('en') or next(iter(m.values()), None)
         if m: return str(m)
     return ehtiyat
+
+
+# ---------------------------------------------------------------- Birbank Biznes (Kapital Bank) B2B API
+BIRBANK = {'test': 'https://pre-my.birbank.business', 'real': 'https://my.birbank.business'}
+
+
+def _sade(x, d=0):
+    """Cavabı jurnal/FACTS üçün qısaldır (iç-içə böyük obyektlər kəsilir)."""
+    if isinstance(x, dict): return {k: _sade(v, d + 1) for k, v in list(x.items())[:40]} if d < 4 else '…'
+    if isinstance(x, list): return [_sade(v, d + 1) for v in x[:50]] if d < 4 else '…'
+    return x
+
+
+def _ilk_siyahi(j):
+    if isinstance(j, list): return j
+    if isinstance(j, dict):
+        for v in j.values():
+            r = _ilk_siyahi(v)
+            if r: return r
+    return []
+
+
+class Birbank:
+    """Köçürmə yalnız YARADILIR — imzalamaq/təsdiqləmək istifadəçinin özü tərəfindən Birbank Biznesdə edilir."""
+
+    def __init__(self, giris, log=print):
+        self.g = giris; self.muhit = giris.get('muhit') or 'test'
+        self.h = Http(BIRBANK[self.muhit]); self.log = log; self.token = None; self._hesab = None
+
+    def _xeta(self, ne, kod, j, b=None):
+        m = None
+        if isinstance(j, dict):
+            r = j.get('response') if isinstance(j.get('response'), dict) else {}
+            m = r.get('message') or j.get('message') or j.get('error') or j.get('detail') or j.get('title')
+            if isinstance(j.get('errors'), (list, dict)): m = f"{m or ''} {json.dumps(j['errors'], ensure_ascii=False)[:400]}".strip()
+        if not m and b: m = b[:300]
+        return Xeta(f"Birbank ({self.g.get('ad') or self.muhit}): {ne} alınmadı — {m or 'HTTP ' + str(kod)} [HTTP {kod}]")
+
+    def giris(self):
+        kod, hd, j = self.h.sorgu('POST', '/api/b2b/login', {'username': self.g['istifadeci'], 'password': self.g['sifre']})
+        rd = (j or {}).get('responseData') if isinstance(j, dict) else None
+        if kod >= 400 or not isinstance(rd, dict) or not rd.get('jwttoken'):
+            if kod in (400, 401, 403): raise Xeta(f"Birbank ({self.g.get('ad') or self.muhit}): istifadəçi adı və ya şifrə qəbul olunmadı [HTTP {kod}]")
+            raise self._xeta('giriş', kod, j)
+        self.token = rd['jwttoken']
+        u = rd.get('userInfo') or {}
+        self.log(f"Birbank {self.muhit}: daxil olundu ({(u.get('chatData') or {}).get('clientData', {}).get('company') or u.get('name') or ''})")
+
+    def _s(self, metod, yol, json_=None, ne='sorğu'):
+        if not self.token: self.giris()
+        for c in range(2):
+            kod, hd, b = self.h.sorgu(metod, yol, json_, {'Authorization': 'Bearer ' + self.token}, xam=True)
+            try: j = json.loads(b.decode('utf-8')) if b else None
+            except Exception: j = None
+            if kod == 401 and c == 0: self.giris(); continue
+            if kod >= 400: raise self._xeta(ne, kod, j, b.decode('utf-8', 'replace') if b else None)
+            return j
+        raise self._xeta(ne, 401, None)
+
+    def hesablar(self):
+        if self._hesab is None:
+            L = _ilk_siyahi(self._s('GET', '/b2b/accounts/portal/v1', ne='hesablar'))
+            self._hesab = []
+            for x in L:
+                if not isinstance(x, dict): continue
+                iban = next((str(v) for k, v in x.items() if 'iban' in k.lower() and v), '')
+                val = next((str(v) for k, v in x.items() if k.lower() in ('currency', 'currencycode', 'ccy', 'valyuta') and v), '')
+                if isinstance(x.get('currency'), dict): val = x['currency'].get('code') or x['currency'].get('name') or val
+                qal = next((v for k, v in x.items() if 'balance' in k.lower() and isinstance(v, (int, float))), None)
+                self._hesab.append({'iban': iban.replace(' ', '').upper(), 'valyuta': val, 'qaliq': qal, 'xam': _sade(x)})
+        return self._hesab
+
+    def bank_id(self, iban):
+        j = self._s('GET', '/b2b/dictionaries/portal/v1/banks?iban=' + urllib.parse.quote(iban), ne='alanın bankı')
+        L = (j or {}).get('banks') if isinstance(j, dict) else _ilk_siyahi(j)
+        if not L: raise Xeta(f'Birbank: {iban} IBAN-ına görə bank tapılmadı — IBAN-ı yoxlayın')
+        return L[0]['id']
+
+    def kocurme(self, transfer_no, payer_iban, mebleg, teyinat, alan, budce_kod=None, budce_sev=None):
+        body = {'transferNo': transfer_no, 'payer': {'iban': payer_iban}, 'amount': round(float(mebleg), 2), 'description': teyinat[:140],
+                'payee': {'bank': {'id': self.bank_id(alan['iban'])}, 'iban': alan['iban'], 'name': alan['ad'][:100], 'tin': alan['voen']}}
+        if budce_kod: body['budgetCode'] = budce_kod
+        if budce_sev: body['budgetLevel'] = budce_sev
+        return self._s('POST', '/b2b/transfers/portal/v1/national-currency/inland', body, ne='köçürmə') or {}
+
+    def edv(self, ana_no, mebleg, teyinat=None):
+        body = {'parentTransferNo': ana_no, 'amount': round(float(mebleg), 2)}
+        if teyinat: body['purpose'] = teyinat[:140]
+        return self._s('POST', '/b2b/transfers/portal/v1/vat', body, ne='ƏDV köçürməsi') or {}
+
+    def status(self, tid):
+        return self._s('GET', f'/b2b/transfers/portal/v1/{tid}', ne='köçürmə statusu')
 
 
 # ---------------------------------------------------------------- e-taxes
@@ -279,8 +371,9 @@ class Facts:
 
 # ---------------------------------------------------------------- tapşırıq icrası
 class Icraci:
-    def __init__(self, facts, vergi_baza=VERGI, log=print, kod_cb=None):
+    def __init__(self, facts, vergi_baza=VERGI, log=print, kod_cb=None, banklar=None):
         self.f = facts; self.vb = vergi_baza; self.log = log; self.sess = {}   # uid → Vergi
+        self.banklar = banklar or (lambda: [])   # köməkçidə saxlanmış bank girişləri (şifrələr yalnız bu kompüterdə)
         self.kod_cb = kod_cb or (lambda k, voen: None)
 
     def bir_dovr(self):
@@ -292,6 +385,7 @@ class Icraci:
             if not self.f.yaz(t['id'], {'status': 'isleyir', 'parametr': p, 'mesaj': 'Köməkçi işə başladı'}, sert='gozleyir'): continue
             n += 1
             try:
+                if t['nov'].startswith('bank_'): self._bank(t, p); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
@@ -301,6 +395,61 @@ class Icraci:
             except Exception as e:  # gözlənilməz
                 self.log(f"Tapşırıq #{t['id']}: gözlənilməz xəta {e!r}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': f'Gözlənilməz xəta: {e}', 'kod': None})
         return n
+
+    # ---------------- bank
+    def _bank_girisleri(self, muhit=None):
+        G = [g for g in self.banklar() if not muhit or g.get('muhit') == muhit]
+        if not G: raise Xeta('Köməkçidə ' + ({'test': 'test ', 'real': 'real '}.get(muhit, '')) + 'bank girişi yoxdur — köməkçi pəncərəsində "Bank girişləri" düyməsi ilə əlavə edin')
+        return [Birbank(g, self.log) for g in G]
+
+    def _bank(self, t, p):
+        if t['nov'] == 'bank_yoxla':
+            N = []
+            for b in self._bank_girisleri():
+                try: N.append({'ad': b.g.get('ad'), 'muhit': b.muhit, 'ok': True, 'hesablar': [{k: x[k] for k in ('iban', 'valyuta', 'qaliq')} for x in b.hesablar()]})
+                except Xeta as e: N.append({'ad': b.g.get('ad'), 'muhit': b.muhit, 'ok': False, 'xeta': str(e)})
+            ok = sum(1 for x in N if x['ok'])
+            self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'netice': {'girisler': N}, 'kod': None,
+                                 'mesaj': f'{ok} bank girişi işləyir' + (f', {len(N) - ok} işləmir' if ok < len(N) else '') if ok else N[0]['xeta']})
+            return
+        if t['nov'] == 'bank_status':
+            S = []
+            B = {b.muhit: b for b in self._bank_girisleri()}
+            for x in p.get('kocurmeler') or []:
+                b = B.get(x.get('muhit') or 'real') or next(iter(B.values()))
+                try: S.append({**x, 'cavab': _sade(b.status(x['id'])), 'ok': True})
+                except Xeta as e: S.append({**x, 'ok': False, 'xeta': str(e)})
+            self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} köçürmənin statusu oxundu', 'kod': None})
+            return
+        if t['nov'] != 'bank_kocurme': raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
+        test = bool(p.get('test')); B = self._bank_girisleri('test' if test else 'real')
+        O = p.get('odenisler') or []; N = []
+        for i, o in enumerate(O, 1):
+            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda köçürmə yaradılır {i}/{len(O)}: {o['alan']['ad']}", 'kod': None})
+            try:
+                # ödəyən hesab: hansı girişə aiddirsə, o girişlə; test rejimində test girişinin ilk AZN hesabı
+                b, iban = None, str(o.get('payer_iban') or '').replace(' ', '').upper()
+                for bb in B:
+                    H = bb.hesablar()
+                    if test:
+                        h = next((x for x in H if 'AZN' in str(x['valyuta']).upper() or x['iban'][4:8] == 'AIIB'), None)
+                        if h: b, iban = bb, h['iban']; break
+                    elif any(x['iban'] == iban for x in H): b = bb; break
+                if not b: raise Xeta(f'{iban or "Ödəyən hesab"} bu kompüterdəki heç bir Birbank girişinə aid deyil')
+                no = o.get('no') or f"FACTS{t['id']}N{i}"
+                r = b.kocurme(no, iban, o['mebleg'], o['teyinat'], o['alan'], o.get('budce_kod'), o.get('budce_sev'))
+                x = {'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'edv': o.get('edv') or 0, 'no': no, 'id': r.get('id'), 'processKey': r.get('processKey'), 'muhit': b.muhit, 'payer_iban': iban, 'ok': True}
+                if float(o.get('edv') or 0) > 0:
+                    try: e = b.edv(no, o['edv'], o.get('edv_teyinat')); x['edv_id'] = e.get('id')
+                    except Xeta as e: x['edv_xeta'] = str(e)
+                N.append(x)
+            except Xeta as e:
+                N.append({'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'ok': False, 'xeta': str(e)}); self.log(str(e))
+        ok = sum(1 for x in N if x['ok'])
+        msj = (f'{ok} köçürmə bankda yaradıldı — Birbank Biznesdə yoxlayıb imzalayın' if ok else 'Köçürmə yaradılmadı') + (f' · {len(N) - ok} alınmadı' if 0 < ok < len(N) else '')
+        if any(x.get('edv_xeta') for x in N): msj += ' · ƏDV hissəsi bəzilərində yaradılmadı (nəticəyə baxın)'
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'netice': {'kocurmeler': N, 'test': test}, 'mesaj': msj if ok else (N[0].get('xeta') if N else msj), 'kod': None})
+        self.log(f"Tapşırıq #{t['id']}: {msj}")
 
     def _gelen(self, t, p, v):
         self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Gələn qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
