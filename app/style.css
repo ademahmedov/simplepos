@@ -1746,3 +1746,10 @@ html[data-tema="gece"] body:has(.shell) .lg-ust{backdrop-filter:none!important;-
 /* başlıq sətri hər səhifədə eyni: başlıq yuxarıda, düymələr/seçimlər həmişə altında, soldan — enindən asılı olaraq yerini dəyişmir */
 body:has(.shell) .topbar>div:first-child{flex:1 1 100%}
 body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
+
+/* köməkçi nişanı telefonda ekrandan çıxmasın: kiçilt/böyüt düymələri həmişə görünsün */
+@media (max-width:700px){
+  #km-nisan{left:10px!important;right:10px;max-width:none!important;width:auto;bottom:74px!important;box-sizing:border-box;overflow-wrap:anywhere}
+  #km-nisan *{min-width:0}
+  #km-nisan [data-kmhal]{font-size:18px!important;padding:2px 10px!important}
+}
