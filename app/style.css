@@ -1731,3 +1731,9 @@ html[data-tema="suse"] body:has(.shell) .mq-kagiz{background:#fff!important}
 /* cədvəllər və səhifə məzmunu yerindən hərəkət etməsin (klik səhv sətirə düşməsin) — yalnız qısa solğunluqdan açılma */
 @keyframes npFade{from{opacity:.35}to{opacity:1}}
 html:not([data-tema="klassik"]) body:has(.shell) .tbl-wrap,html:not([data-tema="klassik"]) body:has(.shell) #page>.card,html:not([data-tema="klassik"]) body:has(.shell) #page>*{animation:npFade .18s ease-out both}
+/* sürüşdürmə axıcılığı: sabit (fixed) fon hər kadrda yenidən çəkilirdi — fon ayrıca, ekrana bərkidilmiş qatda */
+html[data-tema] body:has(.shell){background-attachment:scroll!important}
+html[data-tema] body:has(.shell)::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:inherit;background-attachment:scroll!important;transform:translateZ(0);will-change:transform}
+/* yapışqan üst zolaqda bulanıqlıq (blur) sürüşdürərkən çox güc aparır — sadə, demək olar ki, qeyri-şəffaf fon */
+html[data-tema="gunduz"] body:has(.shell) .lg-ust{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,.97)!important}
+html[data-tema="gece"] body:has(.shell) .lg-ust{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(9,10,26,.97)!important}
