@@ -1742,3 +1742,7 @@ html[data-tema="gece"] body:has(.shell) .lg-ust{backdrop-filter:none!important;-
 .tbl-wrap.tw-acik > table.t > thead th{top:var(--ust-h,0px)}
 .tbl-wrap.tw-acik > table.t > thead tr:first-child th:first-child{border-top-left-radius:var(--radius,12px)}
 .tbl-wrap.tw-acik > table.t > thead tr:first-child th:last-child{border-top-right-radius:var(--radius,12px)}
+
+/* başlıq sətri hər səhifədə eyni: başlıq yuxarıda, düymələr/seçimlər həmişə altında, soldan — enindən asılı olaraq yerini dəyişmir */
+body:has(.shell) .topbar>div:first-child{flex:1 1 100%}
+body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
