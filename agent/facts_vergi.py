@@ -99,7 +99,11 @@ def ozunu_yenile(link, log):
     # yeni proqram köhnənin müvəqqəti qovluğuna (_MEI…, Tcl/Tk) bağlı qalmasın — təmiz mühitlə, müstəqil proses kimi başlasın
     env = {k: v for k, v in os.environ.items() if not (k.startswith('_MEI') or k.startswith('_PYI') or k in ('TCL_LIBRARY', 'TK_LIBRARY', 'TIX_LIBRARY', 'PYTHONHOME', 'PYTHONPATH'))}
     env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
-    subprocess.Popen([exe, '--yenilendi'], close_fds=True, env=env, cwd=os.path.dirname(exe), creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | NEW_PROCESS_GROUP
+    # 2 saniyə sonra (köhnə proses tam bağlananda) yenisini Windows Explorer açır — Explorer-in öz təmiz mühiti ilə, sanki siz iki dəfə kliklədiniz
+    try:
+        subprocess.Popen(f'cmd /c ping -n 3 127.0.0.1 >nul & explorer.exe "{exe}"', close_fds=True, env=env, cwd=os.path.dirname(exe), creationflags=0x00000008 | 0x00000200 | 0x08000000)
+    except Exception:
+        subprocess.Popen([exe, '--yenilendi'], close_fds=True, env=env, cwd=os.path.dirname(exe), creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | NEW_PROCESS_GROUP
     log('Yeni versiya quruldu, köməkçi yenidən açılır…')
 
 
