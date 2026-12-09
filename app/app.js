@@ -1175,8 +1175,8 @@ async function pageMalK() {
   const L = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
   if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; $('#mkvg').onclick = () => vergidenMallar(L); }
-  $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th><th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
-    <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw" style="${x.kod && !kodVar(x.kod) ? 'color:#c0392b;font-weight:600' : ''}" title="${x.kod && !kodVar(x.kod) ? 'Bu kod e-qaimə siyahısında yoxdur' : ''}">${esc(x.kod || '')}${KODLAR && x.kod && KODLAR.g.has(malKodu(x.kod)) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td><td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
+  $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th>${L.some(x => x.maya != null) ? '<th class="n">Maya dəyəri</th>' : ''}<th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
+    <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw" style="${x.kod && !kodVar(x.kod) ? 'color:#c0392b;font-weight:600' : ''}" title="${x.kod && !kodVar(x.kod) ? 'Bu kod e-qaimə siyahısında yoxdur' : ''}">${esc(x.kod || '')}${KODLAR && x.kod && KODLAR.g.has(malKodu(x.kod)) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td>${esc(x.ad)}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td>${L.some(z => z.maya != null) ? `<td class="n" title="${x.maya_tarix ? 'Gömrük: ' + fd(x.maya_tarix) : ''}">${x.maya != null ? fmt(x.maya, 2) : ''}</td>` : ''}<td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">"Import" və ya "Yeni mal" ilə əlavə edin.</div></div>`;
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
 }
@@ -1189,6 +1189,7 @@ function malForm(x, sonra) {
     <div class="row3"><div class="field"><label class="f">ƏDV</label><select class="in" name="edv">${EDV_NOV.map(([k, t]) => `<option value="${k}" ${(x ? x.edv : '18') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Aksiz dərəcəsi, %</label><input class="in" name="aksiz" inputmode="decimal" value="${x && num(x.aksiz) ? num(x.aksiz) : ''}"></div>
       <div class="field"><label class="f">Barkod (GTIN)</label><input class="in" name="barkod" value="${esc(x ? x.barkod || '' : '')}"></div></div>
+    <div class="row3"><div class="field"><label class="f">Maya dəyəri (vahid)</label><input class="in" name="maya" inputmode="decimal" value="${x && x.maya != null ? deqiq(x.maya) : ''}">${x && x.maya_tarix ? `<div class="cell-sub">Gömrük bəyannaməsindən, ${fd(x.maya_tarix)}</div>` : ''}</div></div>
     ${x ? `<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="aktiv" ${x.aktiv ? 'checked' : ''}> Aktivdir (qaimədə seçilir)</label>` : ''}</form>`,
     `${x ? '<button class="btn danger" id="msil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="mok">Yadda saxla</button>`);
   const f = $('#mf', m);
@@ -1198,7 +1199,7 @@ function malForm(x, sonra) {
     await kodlarYukle().catch(() => null);
     if (f.kod.value.trim() && !kodVar(f.kod.value)) { toast('Bu mal kodu e-qaimə mal kodları siyahısında yoxdur — 🔍 ilə adla axtarın', 6000); f.kod.focus(); return; }
     if (f.barkod.value.trim() && !gtinDuz(f.barkod.value)) { toast('Barkod (GTIN) səhvdir — rəqəmləri yoxlayın', 5000); f.barkod.focus(); return; }
-    const v = { ad: f.ad.value.trim(), kod: malKodu(f.kod.value) || null, olcu: f.olcu.value.trim() || 'ədəd', qiymet: deqiq(f.qiymet.value) || '0', edv: f.edv.value, aksiz: num(f.aksiz.value) || 0, barkod: f.barkod.value.trim() || null, ...(x ? { aktiv: f.aktiv.checked } : {}) };
+    const v = { ad: f.ad.value.trim(), kod: malKodu(f.kod.value) || null, olcu: f.olcu.value.trim() || 'ədəd', qiymet: deqiq(f.qiymet.value) || '0', edv: f.edv.value, aksiz: num(f.aksiz.value) || 0, barkod: f.barkod.value.trim() || null, maya: f.maya.value.trim() ? deqiq(f.maya.value) : null, ...(x ? { aktiv: f.aktiv.checked } : {}) };
     try { const r = x ? await q(sb.from('mal_kataloq').update(v).eq('id', x.id).select().single()) : await q(sb.from('mal_kataloq').insert(v).select().single());
       closeModal(); toast('Yadda saxlanıldı'); if (sonra) sonra(r); else refresh(); } catch (er) { fail(/duplicate|unique/i.test(er.message || '') ? new Error('Bu adda mal artıq var') : er); }
   };
@@ -2872,10 +2873,11 @@ function gomrukForm(nov, r) {
       <div class="field"><label class="f">Digər gömrük yığımları</label><input class="in" type="number" step="0.01" min="0" name="d" value="${r ? r.diger : ''}"></div></div>
     <div class="field"><label class="f">Qeyd</label><input class="in" name="q" value="${esc(r && r.qeyd || '')}"></div></form>
     ${r && r.odenisler && Object.keys(r.odenisler).length ? `<div class="cell-sub" style="margin-top:4px">Ödənişlər (kod — məbləğ): ${Object.entries(r.odenisler).map(([k, v]) => `<b>${esc(k)}</b> ${fmt(v, 2)}${GB_KOD[k] ? ` (${GB_KOD[k]})` : ''}`).join(' · ')}</div>` : ''}
-    ${r && (r.mallar || []).length ? `<div class="tbl-wrap" style="margin-top:12px;max-height:260px;box-shadow:none"><table class="t"><thead><tr><th>Kod</th><th>Mal</th><th class="n">Miqdar</th><th class="n">İnvoys</th><th class="n">Gömrük dəyəri</th></tr></thead>
-      <tbody>${r.mallar.map(x => `<tr><td>${esc(x.kod || '')}</td><td>${esc(x.az || x.ad || '')}${x.az && x.ad ? `<div class="cell-sub">${esc(x.ad)}</div>` : ''}</td><td class="n">${x.miqdar != null ? fmt(x.miqdar, 2) + ' ' + esc(x.vahid || '') : ''}</td><td class="n">${x.invoys != null ? fmt(x.invoys, 2) : ''}</td><td class="n">${x.gomruk_deyeri != null ? fmt(x.gomruk_deyeri, 2) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`,
-    `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
+    ${r && (r.mallar || []).length ? `<div class="tbl-wrap" style="margin-top:12px;max-height:260px;box-shadow:none">${gbMalCedvel(r.mallar, r.valyuta)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="cell-sub">Maya = invoys (AZN) + rüsum + yığımlar. ƏDV əvəzləşdirildiyi üçün mayaya daxil deyil.</span><button type="button" class="btn sm" id="gmk">${ico('plus')}Malları kataloqa yaz</button></div>` : ''}`,
+    `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, !!(r && (r.mallar || []).length));
   const f = $('#gf', m);
+  if ($('#gmk', m)) $('#gmk', m).onclick = async () => { try { const [a, b] = await gbKataloqa(r.mallar, r.tarix); toast(`Kataloq: ${a} yeni mal, ${b} mal yeniləndi (maya dəyəri ilə)`, 5000); } catch (er) { fail(er); } };
   const gd = () => { if (f.mv.value && f.mz.value) f.gd.value = r2(num(f.mv.value) * num(f.mz.value)); };
   f.mv.oninput = gd; f.mz.oninput = gd;
   if ($('#g18', m)) $('#g18', m).onclick = e => { e.preventDefault(); f.e.value = r2((num(f.gd.value) + num(f.ru.value)) * 0.18); };
@@ -3030,16 +3032,30 @@ function gbTehlil(sehifeler) {
     if (/İnvoys dəyəri/.test(x)) { const q = x.match(/İnvoys dəyəri\s*\|?\s*([\d ]+,\d{2})/); if (q) o.invoys = ed(q[1]); }
     if (/^Malın təsviri/.test(x) && !o.ad) o.ad = x.replace(/^Malın təsviri\s*\|?\s*/, '').split(' | ')[0].trim();
   }
-  // malın gömrük dəyəri invoys mövqelərinə invoys dəyərinə görə bölünür
-  const mallar = [...new Set(Q.map(o => o.mal))];
-  mallar.forEach(n => { const A = Q.filter(o => o.mal === n), c = A.reduce((s, o) => s + (o.invoys || 0), 0), g = gd[n];
-    A.forEach(o => { o.az = azAd[n - 1] || null; if (g != null) o.gomruk_deyeri = +(c ? g * (o.invoys || 0) / c : g / A.length).toFixed(2); }); });
-  R.mallar = Q; R.gomruk_deyeri = +Object.values(gd).reduce((s, v) => s + v, 0).toFixed(2); R.mal_say = Object.keys(gd).length || mallar.length;
-  R.rusum = R.odenisler['20'] || 0; R.edv = R.odenisler['32'] || 0;
+  // hər malın hesablama qutuları (47-ci qrafa): "20 | əsas | dərəcə | məbləğ" — 20 rüsum (əsası gömrük dəyəridir), 32 ƏDV. Sıra = malların sırası
+  const qutu = { '20': [], '32': [] };
+  L.flat().forEach(x => { for (const m of x.matchAll(/(?:^|\| )(20|32) \| ([\d ]+,\d{2}) \| (?:(?:[\d.,]+ ?%|[\d.,]+ AZN|) \| )?(-?[\d ]+,\d{2})(?= \| 01|$| \|)/g)) qutu[m[1]].push({ esas: ed(m[2]), mebleg: ed(m[3]) }); });
+  const mallar = [...new Set(Q.map(o => o.mal))].sort((a, b) => a - b), ms = mallar.length || Object.keys(gd).length;
+  const QT = k => qutu[k].length === ms ? qutu[k] : null, q20 = QT('20'), q32 = QT('32');
+  // malın gömrük dəyəri: rüsum qutusunun əsası (yoxdursa qoşma vərəqdəki dəyər)
+  const GD = {}, RU = {}, ED = {}; mallar.forEach((n, i) => { GD[n] = q20 ? q20[i].esas : gd[n]; RU[n] = q20 ? q20[i].mebleg : null; ED[n] = q32 ? q32[i].mebleg : null; });
+  R.gomruk_deyeri = +mallar.reduce((s, n) => s + (GD[n] || 0), 0).toFixed(2) || +Object.values(gd).reduce((s, v) => s + v, 0).toFixed(2);
+  R.mal_say = ms; R.rusum = R.odenisler['20'] || 0; R.edv = R.odenisler['32'] || 0;
   R.diger = +Object.entries(R.odenisler).filter(([k]) => k !== '20' && k !== '32').reduce((s, [, v]) => s + v, 0).toFixed(2);
+  // maya dəyəri: invoys (AZN) + rüsum + ƏDV olmayan yığımlar (02, 19, 75…). ƏDV-lər (32, 85) əvəzləşdirilir — mayaya girmir
+  const EDV_KOD = new Set(['32', '85']), yigim = Object.entries(R.odenisler).filter(([k]) => k !== '20' && !EDV_KOD.has(k)).reduce((s, [, v]) => s + v, 0);
+  const gdCem = mallar.reduce((s, n) => s + (GD[n] || 0), 0), rusumYox = !q20, edvYox = !q32;
+  mallar.forEach(n => { const A = Q.filter(o => o.mal === n), c = A.reduce((s, o) => s + (o.invoys || 0), 0), pay = o => c ? (o.invoys || 0) / c : 1 / A.length;
+    const ru = RU[n] != null ? RU[n] : (rusumYox && gdCem ? R.rusum * (GD[n] || 0) / gdCem : 0), e = ED[n] != null ? ED[n] : (edvYox && gdCem ? R.edv * (GD[n] || 0) / gdCem : 0), yg = gdCem ? yigim * (GD[n] || 0) / gdCem : 0;
+    A.forEach(o => { const p = pay(o); o.az = azAd[n - 1] || null;
+      if (GD[n] != null) o.gomruk_deyeri = +(GD[n] * p).toFixed(2);
+      o.invoys_azn = o.invoys != null && R.mezenne ? +(o.invoys * R.mezenne).toFixed(2) : null;
+      o.rusum = +(ru * p).toFixed(2); o.edv = +(e * p).toFixed(2); o.yigim = +(yg * p).toFixed(2);
+      o.maya = +(((o.invoys_azn != null ? o.invoys_azn : o.gomruk_deyeri || 0)) + o.rusum + o.yigim).toFixed(2);
+      o.vahid_maya = o.miqdar ? +(o.maya / o.miqdar).toFixed(4) : null; }); });
+  R.mallar = Q;
   return R;
 }
-
 // Faylın mətni: PDF (pdf.js ilə, sətir-sətir) və ya adi mətn
 async function faylMetni(fl) {
   if (!/\.pdf$/i.test(fl.name) && fl.type !== 'application/pdf') return await fl.text();
@@ -6441,6 +6457,32 @@ async function kmNisan() {
     b.disabled = true; try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) kmNisan(); });
+// bəyannamənin mal sətirləri: invoys, gömrük dəyəri, rüsum, ƏDV, yığım, maya
+function gbMalCedvel(M, val) {
+  const c = k => M.reduce((s, x) => s + num(x[k]), 0);
+  return `<div class="tbl-wrap" style="margin-top:12px;max-height:300px;box-shadow:none"><table class="t"><thead><tr><th>Mal</th><th class="n">Miqdar</th><th class="n">İnvoys${val ? ' (' + esc(val) + ')' : ''}</th><th class="n">İnvoys (AZN)</th><th class="n">Gömrük dəyəri</th><th class="n">Rüsum</th><th class="n">ƏDV</th><th class="n">Yığım</th><th class="n">Maya</th><th class="n">Vahid maya</th></tr></thead>
+    <tbody>${M.map(x => `<tr><td>${esc(x.az || x.ad || '')}<div class="cell-sub">${esc(x.kod || '')}${x.az && x.ad ? ' · ' + esc(x.ad) : ''}</div></td><td class="n nw">${x.miqdar != null ? fmt(x.miqdar, 2) + ' ' + esc(x.vahid || '') : ''}</td>
+      <td class="n">${x.invoys != null ? fmt(x.invoys, 2) : ''}</td><td class="n">${x.invoys_azn != null ? fmt(x.invoys_azn, 2) : ''}</td><td class="n">${x.gomruk_deyeri != null ? fmt(x.gomruk_deyeri, 2) : ''}</td>
+      <td class="n">${fmt(x.rusum || 0, 2)}</td><td class="n">${fmt(x.edv || 0, 2)}</td><td class="n">${fmt(x.yigim || 0, 2)}</td><td class="n"><b>${fmt(x.maya || 0, 2)}</b></td><td class="n">${x.vahid_maya != null ? fmt(x.vahid_maya, 4) : ''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>${M.length} sətir</td><td></td><td class="n">${fmt(c('invoys'), 2)}</td><td class="n">${fmt(c('invoys_azn'), 2)}</td><td class="n">${fmt(c('gomruk_deyeri'), 2)}</td><td class="n">${fmt(c('rusum'), 2)}</td><td class="n">${fmt(c('edv'), 2)}</td><td class="n">${fmt(c('yigim'), 2)}</td><td class="n">${fmt(c('maya'), 2)}</td><td></td></tr></tfoot></table>`;
+}
+// gömrük malları → Mal kataloqu (maya dəyəri ilə; satış qiymətinə toxunulmur)
+async function gbKataloqa(M, tarix) {
+  await kodlarYukle().catch(() => null);
+  const var_ = await all(() => sb.from('mal_kataloq').select('id,ad').order('id')), V = new Map(var_.map(x => [azLow(x.ad), x.id]));
+  const say = {}; M.forEach(x => { const k = azLow(x.az || x.ad || ''); say[k] = (say[k] || 0) + 1; });
+  const olcu = v => ({ 'əd': 'ədəd', 'ed': 'ədəd', 'kq': 'kq', 'kg': 'kq', 'm': 'm', 'm2': 'm2', 'm3': 'm3', 'l': 'litr', 'dəst': 'dəst' }[String(v || '').toLowerCase()] || v || 'ədəd');
+  let yeni = 0, yen = 0;
+  for (const x of M) {
+    const az = (x.az || '').trim(), en = (x.ad || '').trim(), ad = (az && say[azLow(az)] > 1 && en ? `${az} (${en})` : az || en).slice(0, 200); if (!ad) continue;
+    const v = { maya: x.vahid_maya != null ? String(x.vahid_maya) : null, maya_tarix: tarix || null, olcu: olcu(x.vahid) };
+    const kod = malKodu(x.kod || ''); if (kod && kodVar(kod)) v.kod = kod;
+    const id = V.get(azLow(ad));
+    if (id) { await q(sb.from('mal_kataloq').update(v).eq('id', id)); yen++; }
+    else { const r_ = await q(sb.from('mal_kataloq').insert({ ad, qiymet: '0', edv: '18', ...v }).select('id').single()); V.set(azLow(ad), r_.id); yeni++; }
+  }
+  S.cache = {}; return [yeni, yen];
+}
 const GB_KOD = { '20': 'gömrük rüsumu', '32': 'ƏDV', '85': 'xidmət haqqının ƏDV-si' };
 // Gömrükdən gətir: köməkçi e.customs.gov.az-dan dövrdəki bəyannamələrin PDF-lərini gətirir
 async function gomrukdenAl() {
@@ -6480,6 +6522,7 @@ async function gomrukIdxal(tid) {
       return `<tr><td>${ok ? `<input type="checkbox" data-gi="${i}" checked>` : ''}</td><td>${fd(z.x.tarix)}</td><td>${esc(z.x.nomre || '')}</td><td>${nov(z.x) === 'ixrac' ? 'İxrac' : 'İdxal'}</td><td>${esc((z.x.siyahi || {}).gonderen || '')}</td>
         ${z.xeta ? `<td colspan="6" class="neg">Oxunmadı: ${esc(z.xeta)}</td>` : `<td class="n">${(g.mallar || []).length}</td><td class="n">${fmt(g.gomruk_deyeri, 2)}</td><td class="n">${fmt(g.rusum, 2)}</td><td class="n">${fmt(g.edv, 2)}</td><td class="n">${fmt(g.diger, 2)}</td>
         <td class="n">${g.cem != null ? fmt(g.cem, 2) : '—'}${uy === false ? ' <span class="badge b-amber" title="Ödənişlərin cəmi bəyannamədəki cəmlə düz gəlmir">yoxla</span>' : ''}</td>`}</tr>`; }).join('')}</tbody></table></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gixk" checked> Malları <b>Mal kataloquna</b> da yaz (vahid maya dəyəri ilə)</label>
     <div class="cell-sub" style="margin-top:8px">${R.some(z => var_.has(z.x.gb_id)) ? 'İşarəsiz sətirlər artıq yazılıb. ' : ''}Mallar və ödəniş kodları bəyannamənin içində saxlanır — "Gömrük" siyahısında sətrə basıb baxa bilərsiniz.</div>`;
   $('#gixh', m).onchange = e => $$('[data-gi]', m).forEach(c => c.checked = e.target.checked);
   $('#gixok', m).disabled = false;
@@ -6489,9 +6532,11 @@ async function gomrukIdxal(tid) {
       if (sec.length) await q(sb.from('gomruk').insert(sec.map(({ x, g }) => ({ nov: nov(x), tarix: x.tarix || today(), beyanname: x.nomre, terefdas: (x.siyahi || {}).gonderen || null, valyuta: g.valyuta || 'USD',
         mebleg_valyuta: g.faktura != null ? r2(g.faktura) : null, mezenne: g.mezenne || null, gomruk_deyeri: r2(g.gomruk_deyeri || 0), rusum: r2(g.rusum || 0), edv: r2(g.edv || 0), diger: r2(g.diger || 0),
         qeyd: (x.siyahi || {}).broker ? 'Təmsilçi: ' + x.siyahi.broker : null, gb_id: x.gb_id, mallar: g.mallar || [], odenisler: g.odenisler || {} }))));
+      let kt = '';
+      if ($('#gixk', m).checked && sec.length) { let a = 0, b = 0; for (const { x, g } of [...sec].sort((p, q_) => String(p.x.tarix).localeCompare(String(q_.x.tarix)))) { const [y, z] = await gbKataloqa(g.mallar || [], x.tarix); a += y; b += z; } kt = ` · kataloq: ${a} yeni, ${b} yeniləndi`; }
       await q(sb.from('gomruk_fayllar').update({ idxal: true }).in('id', R.filter(z => !z.xeta).map(z => z.x.id)));
       if (tid) await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', tid)).catch(() => {});
-      closeModal(); toast(`${sec.length} bəyannamə "Gömrük"-ə yazıldı`, 5000); S.cache = {}; refresh();
+      closeModal(); toast(`${sec.length} bəyannamə "Gömrük"-ə yazıldı${kt}`, 6000); S.cache = {}; refresh();
     } catch (er) { $('#gixok', m).disabled = false; fail(er); }
   };
 }
