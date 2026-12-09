@@ -159,6 +159,8 @@ class App:
         self.bas_var = tk.BooleanVar(value=os.path.exists(BASLA_FAYL))
         if os.name == 'nt':
             ttk.Checkbutton(self.is_q, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', pady=(8, 0))
+        if os.name == 'nt':
+            ttk.Button(self.is_q, text='Masaüstündə simvol yarat', command=lambda: self.simvol(True)).pack(anchor='w', pady=(6, 0))
         tk.Label(self.is_q, text='Bu pəncərəni bağlamayın — kiçildə bilərsiniz. Tapşırıqları FACTS-da "Köməkçi" bölməsindən verin.',
                  bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9), wraplength=580, justify='left').pack(anchor='w', pady=(6, 0))
 
@@ -178,6 +180,8 @@ class App:
         ayar_yaz({'email': self.f.email, 'refresh': self.f.refresh})
         if not self.isleyir:
             self.isleyir = True; self.yeni_yox = True; self.f.yarimciq_bagla(); threading.Thread(target=self.dovr, daemon=True).start()
+            if os.name == 'nt' and getattr(sys, 'frozen', False) and ayar_oxu().get('simvol') != sys.executable:
+                threading.Thread(target=self.simvol, daemon=True).start()
 
     def hal_yaz(self, t, reng='#1f8a4c'): self.r.after(0, lambda: self.hal.config(text=t, fg=reng))
 
@@ -266,6 +270,21 @@ class App:
                 self.log('Windows açılanda avtomatik başlayacaq')
             elif os.path.exists(BASLA_FAYL): os.remove(BASLA_FAYL); self.log('Avtomatik başlama söndürüldü')
         except Exception as e: messagebox.showerror('Xəta', str(e))
+
+    def simvol(self, el=False):
+        """Masaüstündə və Başlat menyusunda FACTS Köməkçi simvolu (qısayol). İlk açılışda bir dəfə özü yaradılır."""
+        if os.name != 'nt' or not getattr(sys, 'frozen', False): return el and self.log('Simvol yalnız .exe versiyasında yaradılır')
+        import subprocess
+        exe = sys.executable.replace("'", "''"); qov = os.path.dirname(sys.executable).replace("'", "''")
+        ps = ("$ws=New-Object -ComObject WScript.Shell; "
+              "foreach($d in @([Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))){ "
+              f"$l=$ws.CreateShortcut((Join-Path $d 'FACTS Köməkçi.lnk')); $l.TargetPath='{exe}'; $l.WorkingDirectory='{qov}'; $l.IconLocation='{exe},0'; $l.Description='FACTS Köməkçi'; $l.Save() }}")
+        try:
+            r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], capture_output=True, text=True, timeout=30, creationflags=0x08000000)
+            if r.returncode == 0:
+                ayar_yaz({'simvol': sys.executable}); self.log('Masaüstündə və Başlat menyusunda "FACTS Köməkçi" simvolu yaradıldı')
+            else: self.log('Simvol yaradılmadı: ' + (r.stderr or r.stdout)[:200])
+        except Exception as e: self.log(f'Simvol yaradılmadı: {e}')
 
     def yenile_yoxla(self, el=False):
         """Yeni versiya varsa yükləyib quraşdırır və yenidən açılır. True — proqram bağlanır."""
