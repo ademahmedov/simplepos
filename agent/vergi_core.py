@@ -10,9 +10,9 @@
 
 Yalnız Python standart kitabxanası istifadə olunur.
 """
-import json, os, base64, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.7.0'
+VERSIYA = '1.8.0'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -183,6 +183,173 @@ class Birbank:
 
 
 # ---------------------------------------------------------------- e-taxes
+GOMRUK_API = 'https://c2b-fbusiness.customs.gov.az/api'
+
+
+def _acil(j):
+    """c2b-fbusiness cavabları çox vaxt {data: …} içində gəlir."""
+    return j['data'] if isinstance(j, dict) and isinstance(j.get('data'), (dict, list)) else j
+
+
+class _Forma(html.parser.HTMLParser):
+    """ASP.NET səhifəsi: gizli sahələr, seçimlər və GB cədvəlinin sətirləri."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.saheler = {}; self.setirler = []; self._cdv = 0; self._tr = None; self._td = None; self._sel = None
+    def handle_starttag(self, tag, a):
+        a = dict(a)
+        if tag == 'input' and a.get('name') and a.get('type', 'text') in ('hidden', 'text'): self.saheler[a['name']] = a.get('value') or ''
+        if tag == 'input' and a.get('name') and a.get('type') in ('checkbox', 'radio') and 'checked' in a: self.saheler[a['name']] = a.get('value') or 'on'
+        if tag == 'select': self._sel = a.get('name')
+        if tag == 'option' and self._sel and 'selected' in a: self.saheler[self._sel] = a.get('value') or ''
+        if tag == 'table' and 'gvCCDMain' in (a.get('id') or ''): self._cdv = 1
+        elif tag == 'table' and self._cdv: self._cdv += 1
+        if self._cdv == 1 and tag == 'tr': self._tr = {'h': [], 'img': None}
+        if self._tr is not None and tag == 'td' and self._cdv == 1: self._td = []
+        if tag == 'br' and self._td is not None: self._td.append(' ')
+        if self._tr is not None and tag == 'input' and a.get('type') == 'image' and 'ImageButton2' in (a.get('name') or ''): self._tr['img'] = a['name']
+    def handle_endtag(self, tag):
+        if tag == 'select': self._sel = None
+        if tag == 'td' and self._td is not None and self._cdv == 1: self._tr['h'].append(' '.join(''.join(self._td).split())); self._td = None
+        if tag == 'tr' and self._tr is not None and self._cdv == 1:
+            if self._tr['img']: self.setirler.append(self._tr)
+            self._tr = None
+        if tag == 'table' and self._cdv: self._cdv -= 1
+    def handle_data(self, d):
+        if self._td is not None: self._td.append(d)
+
+
+class Gomruk:
+    """e.customs.gov.az: Asan İmza ilə giriş → GB siyahısı (egbtrader2) → hər bəyannamənin imzalı ADOC faylı (içində PDF-lər)."""
+    def __init__(self, log=print):
+        self.h = Http(GOMRUK_API, zaman=90); self.log = log; self.token = None; self.gb = None; self.voen = None; self._sr = False
+
+    def _bh(self, t=None):
+        h = {'Origin': 'https://e.customs.gov.az', 'Referer': 'https://e.customs.gov.az/', 'requestSource': 'ECustoms', 'lang': 'az'}
+        if t or self.token: h['Authorization'] = 'Bearer ' + (t or self.token)
+        return h
+
+    def daxil_ol(self, tel, uid, voen, kod_bildir=None, dayan=None):
+        nomre = tel_duzelt(tel)
+        for n in (nomre, nomre.lstrip('+'), nomre[4:]):   # saytın gözlədiyi format dəqiq bilinmir — üç variant
+            kod, hd, j = self.h.sorgu('POST', '/v1/asan-sign/authenticate', {'phoneNumber': n, 'userId': str(uid).strip()}, self._bh(''))
+            d = _acil(j) or {}
+            if kod < 400 and isinstance(d, dict) and d.get('transactionId'): break
+        else: raise Xeta('Gömrük: Asan İmza girişi başlamadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        tid = d['transactionId']; vk = str(d.get('verificationCode') or '')
+        if kod_bildir: kod_bildir(vk)
+        self.log(f'Gömrük: Asan İmza sorğusu göndərildi, yoxlama kodu: {vk}')
+        son = time.time() + 150
+        while True:
+            if dayan and dayan(): raise Xeta('Tapşırıq ləğv edildi')
+            if time.time() > son: raise Xeta('Telefonda təsdiq gözlənildi, amma vaxt bitdi (2,5 dəq). Yenidən cəhd edin.')
+            kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/authentication-status?transactionId={urllib.parse.quote(str(tid))}', basliq=self._bh(''))
+            st = _acil(j); ss = json.dumps(st, ensure_ascii=False).lower() if st is not None else ''
+            if kod >= 400 and kod != 404: raise Xeta('Gömrük: Asan İmza: ' + mesaj_cixar(j, f'HTTP {kod}'))
+            if st is True or (isinstance(st, dict) and (st.get('successful') or st.get('success') or st.get('isSuccess') or str(st.get('status') or '').lower() in ('success', 'successful', 'completed', 'ok', 'true', 'authenticated'))): break
+            if isinstance(st, dict) and (st.get('error') or str(st.get('status') or '').lower() in ('expired', 'canceled', 'cancelled', 'rejected', 'failed', 'error', 'timeout')): raise Xeta('Gömrük: Asan İmza təsdiqlənmədi: ' + ss[:200])
+            if st is False and kod < 400 and time.time() > son - 60: pass
+            time.sleep(2)
+        kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/certificates?transactionId={urllib.parse.quote(str(tid))}', basliq=self._bh(''))
+        S = (_acil(j) or {}).get('certificates') if isinstance(_acil(j), dict) else _acil(j)
+        vler = [str(((c or {}).get('structureData') or {}).get('voen') or '') for c in (S or [])]
+        if voen not in vler: raise Xeta(f'Gömrük: bu Asan İmza ilə VÖEN {voen} üçün giriş yoxdur. Mövcud: {", ".join(v for v in vler if v) or "yoxdur"}')
+        kod, hd, j = self.h.sorgu('POST', '/v1/asan-sign/login', {'voen': voen, 'transactionId': tid}, self._bh(''))
+        d = _acil(j) or {}
+        if kod >= 400 or not isinstance(d, dict) or not d.get('token'): raise Xeta('Gömrük: giriş alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        self.token = d['token']; self.voen = voen; self.log(f'Gömrük: daxil olundu, VÖEN {voen}')
+
+    def _gb_ac(self):
+        kod, hd, j = self.h.sorgu('GET', '/v1/user/frame-url/1', basliq=self._bh())
+        u = (_acil(j) or {}).get('frameUrl') if isinstance(_acil(j), dict) else None
+        if kod >= 400 or not u: raise Xeta('Gömrük: bəyannamələr bölməsi açılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        self.gb = Http('https://egbtrader2.customs.gov.az', zaman=120)
+        kod, hd, b = self.gb.sorgu('GET', u, basliq={'Referer': 'https://e.customs.gov.az/'}, xam=True)
+        if kod >= 400: raise Xeta(f'Gömrük: bəyannamələr səhifəsi açılmadı (HTTP {kod})')
+        return self._oxu(b)
+
+    def _oxu(self, b):
+        f = _Forma(); f.feed(b.decode('utf-8', 'replace'))
+        if '__VIEWSTATE' not in f.saheler: raise Xeta('Gömrük: bəyannamələr səhifəsi tanınmadı (sessiya bitmiş ola bilər)')
+        return f
+
+    def _post(self, f, hedef='', arq='', elave=None):
+        d = {k: v for k, v in f.saheler.items()}
+        d['__EVENTTARGET'] = hedef; d['__EVENTARGUMENT'] = arq
+        if elave: d.update(elave)
+        govde = urllib.parse.urlencode(d).encode()
+        req = urllib.request.Request('https://egbtrader2.customs.gov.az/GBList.aspx', data=govde, method='POST',
+                                     headers={'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://egbtrader2.customs.gov.az/GBList.aspx'})
+        try: r = self.gb.op.open(req, timeout=120); return r.read()
+        except urllib.error.HTTPError as e: raise Xeta(f'Gömrük: sorğu alınmadı (HTTP {e.code})')
+        except (urllib.error.URLError, OSError) as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
+
+    @staticmethod
+    def _setir(s):
+        h = s['h'] + [''] * 21
+        return {'id': h[1], 'status': h[2], 'nov': h[5], 'emeliyyat': h[6], 'nomre': h[7], 'tarix': h[8], 'say': h[9], 'gonderen': h[11],
+                'alan_voen': h[12], 'alan': h[13], 'broker_voen': h[14], 'broker': h[15], 'img': s['img'],
+                't': '-'.join(reversed(h[8].split('.'))) if h[8].count('.') == 2 else ''}
+
+    def _signalr(self, slot):
+        """Səhifə brauzerdə SignalR ilə "login" olur — köməkçi də eyni şeyi edir (longPolling) və bağlantını arxa planda canlı saxlayır."""
+        import threading
+        cd = urllib.parse.quote(json.dumps([{'name': 'loghub'}]))
+        try:
+            kod, hd, j = self.gb.sorgu('GET', f'/signalr/negotiate?clientProtocol=2.1&connectionData={cd}')
+            q = f"transport=longPolling&clientProtocol=2.1&connectionToken={urllib.parse.quote(j['ConnectionToken'])}&connectionData={cd}"
+            kod, hd, c = self.gb.sorgu('GET', f'/signalr/connect?{q}'); self.gb.sorgu('GET', f'/signalr/start?{q}', xam=True)
+            req = urllib.request.Request(self.gb.baza + f'/signalr/send?{q}', method='POST', headers={'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
+                                         data=('data=' + urllib.parse.quote(json.dumps({'H': 'loghub', 'M': 'login', 'A': [slot], 'I': 0}))).encode())
+            self.gb.op.open(req, timeout=30).read()
+            self._sr = True; mid = [(c or {}).get('C') or '']
+            def poll():
+                while self._sr:
+                    try:
+                        k_, h_, x = self.gb.sorgu('GET', f"/signalr/poll?{q}&messageId={urllib.parse.quote(mid[0])}")
+                        if isinstance(x, dict) and x.get('C'): mid[0] = x['C']
+                    except Exception: time.sleep(5)
+            threading.Thread(target=poll, daemon=True).start()
+        except Exception as e:
+            self.log(f'Gömrük: SignalR bağlantısı alınmadı ({e}) — davam edilir')
+
+    def bagla(self): self._sr = False
+
+    def gez(self, a, b, cb, gedis=None):
+        """a..b ('YYYY-MM-DD') dövründəki bütün GB-ləri gəzir. cb(x, yukle) — yukle() həmin sətirin ADOC-undakı PDF-ləri qaytarır."""
+        f = self._gb_ac(); self._signalr(f.saheler.get('ctl00$SLOTN', ''))
+        tr = lambda d: '.'.join(reversed(d.split('-')))
+        say = 0; gorulen = set()
+        for f2 in ('2', '1'):   # təmsilçinin (broker) tərtib etdikləri, sonra şəxsən tərtib edilənlər
+            f = self._oxu(self._post(f, '', '', {'ctl00$ContentPlaceHolder1$btnAdSearch': 'Ətraflı axtarış'}))
+            el = {'ctl00$ContentPlaceHolder1$filter': '3', 'ctl00$ContentPlaceHolder1$filter2': f2, 'ctl00$ContentPlaceHolder1$ch_d': 'on',
+                  'ctl00$ContentPlaceHolder1$f1': tr(a), 'ctl00$ContentPlaceHolder1$f2': tr(b), 'ctl00$ContentPlaceHolder1$btn_addSearch': 'Axtar'}
+            f = self._oxu(self._post(f, '', '', el))
+            for sehife in range(2, 300):
+                for s in list(f.setirler):
+                    x = self._setir(s)
+                    if not x['id'] or x['id'] in gorulen: continue
+                    gorulen.add(x['id']); say += 1
+                    def yukle(x=x):
+                        nonlocal f
+                        b_ = self._post(f, '', '', {x['img'] + '.x': '8', x['img'] + '.y': '8'})
+                        try: f = self._oxu(b_)
+                        except Xeta: pass
+                        m = re.search(r'window\.open\("(pdfshow\.aspx[^"]+)"', b_.decode('utf-8', 'replace'))
+                        if not m: raise Xeta(f"Gömrük: {x['nomre']} faylı verilmədi")
+                        kod, hd, z = self.gb.sorgu('GET', 'https://egbtrader2.customs.gov.az/' + re.sub(r'\s', '', m.group(1)), basliq={'Referer': 'https://egbtrader2.customs.gov.az/GBList.aspx'}, xam=True)
+                        if kod >= 400 or z[:2] != b'PK': raise Xeta(f"Gömrük: {x['nomre']} faylı yüklənmədi (HTTP {kod})")
+                        with zipfile.ZipFile(io.BytesIO(z)) as zf:
+                            return [zf.read(n) for n in sorted(zf.namelist(), key=lambda n: (len(n), n)) if n.lower().endswith('.pdf')]
+                    cb(x, yukle)
+                if gedis: gedis(say)
+                if len(f.setirler) < 10: break
+                y = self._oxu(self._post(f, 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${sehife}'))
+                if not y.setirler or [s['h'][1] for s in y.setirler] == [s['h'][1] for s in f.setirler]: break
+                f = y
+        return say
+
+
 class Vergi:
     """new.e-taxes.gov.az ilə iş. Sessiya bir Asan İmza üçündür; VÖEN-lər arasında keçid yeni təsdiq istəmir."""
 
@@ -463,6 +630,16 @@ class Facts:
         kod, hd, j = self.h.sorgu('GET', f'/rest/v1/vergi_tapsiriqlar?id=eq.{tid}&select=status', basliq=self._bh())
         return (j or [{}])[0].get('status') if kod < 400 else None
 
+    def gomruk_var(self, mid):
+        kod, hd, j = self.h.sorgu('GET', f'/rest/v1/gomruk_fayllar?select=gb_id&magaza_id=eq.{int(mid)}', basliq=self._bh())
+        return {x['gb_id'] for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
+
+    def gomruk_fayl(self, tid, mid, x, pdfler):
+        sahe = {'magaza_id': mid, 'tapsiriq_id': tid, 'gb_id': x['id'], 'nomre': x['nomre'], 'tarix': x.get('t') or None, 'siyahi': {k: v for k, v in x.items() if k not in ('img',)},
+                'pdfler': [base64.b64encode(b).decode() for b in pdfler]}
+        kod, hd, j = self.h.sorgu('POST', '/rest/v1/gomruk_fayllar?on_conflict=magaza_id,gb_id', sahe, {**self._bh(), 'Prefer': 'resolution=merge-duplicates,return=minimal'})
+        if kod >= 400: raise Xeta('FACTS: bəyannamə faylı yazılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+
     def yaz(self, tid, sahe, sert=None):
         sahe = dict(sahe); sahe['yenilenib'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         q = f'/rest/v1/vergi_tapsiriqlar?id=eq.{tid}' + (f'&status=eq.{sert}' if sert else '')
@@ -474,7 +651,7 @@ class Facts:
 # ---------------------------------------------------------------- tapşırıq icrası
 class Icraci:
     def __init__(self, facts, vergi_baza=VERGI, log=print, kod_cb=None, banklar=None):
-        self.f = facts; self.vb = vergi_baza; self.log = log; self.sess = {}   # uid → Vergi
+        self.f = facts; self.vb = vergi_baza; self.log = log; self.sess = {}; self.gsess = {}   # uid → Vergi / Gomruk
         self.banklar = banklar or (lambda: [])   # köməkçidə saxlanmış bank girişləri (şifrələr yalnız bu kompüterdə)
         self.kod_cb = kod_cb or (lambda k, voen: None)
 
@@ -488,6 +665,7 @@ class Icraci:
             n += 1
             try:
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # bank tapşırıqları Asan İmza istəmir
+                if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
@@ -609,6 +787,39 @@ class Icraci:
         self.f.yaz(t['id'], {'status': 'bitdi' if mallar or not Q else 'xeta', 'kod': None, 'netice': {'mallar': mallar, 'qaime_say': len(Q), 'sehv': sehv, 'numune': numune},
                              'mesaj': f'{len(Q)} qaimədən {len(mallar)} müxtəlif mal tapıldı' + (f' · {sehv} qaimə oxunmadı' if sehv else '') if mallar or not Q else 'Qaimələrin içindən mal tanınmadı — nəticəni proqramçıya göndərin'})
         self.log(f"Tapşırıq #{t['id']}: {len(mallar)} mal")
+
+    def _gomruk(self, t, p, tel, uid):
+        """Gömrük bəyannamələri: dövrdəki GB-lər → yeni olanların ADOC faylları (PDF-lər) FACTS-a. PDF-lərin oxunması FACTS-da olur."""
+        voen = t['voen']; dayan = lambda: self.f.status_al(t['id']) == 'legv'
+        g = self.gsess.get(uid) if uid else None
+        if not g or not g.token or g.voen != voen:
+            if not tel or not uid: raise Xeta('Asan İmza nömrəsi və ID yoxdur — FACTS-da şirkətin Asan İmza məlumatını doldurun')
+            g = Gomruk(self.log)
+            def bildir(k):
+                self.kod_cb(k, voen)
+                self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'Gömrük saytına giriş: telefonunuzda Asan İmza sorğusunu təsdiqləyin. Yoxlama kodu: {k}'})
+            try: g.daxil_ol(tel, uid, voen, kod_bildir=bildir, dayan=dayan)
+            finally: self.kod_cb(None, voen)
+            self.gsess[uid] = g
+        self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'Bəyannamələrin siyahısı oxunur…'})
+        var = self.f.gomruk_var(t['magaza_id']) if not p.get('hamisi') else set()
+        st = {'ok': 0, 'yeni': 0, 'sehv': []}
+        def cb(x, yukle):
+            if dayan(): raise Xeta('Tapşırıq ləğv edildi')
+            if x['id'] in var or x['nov'].startswith('11'): return   # 11 — qısa idxal bəyannaməsi (QİB), əsas bəyannamə deyil
+            st['yeni'] += 1
+            self.f.yaz(t['id'], {'mesaj': f"Bəyannamə gətirilir: {x['nomre']} ({x['tarix']}) · {st['ok']} hazır"})
+            try: self.f.gomruk_fayl(t['id'], t['magaza_id'], x, yukle()); st['ok'] += 1
+            except Xeta as e: st['sehv'].append(f"{x['nomre']}: {e}"); self.log(str(e))
+            time.sleep(0.5)
+        try: cem = g.gez(p['a'], p['b'], cb)
+        except Xeta:
+            g.token = None; raise
+        finally: g.bagla()
+        ok = st['ok']
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok or not st['yeni'] else 'xeta', 'kod': None, 'netice': {'say': ok, 'cem': cem, 'yeni': st['yeni'], 'sehv': st['sehv'][:20]},
+                             'mesaj': (f'{ok} yeni bəyannamə gətirildi' if st['yeni'] else 'Yeni bəyannamə yoxdur') + f' (dövrdə {cem} sətir)' + (f" · {len(st['sehv'])} alınmadı" if st['sehv'] else '')})
+        self.log(f"Tapşırıq #{t['id']}: gömrük {ok}/{st['yeni']}")
 
     def _paket(self, t, p, v):
         """FACTS-da yazılmış qaimələrin paketi vergi kabinetinə yüklənir — qaimələr QARALAMA olur, göndərmək istifadəçinin işidir."""
