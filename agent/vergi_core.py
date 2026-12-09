@@ -10,9 +10,9 @@
 
 Yalnız Python standart kitabxanası istifadə olunur.
 """
-import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import json, os, base64, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.6.0'
+VERSIYA = '1.7.0'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -292,13 +292,41 @@ class Vergi:
             time.sleep(0.4)
         return L if xam else [qisa(x) for x in L]
 
-    def qaime_mallari(self, eid):
+    def qaime_mallari(self, eid, menbe='avis'):
         """Bir qaimənin mal sətirləri (sayt qaiməni açanda istifadə etdiyi sorğu)."""
         self.yenile()
-        kod, hd, j = self.h.sorgu('GET', f'/api/po/invoice/public/v2/invoice/{eid}?sourceSystem=avis', basliq=self._bh())
+        kod, hd, j = self.h.sorgu('GET', f'/api/po/invoice/public/v2/invoice/{eid}?sourceSystem={menbe}', basliq=self._bh())
         if kod in (401, 403): raise Xeta('Vergi sessiyası bitib — yenidən Asan İmza ilə giriş lazımdır')
         if kod >= 400: raise Xeta('Qaimənin malları alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
         return _mal_setirleri(j)
+
+    def qaime_bax(self, eid, menbe='lk'):
+        self.yenile()
+        kod, hd, j = self.h.sorgu('GET', f'/api/po/invoice/public/v2/invoice/{eid}?sourceSystem={menbe}', basliq=self._bh())
+        if kod >= 400 or not isinstance(j, dict): raise Xeta('Qaimə oxunmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return j
+
+    def paket_yukle(self, ad, zip_bytes):
+        """Qaimə paketini (zip) vergi kabinetinə yükləyir — qaimələr QARALAMA kimi düşür, göndərilmir."""
+        self.yenile()
+        sinir = '----FACTS' + os.urandom(8).hex()
+        govde = (f'--{sinir}\r\nContent-Disposition: form-data; name="file"; filename="{ad}"\r\nContent-Type: application/zip\r\n\r\n').encode() + zip_bytes + f'\r\n--{sinir}--\r\n'.encode()
+        url = self.h.baza + '/api/po/invoice/public/v1/package/upload?type=invoice'
+        h = {'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Content-Type': f'multipart/form-data; boundary={sinir}', **self._bh()}
+        try:
+            r = self.h.op.open(urllib.request.Request(url, data=govde, headers=h, method='POST'), timeout=120); kod = r.status; b = r.read()
+        except urllib.error.HTTPError as e: kod = e.code; b = e.read()
+        except (urllib.error.URLError, OSError) as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
+        try: j = json.loads(b.decode('utf-8'))
+        except Exception: j = None
+        if kod >= 400 or not isinstance(j, dict) or not j.get('packageId'): raise Xeta('Paket yüklənmədi: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return j['packageId']
+
+    def paket_netice(self, pid):
+        self.yenile()
+        kod, hd, j = self.h.sorgu('GET', f'/api/po/invoice/public/v1/package/{pid}', basliq=self._bh())
+        if kod >= 400 or not isinstance(j, dict): raise Xeta('Paketin nəticəsi oxunmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        return j
 
     # ---------------- ƏDV depozit hesabı
     def depozit_qaliq(self):
@@ -367,9 +395,11 @@ def _mal_setirleri(j):
     for e in L:
         ad = tap(e, 'productname', 'goodsname', 'itemname') or tap(e, 'name')
         if not ad: continue
-        kodu = str(tap(e, 'productcode', 'goodscode', 'classif', 'itemcode') or '')
+        pg = e.get('productGroup') if isinstance(e.get('productGroup'), dict) else {}
+        kodu = str(pg.get('code') or tap(e, 'productcode', 'goodscode', 'classif') or '')
         kodu = ''.join(ch for ch in kodu if ch.isdigit())
-        vat18, azad, sifir, celbsiz = (tap(e, k, tip=float) or 0 for k in ('vat18', 'vatfree', 'zerovat', 'withoutvat'))
+        vat18 = tap(e, 'vat18', tip=float) or 0; azad = (e.get('exempt') or 0) if isinstance(e.get('exempt'), (int, float)) else 0
+        sifir = tap(e, 'vat0', 'zerovat', tip=float) or 0; celbsiz = tap(e, 'vatfree', 'withoutvat', tip=float) or 0
         edv = '18' if vat18 else 'azad' if azad else '0' if sifir else 'celbsiz' if celbsiz else '18'
         bk = str(tap(e, 'barcode', 'gtin') or '')
         out.append({'ad': str(ad).strip(), 'kod': kodu if len(kodu) == 10 else '', 'olcu': str(tap(e, 'unit', 'measure') or 'ədəd'),
@@ -458,10 +488,11 @@ class Icraci:
             n += 1
             try:
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # bank tapşırıqları Asan İmza istəmir
-                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
+                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
                 elif t['nov'] == 'qaime_mallari': self._mallar(t, p, v)
+                elif t['nov'] == 'qaime_paket': self._paket(t, p, v)
                 else: self._depozit(t, p, v)
             except Xeta as e:
                 self.log(f"Tapşırıq #{t['id']}: {e}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': str(e), 'kod': None})
@@ -546,17 +577,17 @@ class Icraci:
                 except Xeta as e:
                     if ist == 'gonderilen' and len(p.get('istiqamet') or ['', '']) > 1: self.log(f'Göndərilən qaimələr oxunmadı: {e}'); continue
                     raise
-                Q += [(ist, x['id'], x.get('createdAt') or x.get('creationDate') or '', (x.get('sender') or {}).get('name') if ist == 'gelen' else None)
+                Q += [(ist, x['id'], x.get('createdAt') or x.get('creationDate') or '', (x.get('sender') or {}).get('name') if ist == 'gelen' else None, x.get('sourceSystem') or 'avis')
                       for x in L if str(x.get('status') or '').lower() not in ('canceled', 'cancelled', 'deleted')]
         elif oxunan: self.log(f'Davam: {len(oxunan)}/{len(Q)} qaimə əvvəl oxunub')
         def saxla(msj):
             yaz_({'status': 'isleyir', 'mesaj': msj, 'netice': {'yarimciq': {'Q': Q, 'M': M, 'oxunan': sorted(oxunan), 'numune': numune, 'sehv': sehv}, 'gedis': [len(oxunan), len(Q)]}})
         saxla(f'Qaimələrin malları oxunur… {len(oxunan)}/{len(Q)}')
-        for i, (ist, eid, tarix, satici) in enumerate(Q, 1):
+        for i, (ist, eid, tarix, satici, *mn) in enumerate(Q, 1):
             if eid in oxunan: continue
             S = None
             for c in range(45):   # internet kəsilərsə ~30 dəqiqəyə qədər gözlə
-                try: S, xam = v.qaime_mallari(eid); break
+                try: S, xam = v.qaime_mallari(eid, (mn or ['avis'])[0]); break
                 except Xeta as e:
                     if 'İnternet' in str(e) or 'HTTP 5' in str(e):
                         g = min(60, 5 * (c + 1))
@@ -578,6 +609,26 @@ class Icraci:
         self.f.yaz(t['id'], {'status': 'bitdi' if mallar or not Q else 'xeta', 'kod': None, 'netice': {'mallar': mallar, 'qaime_say': len(Q), 'sehv': sehv, 'numune': numune},
                              'mesaj': f'{len(Q)} qaimədən {len(mallar)} müxtəlif mal tapıldı' + (f' · {sehv} qaimə oxunmadı' if sehv else '') if mallar or not Q else 'Qaimələrin içindən mal tanınmadı — nəticəni proqramçıya göndərin'})
         self.log(f"Tapşırıq #{t['id']}: {len(mallar)} mal")
+
+    def _paket(self, t, p, v):
+        """FACTS-da yazılmış qaimələrin paketi vergi kabinetinə yüklənir — qaimələr QARALAMA olur, göndərmək istifadəçinin işidir."""
+        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Paket yüklənir: {p.get('ad')}", 'kod': None})
+        pid = v.paket_yukle(p['ad'], base64.b64decode(p['zip']))
+        n = {}
+        for c in range(30):
+            time.sleep(2); n = v.paket_netice(pid)
+            if str(n.get('status') or '').lower() not in ('', 'new', 'processing', 'inprogress', 'in_progress', 'pending', 'uploaded'): break
+        Q = []
+        for x in n.get('invoices') or []:
+            y = {'fayl': x.get('fileName'), 'ok': x.get('status') == 'ok', 'mesaj': x.get('message'), 'id': x.get('invoiceId'), 'mebleg': x.get('amount')}
+            if y['ok'] and y['id']:
+                try: y['seriya'] = v.qaime_bax(y['id']).get('serialNumber')
+                except Xeta: pass
+            Q.append(y)
+        ok = sum(1 for x in Q if x['ok'])
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'paket_id': pid, 'status': n.get('status'), 'qaimeler': Q, 'ids': p.get('ids'), 'say': ok, 'cem': n.get('totalCount')},
+                             'mesaj': (f'{ok}/{n.get("totalCount") or len(Q)} qaimə vergi kabinetində QARALAMA kimi yaradıldı — kabinetdə yoxlayıb göndərin' if ok else 'Paket qəbul olunmadı: ' + '; '.join(filter(None, (x.get('mesaj') for x in Q))) or str(n.get('status')))})
+        self.log(f"Tapşırıq #{t['id']}: paket {n.get('status')} ({ok})")
 
     def _gelen(self, t, p, v):
         self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Gələn qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
