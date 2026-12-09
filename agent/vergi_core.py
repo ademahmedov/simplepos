@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.5.7'
+VERSIYA = '1.6.0'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -63,6 +63,8 @@ class Http:
             b = e.read(); hd = {k.lower(): v for k, v in e.headers.items()}; kod = e.code
         except urllib.error.URLError as e:
             raise Xeta(f'İnternet bağlantısı alınmadı: {e.reason}')
+        except (TimeoutError, ConnectionError, OSError) as e:   # oxuma zamanı vaxt bitməsi, bağlantının qırılması
+            raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
         if xam: return kod, hd, b
         try: j = json.loads(b.decode('utf-8')) if b else None
         except Exception: j = None
@@ -423,6 +425,10 @@ class Facts:
             self.h.sorgu('PATCH', '/rest/v1/vergi_tapsiriqlar?status=in.(isleyir,asan)', {'status': 'xeta', 'kod': None, 'mesaj': 'Köməkçi bağlanıb yenidən açıldığı üçün iş yarımçıq qaldı — tapşırığı yenidən verin'}, self._bh())
         except Exception: pass
 
+    def netice_al(self, tid):
+        kod, hd, j = self.h.sorgu('GET', f'/rest/v1/vergi_tapsiriqlar?id=eq.{int(tid)}&select=netice', basliq=self._bh())
+        return (j[0].get('netice') if isinstance(j, list) and j else None) or {}
+
     def status_al(self, tid):
         kod, hd, j = self.h.sorgu('GET', f'/rest/v1/vergi_tapsiriqlar?id=eq.{tid}&select=status', basliq=self._bh())
         return (j or [{}])[0].get('status') if kod < 400 else None
@@ -521,30 +527,52 @@ class Icraci:
         self.log(f"Tapşırıq #{t['id']}: {msj}")
 
     def _mallar(self, t, p, v):
-        """Dövrdəki qaimələrin içindəki malları toplayır (ildə bir dəfə kataloq üçün) — hər mal bir dəfə, son qiymətlə."""
-        Q = []
-        for ist in (p.get('istiqamet') or ['gonderilen', 'gelen']):
-            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"{'Göndərilən' if ist == 'gonderilen' else 'Gələn'} qaimələrin siyahısı oxunur…", 'kod': None})
-            try: L = (v.gonderilen_qaimeler if ist == 'gonderilen' else v.gelen_qaimeler)(p['a'], p['b'], xam=True)
-            except Xeta as e:
-                if ist == 'gonderilen' and len(p.get('istiqamet') or ['', '']) > 1: self.log(f'Göndərilən qaimələr oxunmadı: {e}'); continue
-                raise
-            Q += [(ist, x) for x in L if str(x.get('status') or '').lower() not in ('canceled', 'cancelled', 'deleted')]
-        M = {}; numune = None; sehv = 0
-        for i, (ist, x) in enumerate(Q, 1):
-            if i == 1 or i % 5 == 0: self.f.yaz(t['id'], {'mesaj': f'Qaimələrin malları oxunur… {i}/{len(Q)}'})
-            try: S, xam = v.qaime_mallari(x['id'])
-            except Xeta as e:
-                sehv += 1
-                if sehv >= 5 and sehv == i: raise
-                continue
-            if numune is None: numune = _sade(xam)
-            tarix = x.get('createdAt') or x.get('creationDate') or ''
-            for m in S:
-                k = m['ad'].lower().strip()
-                o = M.get(k)
-                if not o or tarix >= o['_t']: M[k] = {**m, '_t': tarix, 'say': (o['say'] if o else 0) + 1, 'ist': ist, 'satici': (x.get('sender') or {}).get('name') if ist == 'gelen' else None}
+        """Dövrdəki qaimələrin içindəki malları toplayır (ildə bir dəfə kataloq üçün) — hər mal bir dəfə, son qiymətlə.
+        İnternet kəsilsə gözləyir və davam edir; hər 10 qaimədən bir gediş FACTS-da saxlanır — köməkçi bağlansa da, "Davam et" ilə qaldığı yerdən davam edilir."""
+        def yaz_(d):
+            try: self.f.yaz(t['id'], d)
+            except Exception: pass
+        ck = {}
+        if p.get('davam'):
+            try: ck = (self.f.netice_al(p['davam']) or {}).get('yarimciq') or {}
+            except Exception: ck = {}
+        M = ck.get('M') or {}; oxunan = set(ck.get('oxunan') or []); numune = ck.get('numune'); sehv = ck.get('sehv') or 0
+        Q = [tuple(x) for x in ck['Q']] if ck.get('Q') else None
+        if Q is None:
+            Q = []
+            for ist in (p.get('istiqamet') or ['gonderilen', 'gelen']):
+                yaz_({'status': 'isleyir', 'mesaj': f"{'Göndərilən' if ist == 'gonderilen' else 'Gələn'} qaimələrin siyahısı oxunur…", 'kod': None})
+                try: L = (v.gonderilen_qaimeler if ist == 'gonderilen' else v.gelen_qaimeler)(p['a'], p['b'], xam=True)
+                except Xeta as e:
+                    if ist == 'gonderilen' and len(p.get('istiqamet') or ['', '']) > 1: self.log(f'Göndərilən qaimələr oxunmadı: {e}'); continue
+                    raise
+                Q += [(ist, x['id'], x.get('createdAt') or x.get('creationDate') or '', (x.get('sender') or {}).get('name') if ist == 'gelen' else None)
+                      for x in L if str(x.get('status') or '').lower() not in ('canceled', 'cancelled', 'deleted')]
+        elif oxunan: self.log(f'Davam: {len(oxunan)}/{len(Q)} qaimə əvvəl oxunub')
+        def saxla(msj):
+            yaz_({'status': 'isleyir', 'mesaj': msj, 'netice': {'yarimciq': {'Q': Q, 'M': M, 'oxunan': sorted(oxunan), 'numune': numune, 'sehv': sehv}, 'gedis': [len(oxunan), len(Q)]}})
+        saxla(f'Qaimələrin malları oxunur… {len(oxunan)}/{len(Q)}')
+        for i, (ist, eid, tarix, satici) in enumerate(Q, 1):
+            if eid in oxunan: continue
+            S = None
+            for c in range(45):   # internet kəsilərsə ~30 dəqiqəyə qədər gözlə
+                try: S, xam = v.qaime_mallari(eid); break
+                except Xeta as e:
+                    if 'İnternet' in str(e) or 'HTTP 5' in str(e):
+                        g = min(60, 5 * (c + 1))
+                        saxla(f'İnternet bağlantısı yoxdur — {g} san. sonra yenidən yoxlanılacaq ({len(oxunan)}/{len(Q)} oxunub)'); time.sleep(g); continue
+                    if 'sessiya' in str(e).lower(): saxla(f'Vergi sessiyası bitdi ({len(oxunan)}/{len(Q)} oxunub)'); raise Xeta('Vergi sessiyası bitdi — "Davam et" ilə qaldığı yerdən davam edin')
+                    sehv += 1; S = []; break
+            else:
+                saxla(f'İnternet uzun müddət yoxdur ({len(oxunan)}/{len(Q)} oxunub)')
+                raise Xeta('İnternet uzun müddət olmadı — iş dayandı. "Davam et" ilə qaldığı yerdən davam edin')
+            if S and numune is None: numune = _sade(xam)
+            for m in S or []:
+                k = m['ad'].lower().strip(); o = M.get(k)
+                if not o or tarix >= o['_t']: M[k] = {**m, '_t': tarix, 'say': (o['say'] if o else 0) + 1, 'ist': ist, 'satici': satici}
                 else: o['say'] += 1
+            oxunan.add(eid)
+            if len(oxunan) % 10 == 0: saxla(f'Qaimələrin malları oxunur… {len(oxunan)}/{len(Q)}')
             time.sleep(0.25)
         mallar = sorted(({k: v_ for k, v_ in m.items() if k != '_t'} for m in M.values()), key=lambda m: m['ad'].lower())
         self.f.yaz(t['id'], {'status': 'bitdi' if mallar or not Q else 'xeta', 'kod': None, 'netice': {'mallar': mallar, 'qaime_say': len(Q), 'sehv': sehv, 'numune': numune},
