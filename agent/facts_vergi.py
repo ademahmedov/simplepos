@@ -272,19 +272,52 @@ class App:
         except Exception as e: messagebox.showerror('Xəta', str(e))
 
     def simvol(self, el=False):
-        """Masaüstündə və Başlat menyusunda FACTS Köməkçi simvolu (qısayol). İlk açılışda bir dəfə özü yaradılır."""
+        """Masaüstündə və Başlat menyusunda FACTS Köməkçi simvolu. 3 üsul sınanır: PowerShell → VBScript → .url faylı."""
         if os.name != 'nt' or not getattr(sys, 'frozen', False): return el and self.log('Simvol yalnız .exe versiyasında yaradılır')
-        import subprocess
-        exe = sys.executable.replace("'", "''"); qov = os.path.dirname(sys.executable).replace("'", "''")
-        ps = ("$ws=New-Object -ComObject WScript.Shell; "
-              "foreach($d in @([Environment]::GetFolderPath('Desktop'), (Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))){ "
-              f"$l=$ws.CreateShortcut((Join-Path $d 'FACTS Köməkçi.lnk')); $l.TargetPath='{exe}'; $l.WorkingDirectory='{qov}'; $l.IconLocation='{exe},0'; $l.Description='FACTS Köməkçi'; $l.Save() }}")
+        import subprocess, tempfile
+        exe = sys.executable; qov = os.path.dirname(exe); ad = 'FACTS Komekci'
+        xetalar = []
+        def yerler():
+            L = []
+            try:
+                r = subprocess.run(['powershell', '-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"], capture_output=True, text=True, timeout=20, creationflags=0x08000000)
+                if r.returncode == 0 and r.stdout.strip(): L.append(r.stdout.strip())
+            except Exception: pass
+            for d in (os.path.join(os.environ.get('USERPROFILE', ''), 'Desktop'), os.path.join(os.environ.get('USERPROFILE', ''), 'OneDrive', 'Desktop')):
+                if os.path.isdir(d) and d not in L: L.append(d)
+            L.append(os.path.join(os.environ.get('APPDATA', ''), 'Microsoft', 'Windows', 'Start Menu', 'Programs'))
+            return L[:1] + L[-1:] if len(L) > 1 else L
+        Y = yerler()
+        # 1) PowerShell (-EncodedCommand: hərflər pozulmasın)
         try:
-            r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], capture_output=True, text=True, timeout=30, creationflags=0x08000000)
-            if r.returncode == 0:
-                ayar_yaz({'simvol': sys.executable}); self.log('Masaüstündə və Başlat menyusunda "FACTS Köməkçi" simvolu yaradıldı')
-            else: self.log('Simvol yaradılmadı: ' + (r.stderr or r.stdout)[:200])
-        except Exception as e: self.log(f'Simvol yaradılmadı: {e}')
+            q = lambda x: x.replace("'", "''")
+            ps = '$ws=New-Object -ComObject WScript.Shell;' + ''.join(
+                f"$l=$ws.CreateShortcut('{q(os.path.join(d, ad + '.lnk'))}');$l.TargetPath='{q(exe)}';$l.WorkingDirectory='{q(qov)}';$l.IconLocation='{q(exe)},0';$l.Save();" for d in Y)
+            r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', base64.b64encode(ps.encode('utf-16-le')).decode()],
+                               capture_output=True, text=True, timeout=40, creationflags=0x08000000)
+            if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout or '').strip()[:300])
+        except Exception as e:
+            xetalar.append(f'PowerShell: {e}')
+            # 2) VBScript
+            try:
+                vb = 'Set ws = CreateObject("WScript.Shell")\r\n' + ''.join(
+                    f'Set l = ws.CreateShortcut("{os.path.join(d, ad + ".lnk")}")\r\nl.TargetPath = "{exe}"\r\nl.WorkingDirectory = "{qov}"\r\nl.IconLocation = "{exe},0"\r\nl.Save\r\n' for d in Y)
+                fn = os.path.join(tempfile.gettempdir(), 'facts_simvol.vbs')
+                with open(fn, 'w', encoding='utf-16', newline='') as f: f.write(vb)
+                r = subprocess.run(['cscript', '//nologo', fn], capture_output=True, text=True, timeout=40, creationflags=0x08000000)
+                if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout or '').strip()[:300])
+            except Exception as e2:
+                xetalar.append(f'VBScript: {e2}')
+                # 3) .url qısayolu (heç bir əlavə proqram tələb etmir)
+                try:
+                    for d in Y:
+                        with open(os.path.join(d, ad + '.url'), 'w', encoding='utf-8', newline='') as f:
+                            f.write('[InternetShortcut]\r\nURL=file:///' + exe.replace('\\', '/') + '\r\nIconFile=' + exe + '\r\nIconIndex=0\r\n')
+                except Exception as e3:
+                    xetalar.append(f'.url: {e3}')
+                    return self.log('Simvol yaradılmadı. ' + ' | '.join(xetalar))
+        ayar_yaz({'simvol': exe})
+        self.log('Masaüstündə "FACTS Komekci" simvolu yaradıldı' + (' (sadə üsulla)' if len(xetalar) >= 2 else ''))
 
     def yenile_yoxla(self, el=False):
         """Yeni versiya varsa yükləyib quraşdırır və yenidən açılır. True — proqram bağlanır."""
