@@ -196,7 +196,7 @@ function sorus(msg, o = {}) {
   });
 }
 const tesdiq = (msg, o) => sorus(msg, o);
-function closeModal() { $('#modal-root').innerHTML = ''; temizle(true); document.body.classList.remove('modal-acik'); }
+function closeModal() { $('#modal-root').innerHTML = ''; temizle(true); document.body.classList.remove('modal-acik'); if (typeof kmNisan === 'function' && S.user) setTimeout(kmNisan, 400); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal-root').innerHTML) modalBagla(); });
 
 /* ---------------- giriş / qeydiyyat ---------------- */
@@ -588,7 +588,7 @@ async function start() {
     if (son && gir < son && Date.now() - son >= cixisDeq() * 60000) { try { await sb.auth.signOut(); } catch (_) {}
       return loginView('', 'giris', 'Uzun müddət fəaliyyət olmadığı üçün təhlükəsizlik məqsədilə hesabdan çıxış edildi. Yenidən daxil olun.'); } }
   AKT_SON = 0; aktivlik();
-  S.user = ses.user; S.cache = {};
+  S.user = ses.user; S.cache = {}; setTimeout(kmNisan, 4000);
   if (S.user.user_metadata && S.user.user_metadata.parol_deyis) return loginView('', 'ilk');
   if (/^#(qeyd|muhasib)$/.test(location.hash)) location.hash = '';
   try {
@@ -2465,7 +2465,7 @@ async function pageQaimeler(ist, params) {
   const yol = () => { const p = new URLSearchParams(); if ($('#qay').value) p.set('ay', $('#qay').value); if ($('#qyal').checked) p.set('q', '1'); location.hash = `#/${ist}?${p}`; };
   $('#qay').onchange = yol; $('#qyal').onchange = yol;
   if ($('#qidx')) $('#qidx').onclick = () => qaimeIdxal(ist);
-  if ($('#qvg')) { $('#qvg').onclick = () => vergidenAl(() => refresh()); vergidenBanner('#page'); }
+  if ($('#qvg')) $('#qvg').onclick = () => vergidenAl(() => refresh());
   if ($('#qyeni')) $('#qyeni').onclick = () => qaimeForm(ist, null);
   const rows = await all(() => { let s = sb.from('v_qaimeler').select('*').eq('istiqamet', ist); if (ay) s = s.gte('tarix', ay).lte('tarix', ayinSonu(ay)); return s.order('tarix', { ascending: false }).order('id', { ascending: false }); });
   const list = yalniz ? rows.filter(r => num(r.qaliq) > 0.005) : rows;
@@ -5672,7 +5672,6 @@ async function pageQaime(params) {
   $$('#qist button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); if (b.dataset.i) p.set('ist', b.dataset.i); else p.delete('ist'); location.hash = '#/qaime?' + p; });
   $$('#qgor button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); if (b.dataset.v) p.set('v', b.dataset.v); else p.delete('v'); location.hash = '#/qaime?' + p; });
   if ($('#qvg')) $('#qvg').onclick = () => vergidenAl(() => refresh());
-  vergidenBanner('#page');
   if ($('#qy1')) { $('#qy1').onclick = () => qaimeIdxal('gelen'); $('#qy2').onclick = () => qaimeIdxal('geden'); $('#qyeni').onclick = () => qaimeForm(ist || 'gelen', null); $('#qode').onclick = () => topluOdenis(ist || 'gelen'); }
   // e-taxes görünüşü: bütün sütunlar qaimələrlə eyni vaxtda yüklənir
   const xrP = gor === 'tam' ? Promise.all([all(() => { let z = sb.from('qaimeler').select('id,xam').gte('tarix', D.a).lte('tarix', D.b); if (ist) z = z.eq('istiqamet', ist); return z.order('id'); }), ayarlar()]) : null;
@@ -6204,9 +6203,10 @@ async function vergidenBanner(yer) {
 }
 // Qaimələr səhifəsindən birbaşa: köməkçi vergi kabinetindən gələn qaimələri oxuyur, bitəndə FACTS-a özü yazılır
 // Mal kataloqu: vergi kabinetindəki qaimələrin içindəki mallar (ildə bir dəfə kifayətdir)
-async function vergidenMallar(var_) {
+async function vergidenMallar(var_, tidVar) {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
   if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
+  if (!var_) var_ = await all(() => sb.from('mal_kataloq').select('ad').order('id')).catch(() => []);
   const il = today().slice(0, 4), V_ = new Set((var_ || []).map(x => azLow(x.ad)));
   const m = modal('Mal kataloqu: vergidəki qaimələrdən', `<form id="vmf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${il}-01-01" required></div>
       <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
@@ -6214,7 +6214,8 @@ async function vergidenMallar(var_) {
     <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
     <p class="muted" style="font-size:12.5px;margin:0">FACTS Köməkçi seçdiyiniz dövrdəki qaimələri bir-bir açıb içindəki malları toplayır (hər mal bir dəfə, son qiyməti ilə). Qaimə çoxdursa bir neçə dəqiqə çəkə bilər. Bunu ildə bir dəfə etmək kifayətdir — sonra qaimə yazanda mallar kataloqdan seçilir.</p>
     <div id="vmh" style="margin-top:12px"></div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="vmok">Malları gətir</button>`, true);
-  const f = $('#vmf', m), h = $('#vmh', m); let tid = null;
+  const f = $('#vmf', m), h = $('#vmh', m); let tid = tidVar || null;
+  if (tid) { $$('#vmf > :not(#vmh)', m).forEach(e => e.style.display = 'none'); $('#vmok', m).disabled = true; setTimeout(() => izle(), 0); }
   const goster = n => {
     const L = n.mallar || [];
     if (!L.length) { h.innerHTML = `<div class="banner b-amber-bg" style="display:block">${n.qaime_say ? 'Qaimələrin içindən mal tanınmadı. Bu nəticəni proqramçıya göstərin (FACTS Köməkçi bölməsində tapşırıq).' : 'Bu dövrdə qaimə tapılmadı.'}</div>`; return; }
@@ -6225,7 +6226,7 @@ async function vergidenMallar(var_) {
     $('#vmh0', h).onchange = e => $$('[data-vm]', h).forEach(c => c.checked = e.target.checked);
     const b = $('#vmok', m); b.disabled = false; b.textContent = 'Kataloqa əlavə et';
     b.onclick = async () => { const S_ = $$('[data-vm]', h).filter(c => c.checked).map(c => L[+c.dataset.vm]); if (!S_.length) return toast('Mal seçin');
-      b.disabled = true; try { const [y, d] = await katalogaYaz(S_); closeModal(); toast(`${y} yeni mal əlavə olundu${d ? `, ${d} mal yeniləndi` : ''}`, 5000); refresh(); } catch (er) { b.disabled = false; fail(er); } };
+      b.disabled = true; try { const [y, d] = await katalogaYaz(S_); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', tid)).catch(() => {}); closeModal(); toast(`${y} yeni mal əlavə olundu${d ? `, ${d} mal yeniləndi` : ''}`, 5000); refresh(); } catch (er) { b.disabled = false; fail(er); } };
   };
   const izle = async () => {
     if (!document.body.contains(m) || !tid) return;
@@ -6233,7 +6234,8 @@ async function vergidenMallar(var_) {
     if (!t) return setTimeout(izle, 3000);
     if (t.status === 'bitdi') return goster(t.netice || {});
     const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'];
-    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>`;
+    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>
+      ${['xeta', 'legv'].includes(t.status) ? '' : '<div class="muted" style="font-size:12.5px;margin-top:8px">Bu pəncərəni bağlayıb başqa işlə məşğul ola bilərsiniz — iş arxa planda davam edir. Bitəndə ekranın aşağı sol küncündə xəbər çıxacaq.</div>'}`;
     if (['xeta', 'legv'].includes(t.status)) { tid = null; $('#vmok', m).disabled = false; $('#vmok', m).textContent = 'Yenidən cəhd et'; return; }
     setTimeout(izle, 2000);
   };
@@ -6245,6 +6247,29 @@ async function vergidenMallar(var_) {
       tid = r.id; h.innerHTML = '<div class="banner">Köməkçi gözlənilir…</div>'; setTimeout(izle, 1500); } catch (er) { $('#vmok', m).disabled = false; fail(er); }
   };
 }
+// FACTS Köməkçinin arxa plandakı işləri: aşağı sol küncdə kiçik nişan (pəncərə bağlansa da iş görünür, bitəndə nəticə bir kliklə açılır)
+const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu' };
+async function kmNisan() {
+  clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
+  let el = document.getElementById('km-nisan');
+  if (!S.user || !S.magaza || document.hidden) { if (el && !S.user) el.remove(); return; }
+  const L = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,kod,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id)
+    .gte('yaradilib', new Date(Date.now() - 2 * 86400000).toISOString()).order('id', { ascending: false }).limit(8)).catch(() => null);
+  if (!L) return;
+  const isleyen = L.filter(t => ['gozleyir', 'isleyir', 'asan'].includes(t.status) && !['bank_status', 'bank_yoxla'].includes(t.nov));
+  const hazir = L.filter(t => t.status === 'bitdi' && !t.idxal && ((t.nov === 'qaime_mallari' && ((t.netice || {}).mallar || []).length) || (t.nov === 'gelen_qaimeler' && (t.netice || {}).say > 0)));
+  if (isleyen.length) { clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 5000); }
+  const modalAciq = !!document.querySelector('.overlay');
+  if ((!isleyen.length && !hazir.length) || modalAciq) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'km-nisan'; el.className = 'no-print';
+    el.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:55;max-width:420px;background:#11132a;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 14px 36px rgba(17,19,42,.35);font-size:13.5px;display:flex;flex-direction:column;gap:6px'; document.body.appendChild(el); }
+  el.innerHTML = isleyen.map(t => `<div style="display:flex;gap:8px;align-items:center"><span class="spinner" style="width:14px;height:14px;border-width:2px;flex-shrink:0"></span><span><b>${esc(KM_NOV[t.nov] || t.nov)}</b> · ${esc(t.mesaj || (t.status === 'gozleyir' ? 'köməkçi gözlənilir…' : 'işləyir…'))}${t.status === 'asan' && t.kod ? ` · telefondakı kod: <b>${esc(t.kod)}</b>` : ''}</span></div>`).join('')
+    + hazir.map(t => `<div style="display:flex;gap:10px;align-items:center"><span style="color:#4ade80">✓</span><span style="flex:1">${t.nov === 'qaime_mallari' ? `Vergidən <b>${t.netice.mallar.length}</b> mal hazırdır` : `Vergidən <b>${t.netice.say}</b> qaimə hazırdır`}</span><button class="btn sm primary" data-kmh="${t.id}">${t.nov === 'qaime_mallari' ? 'Bax' : 'FACTS-a yaz'}</button></div>`).join('');
+  $$('[data-kmh]', el).forEach(b => b.onclick = async () => { const t = hazir.find(x => x.id === +b.dataset.kmh); el.remove();
+    if (t.nov === 'qaime_mallari') return vergidenMallar(null, t.id);
+    b.disabled = true; try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) kmNisan(); });
 async function vergidenAl(sonra) {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
   if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
@@ -6259,7 +6284,8 @@ async function vergidenAl(sonra) {
     const t = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod,netice,idxal').eq('id', tid).maybeSingle()).catch(() => null);
     if (!t) return setTimeout(izle, 3000);
     const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'];
-    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>`;
+    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>
+      ${['bitdi', 'xeta', 'legv'].includes(t.status) ? '' : '<div class="muted" style="font-size:12.5px;margin-top:8px">Pəncərəni bağlaya bilərsiniz — iş arxa planda davam edir, bitəndə aşağı sol küncdə xəbər çıxacaq.</div>'}`;
     if (t.status === 'bitdi') {
       if (t.idxal) { h.innerHTML += '<div class="muted" style="margin-top:6px">Artıq FACTS-a yazılıb.</div>'; return; }
       try { const n = t.netice || {}, r = n.say ? await qaimeYaz('gelen', vkSetirler(n)) : 'Bu dövrdə gələn qaimə yoxdur';
