@@ -6261,12 +6261,22 @@ async function kmNisan() {
   const isleyen = L.filter(t => ['gozleyir', 'isleyir', 'asan'].includes(t.status) && !['bank_status', 'bank_yoxla'].includes(t.nov) && !kohne(t));
   const hazir = L.filter(t => t.status === 'bitdi' && !t.idxal && ((t.nov === 'qaime_mallari' && ((t.netice || {}).mallar || []).length) || (t.nov === 'gelen_qaimeler' && (t.netice || {}).say > 0)));
   if (isleyen.length) { clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 5000); }
+  // son 6 saatda xəta ilə bitmiş uzun işlər (məs. köməkçi bağlanıb) — "Yenidən başlat" təklif olunur
+  const sehv = L.filter(t => t.status === 'xeta' && !t.idxal && ['qaime_mallari', 'gelen_qaimeler'].includes(t.nov) && Date.now() - new Date(t.yenilenib || t.yaradilib).getTime() < 6 * 3600000).slice(0, 2);
   const modalAciq = !!document.querySelector('.overlay');
-  if ((!isleyen.length && !hazir.length) || modalAciq) { if (el) el.remove(); return; }
+  if ((!isleyen.length && !hazir.length && !sehv.length) || modalAciq) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'km-nisan'; el.className = 'no-print';
     el.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:55;max-width:420px;background:#11132a;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 14px 36px rgba(17,19,42,.35);font-size:13.5px;display:flex;flex-direction:column;gap:6px'; document.body.appendChild(el); }
   el.innerHTML = isleyen.map(t => `<div style="display:flex;gap:8px;align-items:center"><span class="spinner" style="width:14px;height:14px;border-width:2px;flex-shrink:0"></span><span><b>${esc(KM_NOV[t.nov] || t.nov)}</b> · ${esc(t.mesaj || (t.status === 'gozleyir' ? 'köməkçi gözlənilir…' : 'işləyir…'))}${t.status === 'asan' && t.kod ? ` · telefondakı kod: <b>${esc(t.kod)}</b>` : ''}</span></div>`).join('')
+    + sehv.map(t => `<div style="display:flex;gap:8px;align-items:center"><span style="color:#f87171">!</span><span style="flex:1"><b>${esc(KM_NOV[t.nov] || t.nov)}</b> dayandı${t.mesaj ? `<div style="font-size:12px;color:#c7cbe8">${esc(t.mesaj)}</div>` : ''}</span><button class="btn sm primary" data-kmy="${t.id}">Yenidən başlat</button><button class="btn sm" data-kmx="${t.id}" title="Gizlət">✕</button></div>`).join('')
     + hazir.map(t => `<div style="display:flex;gap:10px;align-items:center"><span style="color:#4ade80">✓</span><span style="flex:1">${t.nov === 'qaime_mallari' ? `Vergidən <b>${t.netice.mallar.length}</b> mal hazırdır` : `Vergidən <b>${t.netice.say}</b> qaimə hazırdır`}</span><button class="btn sm primary" data-kmh="${t.id}">${t.nov === 'qaime_mallari' ? 'Bax' : 'FACTS-a yaz'}</button></div>`).join('');
+  $$('[data-kmx]', el).forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', +b.dataset.kmx)).catch(() => {}); kmNisan(); });
+  $$('[data-kmy]', el).forEach(b => b.onclick = async () => { b.disabled = true;
+    try { const t = await q(sb.from('vergi_tapsiriqlar').select('voen,nov,parametr').eq('id', +b.dataset.kmy).single());
+      // Asan İmza məlumatı ilk tapşırıqdan silinib — seçilmiş ilk Asan İmza ilə (və ya köməkçidəki açıq sessiya ilə)
+      const p = { ...(t.parametr || {}) }; if (!p.tel) { const x = (await vkAsanlar())[0]; if (x) { p.tel = x.tel; p.uid = x.uid; } }
+      await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: t.voen, nov: t.nov, parametr: p }));
+      await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', +b.dataset.kmy)); toast('Yenidən başladıldı'); kmNisan(); } catch (er) { b.disabled = false; fail(er); } });
   $$('[data-kmh]', el).forEach(b => b.onclick = async () => { const t = hazir.find(x => x.id === +b.dataset.kmh); el.remove();
     if (t.nov === 'qaime_mallari') return vergidenMallar(null, t.id);
     b.disabled = true; try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
