@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.1'
+VERSIYA = '1.8.2'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -246,8 +246,10 @@ class Gomruk:
             kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/authentication-status?transactionId={q}', basliq=self._bh(''))
             st = _acil(j); sonst = f'HTTP {kod} ' + json.dumps(j, ensure_ascii=False)[:300]
             ss = json.dumps(st, ensure_ascii=False).lower() if st is not None else ''
-            if isinstance(st, dict) and (st.get('error') or str(st.get('status') or '').lower() in ('expired', 'canceled', 'cancelled', 'rejected', 'failed', 'error', 'timeout')): raise Xeta('Gömrük: Asan İmza təsdiqlənmədi: ' + ss[:200])
-            ok = st is True or (isinstance(st, dict) and (st.get('successful') or st.get('success') or st.get('isSuccess') or st.get('authenticated') or str(st.get('status') or st.get('state') or '').lower() in ('success', 'successful', 'completed', 'complete', 'ok', 'true', 'authenticated', 'signed', 'done')))
+            # sayt: "OUTSTANDING_TRANSACTION" — gözlənilir, "USER_AUTHENTICATED" — təsdiqləndi, qalanları — xəta
+            if isinstance(st, dict) and st.get('status') and str(st['status']).upper() not in ('OUTSTANDING_TRANSACTION', 'USER_AUTHENTICATED'): raise Xeta(f"Gömrük: Asan İmza təsdiqlənmədi ({st['status']})")
+            if kod >= 400 and kod not in (404, 425): self.log(f'Gömrük: status sorğusu HTTP {kod}: {sonst[:200]}')
+            ok = st is True or (isinstance(st, dict) and (st.get('successful') or st.get('success') or st.get('isSuccess') or st.get('authenticated') or str(st.get('status') or st.get('state') or '').lower() in ('user_authenticated', 'success', 'successful', 'completed', 'complete', 'ok', 'true', 'authenticated', 'signed', 'done')))
             # cavabın forması dəqiq bilinmir — sertifikatlar gəlirsə, təsdiq olunub
             if not ok:
                 k2, h2, j2 = self.h.sorgu('GET', f'/v1/asan-sign/certificates?transactionId={q}', basliq=self._bh(''))
