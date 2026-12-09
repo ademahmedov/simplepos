@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.4'
+VERSIYA = '1.8.5'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -195,12 +195,13 @@ class _Forma(html.parser.HTMLParser):
     """ASP.NET səhifəsi: gizli sahələr, seçimlər və GB cədvəlinin sətirləri."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.saheler = {}; self.setirler = []; self._cdv = 0; self._tr = None; self._td = None; self._sel = None
+        self.saheler = {}; self.setirler = []; self.sehifeler = set(); self._cdv = 0; self._tr = None; self._td = None; self._sel = None
     def handle_starttag(self, tag, a):
         a = dict(a)
         if tag == 'input' and a.get('name') and a.get('type', 'text') in ('hidden', 'text'): self.saheler[a['name']] = a.get('value') or ''
         if tag == 'input' and a.get('name') and a.get('type') in ('checkbox', 'radio') and 'checked' in a: self.saheler[a['name']] = a.get('value') or 'on'
         if tag == 'select': self._sel = a.get('name')
+        if tag == 'a' and 'Page$' in (a.get('href') or ''): self.sehifeler.update(re.findall(r'Page\$(\d+|Last|Next)', html.unescape(a['href'])))
         if tag == 'option' and self._sel and 'selected' in a: self.saheler[self._sel] = a.get('value') or ''
         if tag == 'table' and 'gvCCDMain' in (a.get('id') or ''): self._cdv = 1
         elif tag == 'table' and self._cdv: self._cdv += 1
@@ -379,7 +380,7 @@ class Gomruk:
                     cb(x, yukle)
                 if gedis: gedis(say)
                 f = st['f']
-                if len(f.setirler) < 10: break
+                if str(sehife) not in f.sehifeler: break   # növbəti səhifənin linki yoxdur — siyahı bitdi
                 evv = [r['h'][1] for r in f.setirler]
                 y = cehd(f'{sehife}-ci səhifə', f2, sehife - 1, lambda: self._oxu(self._post(st['f'], 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${sehife}')))
                 if not y.setirler or [r['h'][1] for r in y.setirler] == evv: break
