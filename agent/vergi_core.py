@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.5'
+VERSIYA = '1.8.6'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -344,6 +344,12 @@ class Gomruk:
             el = {'ctl00$ContentPlaceHolder1$filter': '3', 'ctl00$ContentPlaceHolder1$filter2': f2, 'ctl00$ContentPlaceHolder1$ch_d': 'on',
                   'ctl00$ContentPlaceHolder1$f1': tr(a), 'ctl00$ContentPlaceHolder1$f2': tr(b), 'ctl00$ContentPlaceHolder1$btn_addSearch': 'Axtar'}
             f = self._oxu(self._post(f, '', '', el))
+            # cədvəlin altındakı ox (ImageButton1) bütün sətirləri bir səhifədə açır — alınsa, səhifələrə keçmək lazım olmur
+            if f.sehifeler:
+                try:
+                    h = self._oxu(self._post(f, '', '', {'ctl00$ContentPlaceHolder1$ImageButton1.x': '8', 'ctl00$ContentPlaceHolder1$ImageButton1.y': '8'}))
+                    if len(h.setirler) > len(f.setirler): self.log(f'Gömrük: bütün sətirlər bir səhifədə ({len(h.setirler)})'); st['f'] = h; return h
+                except Xeta as e: self.log(f'Gömrük: hamısını bir səhifədə açmaq alınmadı ({e}) — səhifə-səhifə')
             for n in range(2, sehife + 1): f = self._oxu(self._post(f, 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${n}'))
             st['f'] = f; return f
         def cehd(ne, f2, sehife, fn):
