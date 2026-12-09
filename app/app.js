@@ -2837,14 +2837,15 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
 /* ---------- İdxal / İxrac ---------- */
 async function pageGomruk(params) {
   const nov = params.get('n') === 'ixrac' ? 'ixrac' : 'idxal', ay = params.get('ay') || '', w = canWrite();
+  let ay2 = ay ? params.get('ay2') || ay : ''; if (ay2 && ay2 < ay) ay2 = ay;   // ay aralığı: ay … ay2
   shell('gomruk', 'Gömrük bəyannamələri', '', `<div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <select class="in" id="gay" style="width:auto">${ayOpt(ay, true)}</select>${w ? `<button class="btn" id="ggomr">${ico('down')}Gömrükdən gətir</button><button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
+    <select class="in" id="gay" style="width:auto" title="Başlanğıc ay">${ayOpt(ay, true)}</select>${ay ? `<span class="muted">—</span><select class="in" id="gay2" style="width:auto" title="Son ay">${ayOpt(ay2)}</select>` : ''}${w ? `<button class="btn" id="ggomr">${ico('down')}Gömrükdən gətir</button><button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
   if ($('#ggomr')) $('#ggomr').onclick = () => gomrukdenAl();
-  const yol = n => { location.hash = `#/gomruk?n=${n}${$('#gay').value ? '&ay=' + $('#gay').value : ''}`; };
-  $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); $('#gay').onchange = () => yol(nov);
+  const yol = n => { const a = $('#gay').value, b = a && $('#gay2') ? $('#gay2').value : a; location.hash = `#/gomruk?n=${n}${a ? '&ay=' + a + (b && b !== a ? '&ay2=' + (b < a ? a : b) : '') : ''}`; };
+  $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); $('#gay').onchange = () => yol(nov); if ($('#gay2')) $('#gay2').onchange = () => yol(nov);
   if ($('#gyeni')) $('#gyeni').onclick = () => gomrukForm(nov, null);
   const gozl = w ? await q(sb.from('gomruk_fayllar').select('id').eq('magaza_id', S.magaza.id).eq('idxal', false).limit(1000)).catch(() => null) : null;
-  const rows = await all(() => { let s = sb.from('gomruk').select('*').eq('nov', nov); if (ay) s = s.gte('tarix', ay).lte('tarix', ayinSonu(ay)); return s.order('tarix', { ascending: false }); });
+  const rows = await all(() => { let s = sb.from('gomruk').select('*').eq('nov', nov); if (ay) s = s.gte('tarix', ay).lte('tarix', ayinSonu(ay2 || ay)); return s.order('tarix', { ascending: false }); });
   const sum = k => rows.reduce((a, r) => a + num(r[k]), 0);
   $('.topbar .sub').textContent = `${rows.length} bəyannamə · gömrük dəyəri ${man(sum('gomruk_deyeri'))}${nov === 'idxal' ? ` · ödənilmiş ƏDV ${man(sum('edv'))}` : ''}`;
   $('#page').innerHTML = rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Bəyannamə №</th><th>${nov === 'idxal' ? 'Satıcı (xarici)' : 'Alıcı (xarici)'}</th><th>Ölkə</th>
