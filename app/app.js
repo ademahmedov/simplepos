@@ -6189,9 +6189,10 @@ async function vkAsanlar() {
 async function vergidenBanner(yer) {
   const L = await q(sb.from('vergi_tapsiriqlar').select('id,netice').eq('magaza_id', S.magaza.id).eq('nov', 'gelen_qaimeler').eq('status', 'bitdi').eq('idxal', false).order('id')).catch(() => []);
   const T = (L || []).filter(t => (t.netice || {}).say > 0); if (!T.length || !$(yer)) return;
-  const d = document.createElement('div'); d.className = 'banner b-amber-bg no-print'; d.style.cssText = 'margin-bottom:12px;display:flex;gap:12px;align-items:center';
+  // səhifənin üstünə əlavə edilmir (sonradan çıxıb hər şeyi aşağı itələməsin) — aşağı küncdə üzən xəbərdarlıq
+  const d = document.createElement('div'); d.className = 'banner b-amber-bg no-print'; d.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:60;max-width:460px;display:flex;gap:12px;align-items:center;box-shadow:0 12px 32px rgba(20,20,60,.18)';
   d.innerHTML = `<span style="flex:1">Vergidən alınmış <b>${T.reduce((a, t) => a + t.netice.say, 0)}</b> qaimə hələ FACTS-a yazılmayıb.</span><button class="btn primary sm">İndi yaz</button>`;
-  $(yer).prepend(d);
+  $(yer).appendChild(d);
   d.querySelector('button').onclick = async e => { e.target.disabled = true; const r = [];
     try { for (const t of T) { r.push(await qaimeYaz('gelen', vkSetirler(t.netice))); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); }
       S.cache = {}; toast(r.join(' · '), 7000); refresh(); } catch (er) { e.target.disabled = false; fail(er); } };
@@ -10279,7 +10280,8 @@ function tabloFiltr(tb) {
   sirala(); tetbiq();
 }
 let fltT = null;
-new MutationObserver(() => { clearTimeout(fltT); fltT = setTimeout(() => $$('#page table.t:not([data-flt])').forEach(tabloFiltr), 60); })
+// cədvəl ekrana çəkilməzdən ƏVVƏL (növbəti kadrdan qabaq) süzgəc, sıralama və səhifələmə qoşulur — sətirlər sonradan yerini dəyişib səhv yerə klik olunmasın
+new MutationObserver(() => { if (fltT) return; fltT = requestAnimationFrame(() => { fltT = null; $$('#page table.t:not([data-flt])').forEach(tabloFiltr); }); })
   .observe(document.getElementById('app'), { childList: true, subtree: true });
 
 /* ---------------- başla ---------------- */

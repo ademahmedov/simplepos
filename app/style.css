@@ -1728,3 +1728,6 @@ html[data-tema="suse"] body:has(.shell) .mq-kagiz{background:#fff!important}
 .badge.b-blue{background:#e6effd;color:#1d4fa8}
 .vk-kod{margin-top:6px;padding:6px 10px;border-radius:10px;background:#fff4d6;color:#5c3d00;font-size:13px;display:inline-block}
 .vk-kod b{font-size:20px;letter-spacing:.08em;margin-left:4px}
+/* cədvəllər və səhifə məzmunu yerindən hərəkət etməsin (klik səhv sətirə düşməsin) — yalnız qısa solğunluqdan açılma */
+@keyframes npFade{from{opacity:.35}to{opacity:1}}
+html:not([data-tema="klassik"]) body:has(.shell) .tbl-wrap,html:not([data-tema="klassik"]) body:has(.shell) #page>.card,html:not([data-tema="klassik"]) body:has(.shell) #page>*{animation:npFade .18s ease-out both}
