@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.3'
+VERSIYA = '1.8.4'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -291,7 +291,13 @@ class Gomruk:
         req = urllib.request.Request('https://egbtrader2.customs.gov.az/GBList.aspx', data=govde, method='POST',
                                      headers={'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://egbtrader2.customs.gov.az/GBList.aspx'})
         try: r = self.gb.op.open(req, timeout=120); return r.read()
-        except urllib.error.HTTPError as e: raise Xeta(f'Gömrük: sorğu alınmadı (HTTP {e.code})')
+        except urllib.error.HTTPError as e:
+            try: t = e.read().decode('utf-8', 'replace')
+            except Exception: t = ''
+            m = re.search(r'<title>(.*?)</title>', t, re.S | re.I); ms = re.search(r'<h2>\s*<i>(.*?)</i>', t, re.S | re.I) or re.search(r'Exception Details:\s*</b>(.*?)<br', t, re.S | re.I)
+            izah = ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', (ms or m).group(1))).split())[:160] if (ms or m) else ''
+            self.log(f'Gömrük: POST {hedef or ",".join(k for k in (elave or {}) if not k.startswith("ctl00$ContentPlaceHolder1$f"))[:60]} → HTTP {e.code} {izah}')
+            raise Xeta(f'Gömrük: sorğu alınmadı (HTTP {e.code}{" — " + izah if izah else ""})')
         except TimeoutError as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
         except (urllib.error.URLError, OSError) as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
 
@@ -340,14 +346,17 @@ class Gomruk:
             for n in range(2, sehife + 1): f = self._oxu(self._post(f, 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${n}'))
             st['f'] = f; return f
         def cehd(ne, f2, sehife, fn):
-            try: return fn()
-            except Xeta as e:
-                if 'HTTP 5' not in str(e) and 'tanınmadı' not in str(e) and 'İnternet' not in str(e): raise
-                self.log(f'Gömrük: {ne} alınmadı ({e}) — siyahı yenidən açılır'); time.sleep(5)
-                self.bagla(); ac(f2, sehife); return fn()
+            for c in range(3):
+                try: return fn()
+                except Xeta as e:
+                    if c == 2 or ('HTTP 5' not in str(e) and 'tanınmadı' not in str(e) and 'İnternet' not in str(e)): raise Xeta(f'{e} [{ne}]')
+                    self.log(f'Gömrük: {ne} alınmadı ({e}) — {10 * (c + 1)} san. sonra siyahı yenidən açılır'); time.sleep(10 * (c + 1))
+                    self.bagla()
+                    try: ac(f2, sehife)
+                    except Xeta as e2: self.log(f'Gömrük: siyahı açılmadı ({e2})')
         say = 0; gorulen = set()
         for f2 in ('2', '1'):   # təmsilçinin (broker) tərtib etdikləri, sonra şəxsən tərtib edilənlər
-            cehd('axtarış', f2, 1, lambda: ac(f2, 1))
+            cehd('axtarış', f2, 1, lambda: ac(f2, 1))   # ac() özü də cəhd daxilindədir
             for sehife in range(2, 300):
                 for s in list(st['f'].setirler):
                     x = self._setir(s)
