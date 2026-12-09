@@ -3173,27 +3173,33 @@ function qaimeRefler(t) {
 // Təyinata 130 simvol sığdığı üçün qaimə nömrələri tam yazılmır — ödənişlər qaimələrə avtomatik bağlanmır; ödəniş vəziyyəti əvəzləşmə faylından gəlir
 const BANK_AVTO_BAGLA = false;
 function bankIdxal(hesabId, bh) {
-  let ust = [];
+  let ust = [], gunler = [];
   idxalPencere({
+    // Azər-Türk: gün başlıqları ("Valyutalaşma tarixi: …") və gündəlik yekun sətirləri əməliyyat deyil — qalıqlar götürülür
+    atla: r => { const t = r.map(x => String(x == null ? '' : x)).join(' ');
+      if (/Günün\s+sonuna\s+qalıq/i.test(t)) { const q_ = idxalEded((t.match(/Günün\s+sonuna\s+qalıq:?\s*(-?[\d.,]+)/i) || [])[1]), e = r.map(x => idxalEded(String(x == null ? '' : x).trim())).filter(x => x != null && !isNaN(x));
+        gunler.push({ qaliq: q_, dk: e.length >= 2 ? [e[e.length - 2], e[e.length - 1]] : null }); }
+      return /Günün\s+sonuna\s+qalıq|Gündəlik\s+dövriyyə|^\s*Valyutalaşma\s+tarixi\s*:/i.test(t); },
     basliq: 'Import: bank çıxarışı',
     izah: '',
-    ust: r => { ust = r; },
+    ust: r => { ust = r; gunler = []; },
     saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'əməliyyatıntarixi', 'date', 'valyutalaşmatarixi'] },
-      { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'referans', 'əməliyyatınreferensi', 'referens', 'istinadno', 'istinad'] },
-      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent'] },
+      { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'nömrə', 'referans', 'əməliyyatınreferensi', 'referens', 'istinadno', 'istinad'] },
+      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent', 'benefisiar'] },
       { k: 'mebleg', ad: 'Məbləğ (±)', tip: 'eded', ox: ['azndəyəri', 'məbləğ', 'mebleg', 'amount'] },
       { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'kreditməbləğ', 'daxilolma', 'credit'] },
       { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'debitməbləğ', 'silinmə'] },
       { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen', 'qarşıtərəfinvöeni'] },
       { k: 'eiban', ad: 'Əks tərəfin IBAN-ı (ayrıca sütundursa)', ox: ['əkshesabınnömrəsi', 'qarşıtərəfinhesabı', 'qarşıtərəfiniban', 'benefisiarınhesabı', 'alanınhesabı', 'ödəyəninhesabı', 'korrespondenthesab'] },
-      { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description'] },
+      { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description', 'əməliyyatıntəsviri', 'təsvir'] },
       { k: 'balans', ad: 'Balans (qalıq sütunu)', tip: 'eded', ox: ['balans', 'balance'] }],
     numune: [['05.01.2026', '27225598585', 'AZ27IBAZ40060019445923365262 / CAHAN TICARAT MMC / 0200680041', -622.92, '', '', '', 'MT2601 10071114 EQ ESAS ODEN']],
     yaz: async (rows, ir) => {
       // --- başlıqdan: hesab nömrəsi, ilkin/son qalıq, VÖEN, dövr
       const U = {}; ust.forEach(r => { for (let i = 0; i < r.length - 1; i += 2) { const k = normBas(r[i]); if (k) U[k] = String(r[i + 1] == null ? '' : r[i + 1]).trim(); } });
       const tap = (...a) => { for (const k of Object.keys(U)) if (a.some(x => k.startsWith(x))) return U[k]; return ''; };
-      const iban = (tap('hesabnömrəsi') || tap('ıban', 'iban')).replace(/\s/g, '').replace(/^.*?(AZ\d{2}[A-Z0-9]{24}).*$/, '$1'), val = tap('hesabınvalyutası') || 'AZN';
+      let iban = (tap('hesabnömrəsi') || tap('ıban', 'iban')).replace(/\s/g, '').replace(/^.*?(AZ\d{2}[A-Z0-9]{24}).*$/, '$1'); const val = tap('hesabınvalyutası') || 'AZN';
+      if (!/^AZ\d{2}[A-Z0-9]{24}$/.test(iban)) iban = (String(idxalPencere.fayl || '').toUpperCase().match(/AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/) || [''])[0];   // Azər-Türk: IBAN yalnız faylın adındadır
       // xülasə sətirləri ("DÖVRÜN ƏVVƏLİNƏ / SONUNA BALANS", "MÖVCUD BALANS") əməliyyat deyil: qalıqları götürülür, sətirlər buraxılır
       const xulase = r => /(DÖVRÜN|MÜDDƏTİN)\s*(ƏVVƏLİNƏ|SONUNA)\s*(BALANS|QALIQ)|MÖVCUD\s*BALANS/i.test(`${r.eks || ''} ${r.teyinat || ''} ${r.sened || ''}`);
       let ilkinX = null, sonX = null;
@@ -3201,13 +3207,16 @@ function bankIdxal(hesabId, bh) {
         if (r.balans != null && /ƏVVƏLİNƏ/i.test(t) && ilkinX == null) ilkinX = num(r.balans); else if (r.balans != null && /SONUNA/i.test(t)) sonX = num(r.balans); return false; });
       let ilkin = idxalEded(tap('ilkinqalıq')), son = idxalEded(tap('sonqalıq'));
       if ((ilkin == null || isNaN(ilkin)) && ilkinX != null) ilkin = ilkinX; if ((son == null || isNaN(son)) && sonX != null) son = sonX;
+      if (gunler.length) { const g0 = gunler[0], gs = gunler[gunler.length - 1];   // gündəlik qalıqlardan: ilkin = 1-ci günün sonu − (kredit − debet)
+        if ((ilkin == null || isNaN(ilkin)) && g0.qaliq != null && g0.dk) ilkin = r2(g0.qaliq - g0.dk[1] + g0.dk[0]);
+        if ((son == null || isNaN(son)) && gs.qaliq != null) son = gs.qaliq; }
       const voenOz = tap('vöen').replace(/\D/g, ''), dovr = tap('dövrüçün').match(/(\d{2})\/(\d{2})\/(\d{4})/);
       const A = await ayarlar(); if (voenOz && !A.firma_voen) { await ayarYaz(A, 'firma_voen', voenOz); S.cache.ayar = null; }
       let hesablar = await q(sb.from('bank_hesablari').select('*').order('id'));
       let h = iban ? hesablar.find(x => (x.hesab_no || '').replace(/\s/g, '') === iban) : hesablar.find(x => x.id === hesabId);
       if (!h) {
         const bank = (iban && (bankTap(iban) || {}).ad) || (hesablar.find(x => x.id === hesabId) || {}).bank || 'Bank';
-        h = await q(sb.from('bank_hesablari').insert({ bank, hesab_no: iban || null, valyuta: val, ilkin_qaliq: ilkin != null && !isNaN(ilkin) ? ilkin : 0, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : null }).select().single());
+        h = await q(sb.from('bank_hesablari').insert({ bank, hesab_no: iban || null, valyuta: val, ilkin_qaliq: ilkin != null && !isNaN(ilkin) ? ilkin : 0, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : ((String(idxalPencere.fayl || '').match(/^(\d{2})\.(\d{2})\.(\d{4})_/) || []).slice(1).reverse().join('-') || null) }).select().single());
       }
       else if (!num(h.ilkin_qaliq) && !h.ilkin_tarix && ilkin != null && !isNaN(ilkin) && Math.abs(ilkin) > 0.004) {
         const t0 = rows.map(r => r.tarix).filter(Boolean).sort()[0] || null;
@@ -3246,8 +3255,9 @@ function bankIdxal(hesabId, bh) {
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
         let kat = nov === 'Mədaxil' ? 'Digər gəlir' : 'Digər xərc';
-        if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMISSIYA|KOMİSSİYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
-          || (nov === 'Məxaric' && sened && medSn.has(sened) && !tey)) kat = 'Bank xərci';
+        if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMI?SS?I?YA|KOMİSS?İYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
+          || (nov === 'Məxaric' && sened && medSn.has(sened) && !tey) || /xidmət haqqı|komissiya/i.test(kontr || '')) kat = 'Bank xərci';
+        else if (nov === 'Məxaric' && /KREDIT\s*ODENI|KREDİT\s*ÖDƏNİ/i.test(T)) kat = /%|faiz/i.test(kontr || '') ? 'Kredit faizi' : 'Kredit / borc';   // Azər-Türk: kredit ödənişi əsas borc / faiz sətirlərinə bölünür
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
         else if (/KAPITAL BANK/i.test(kontr || '') && nov === 'Mədaxil') kat = 'Kassadan mədaxil';
@@ -9904,7 +9914,7 @@ function idxalTarix(v) {
   return 'X';
 }
 // sahələr: [{ k, ad, lazim, tip: 'metn'|'eded'|'tarix', ox: ['başlıq adları'] }]
-function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
+function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam, atla }) {
   const m = modal(basliq, `<div id="ix1">
       ${izah ? `<div class="muted" style="margin:0 0 12px;font-size:13px">${izah}</div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
@@ -9930,7 +9940,7 @@ function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
       if (enI > 0) rows = rows.slice(enI);
     }
     if (rows.length < 2) { toast('Faylda başlıq sətri və ən azı bir məlumat sətri olmalıdır'); return; }
-    const bas = rows[0].map(x => String(x).trim()), data = rows.slice(1);
+    const bas = rows[0].map(x => String(x).trim()), data = rows.slice(1).filter(r => !atla || !atla(r));
     // başlıqları tanı: əvvəl dəqiq, sonra şəkilçisiz (Adı Soyadı → adsoyad), sonra başlanğıca görə; bir sütun bir sahəyə
     const sait = t => t.replace(/[ıiuü]/g, '');
     const B = bas.map(b => normBas(String(b).split(/\s+\/\s+|\n/)[0])), istifade = new Set();
@@ -9976,10 +9986,10 @@ function idxalPencere({ basliq, izah, saheler, numune, yaz, ust, xam }) {
   };
   $('#ixf', m).onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { goster(await excelOxu(f)); }
+    try { idxalPencere.fayl = f.name; goster(await excelOxu(f)); }
     catch (er) { toast('Faylı oxumaq olmadı: ' + er.message, 5000); }
   };
-  $('#ixtx', m).addEventListener('paste', () => setTimeout(() => goster(csvOxu($('#ixtx', m).value)), 30));
+  $('#ixtx', m).addEventListener('paste', () => setTimeout(() => (idxalPencere.fayl = '', goster)(csvOxu($('#ixtx', m).value)), 30));
   $('#ixok', m).onclick = async () => {
     const b = $('#ixok', m); b.disabled = true; b.textContent = 'Yüklənir…';
     try { const msj = await yaz(cedvel, (i, n) => { b.textContent = `Yüklənir… ${i}/${n}`; }); closeModal(); toast(msj, 5000); refresh(); }
