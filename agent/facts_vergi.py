@@ -193,7 +193,7 @@ class App:
             if k:
                 self.kod_t.config(text=f'VÖEN {voen} — telefonunuzda Asan İmza sorğusunu təsdiqləyin. Telefondakı kod bu olmalıdır:')
                 self.kod_l.config(text=k); self.kod_q.pack(fill='x', padx=18, pady=(14, 0), after=self.r.winfo_children()[0])
-                self.r.deiconify(); self.r.lift(); self.r.attributes('-topmost', True); self.r.after(800, lambda: self.r.attributes('-topmost', False))
+                # pəncərə önə çıxarılmır — kod saytdakı pəncərədə də göstərilir
             else: self.kod_q.pack_forget()
         self.r.after(0, y)
 
