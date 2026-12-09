@@ -2975,6 +2975,38 @@ function bankTap(t) {
 }
 // Bank xanalarını birləşdir: IBAN və ya bank adı yazılanda kod, VÖEN, SWIFT və müxbir hesab özü dolur.
 // x = { iban, ad, kod, voen, swift, mh } — hər biri xananın selektoru (olmayanlar buraxıla bilər)
+// Faylın mətni: PDF (pdf.js ilə, sətir-sətir) və ya adi mətn
+async function faylMetni(fl) {
+  if (!/\.pdf$/i.test(fl.name) && fl.type !== 'application/pdf') return await fl.text();
+  if (!faylMetni.pdf) { faylMetni.pdf = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'); faylMetni.pdf.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'; }
+  const doc = await faylMetni.pdf.getDocument({ data: new Uint8Array(await fl.arrayBuffer()) }).promise, out = [];
+  for (let i = 1; i <= Math.min(doc.numPages, 5); i++) {
+    const tc = await (await doc.getPage(i)).getTextContent(), S_ = {};
+    tc.items.forEach(it => { if (!it.str || !it.str.trim()) return; const y = Math.round(it.transform[5] / 3); (S_[y] = S_[y] || []).push([it.transform[4], it.str, it.width || 0]); });
+    // hərflər ayrı-ayrı parçalarda gələ bilər (məs. "Benefisiar" + "ın") — boşluq yalnız aralıq olanda qoyulur
+    Object.keys(S_).map(Number).sort((a, b) => b - a).forEach(y => { const P = S_[y].sort((a, b) => a[0] - b[0]); let s = '', son = null;
+      P.forEach(([x, t, w]) => { if (son != null && x - son > 1.2 && !/\s$/.test(s) && !/^\s/.test(t)) s += ' '; s += t; son = x + w; }); out.push(s.replace(/\s+/g, ' ').trim()); });
+  }
+  return out.join('\n');
+}
+// Bank rekviziti → hesab məlumatları (Kapital, ABB, Paşa və s. — etiketlərə görə)
+function rekvizitOxu(t) {
+  t = String(t || '').replace(/\u00a0/g, ' '); const L = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean), R = {};
+  const ibanlar = [...t.replace(/(AZ\d{2}) ?((?:[A-Z0-9]{4} ?){6})/g, (m) => m.replace(/ /g, '')).matchAll(/\bAZ\d{2}[A-Z]{4}[A-Z0-9]{20}\b/g)].map(x => x[0]);
+  R.mh = ibanlar.find(x => x.slice(4, 8) === 'NABZ') || null;
+  const benL = L.find(x => /Benefisiar(ın)?\s+hesab|Beneficiary(?:'s)?\s+account|Hesab\s*(nömrəsi|№)|IBAN/i.test(x) && /AZ\d{2}/.test(x.replace(/\s/g, '')));
+  R.iban = (benL && (benL.replace(/\s/g, '').match(/AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/) || [])[0]) || ibanlar.find(x => x.slice(4, 8) !== 'NABZ') || null;
+  const vL = L.find(x => /Valyuta|Currency/i.test(x)); R.valyuta = ((vL || '').match(/\b(AZN|USD|EUR|RUB|TRY|GBP)\b/) || (t.match(/\b(AZN|USD|EUR|RUB|TRY|GBP)\b/) || []))[1] || null;
+  const kL = L.find(x => /(Filial(ın)?|Bank(ın)?)\s+kodu|Branch\s+code|Bank\s+code/i.test(x)); R.kod = ((kL || '').match(/\b(\d{6})\b/) || [])[1] || null;
+  const sL = L.find(x => /SWIFT|BIC/i.test(x)); R.swift = ((sL || '').match(/\b([A-Z]{4}AZ[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/) || [])[1] || null;
+  L.filter(x => /VÖEN|TIN|VOEN/i.test(x)).forEach(x => { const v = (x.match(/\b(\d{10})\b/) || [])[1]; if (!v) return;
+    if (/Benefisiar|Beneficiary|Müştəri|Alan|Client|Customer/i.test(x)) R.sahibVoen = R.sahibVoen || v; else R.voen = R.voen || v; });
+  const ad = (re) => { const x = L.find(y => re.test(y)); return x ? x.replace(re, '').replace(/^[\s:\/–-]+/, '').trim() : ''; };
+  R.bank = ad(/^.*?(Benefisiar(ın)?\s+bank(ı)?|Beneficiary(?:'s)?\s+bank|Bank(ın)?\s+adı|Bank\s+name)\s*(\/\s*Beneficiary(?:'s)?\s+(bank|code)(\s+name)?)?/i) || null;
+  if (R.bank && !/bank/i.test(R.bank)) R.bank = null;
+  R.sahib = ad(/^.*?(Benefisiar(ın)?\s+adı|Beneficiary(?:'s)?\s+name|Hesab\s+sahibi|Müştəri(nin)?\s+adı)\s*(\/\s*Beneficiary(?:'s)?\s+name)?/i).replace(/[″"“”]/g, '"') || null;
+  return R;
+}
 function bankBagla(root, x) {
   if (!document.getElementById('bankl')) { const d = document.createElement('datalist'); d.id = 'bankl'; d.innerHTML = BANKLAR.map(b => `<option value="${esc(b.ad)}">`).join(''); document.body.appendChild(d); }
   const el = k => x[k] && root.querySelector(x[k]);
@@ -3003,7 +3035,7 @@ function bankBagla(root, x) {
 const bhRekv = (A, id) => { try { return JSON.parse(A['bh:' + id] || '{}'); } catch (_) { return {}; } };
 async function bankHesabForm(h) {
   const A = await ayarlar(), R = h ? bhRekv(A, h.id) : {}, kassa = h && /^Kassa/.test(h.bank);
-  const m = modal(h ? (kassa ? 'Kassanı düzəlt' : 'Bank hesabını düzəlt') : 'Yeni bank hesabı', `<form id="bf">
+  const m = modal(h ? (kassa ? 'Kassanı düzəlt' : 'Bank hesabını düzəlt') : 'Yeni bank hesabı', `${kassa ? '' : `<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:10px 12px;border:1px dashed var(--line,#d6d9e2);border-radius:10px"><button type="button" class="btn sm" id="rekv">${ico('up')}Rekvizitdən doldur</button><span class="cell-sub" id="rekvi">Bankın verdiyi rekvizit faylını (PDF) seçin — xanalar özü dolacaq</span><input type="file" id="rekvf" accept=".pdf,.txt" hidden></div>`}<form id="bf">
     <div class="field"><label class="f">Hesab nömrəsi (IBAN)</label><input class="in" name="n" value="${esc(h && h.hesab_no || '')}" placeholder="AZ00XXXX0000000000000000000" autocomplete="off"></div>
     ${kassa ? '' : `<div class="row2"><div class="field"><label class="f">Bank kodu</label><input class="in" name="kod" value="${esc(R.kod || '')}" inputmode="numeric" placeholder="6 rəqəm"></div>
       <div class="field"><label class="f">Bankın VÖEN-i</label><input class="in" name="voen" value="${esc(R.voen || '')}" inputmode="numeric"></div></div>`}
@@ -3021,6 +3053,15 @@ async function bankHesabForm(h) {
     `${h ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#bf', m);
   if (!kassa) bankBagla(f, { ad: '[name=b]', iban: '[name=n]', kod: '[name=kod]', voen: '[name=voen]', swift: '[name=swift]', mh: '[name=mh]' });
+  if ($('#rekv', m)) { $('#rekv', m).onclick = () => $('#rekvf', m).click();
+    $('#rekvf', m).onchange = async e => { const fl = e.target.files[0]; e.target.value = ''; if (!fl) return; const inf = $('#rekvi', m); inf.textContent = 'Oxunur…';
+      try { const R = rekvizitOxu(await faylMetni(fl)); if (!R.iban) throw new Error('Faylda hesab nömrəsi (IBAN) tapılmadı');
+        const qoy = (n, v) => { if (v != null && v !== '' && f[n]) f[n].value = v; };
+        qoy('n', R.iban); qoy('kod', R.kod); qoy('voen', R.voen); qoy('swift', R.swift); qoy('mh', R.mh); qoy('b', R.bank || (bankTap(R.kod || R.iban) || {}).ad); if (R.valyuta && [...f.v.options].some(o => o.value === R.valyuta)) f.v.value = R.valyuta;
+        const fv = String(A.firma_voen || '').replace(/\D/g, '');
+        inf.innerHTML = `<b style="color:#16a34a">✓ Dolduruldu.</b> Yoxlayıb yadda saxlayın.${R.sahib ? ` Hesab sahibi: ${esc(R.sahib)}${R.sahibVoen ? ` (${esc(R.sahibVoen)})` : ''}` : ''}${R.sahibVoen && fv && R.sahibVoen !== fv ? ' — <b style="color:#dc2626">diqqət: bu VÖEN şirkətinizin VÖEN-i deyil</b>' : ''}`;
+      } catch (er) { inf.innerHTML = `<span style="color:#dc2626">${esc(er.message || String(er))}</span>`; } };
+  }
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
     const v = { bank: f.b.value.trim(), hesab_no: f.n.value.trim().replace(/\s/g, '').toUpperCase() || null, valyuta: f.v.value, ilkin_qaliq: r2(f.q.value), ilkin_tarix: f.t.value || null, edv_depozit: !!(f.d && f.d.checked) };
