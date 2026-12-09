@@ -1185,6 +1185,7 @@ async function pageMalK(params) {
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">${H.length ? 'Bu bölmədə mal yoxdur.' : '"Import" və ya "Yeni mal" ilə əlavə edin.'}</div></div>`);
   $$('#mkm button').forEach(b => b.onclick = () => { location.hash = '#/malk' + (b.dataset.m ? '?m=' + b.dataset.m : ''); });
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
+  if (w) topluSec($('#page table.t'), 'mk', ids => q(sb.from('mal_kataloq').delete().in('id', ids)), 'mal');
 }
 function malForm(x, sonra) {
   const m = modal(x ? 'Malı düzəlt' : 'Yeni mal', `<form id="mf">
@@ -2496,6 +2497,7 @@ async function pageQaimeler(ist, params) {
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Qaimə yoxdur</div>
        <div class="muted">"Import" ilə e-taxes faylını yükləyin.</div></div>`;
   $$('[data-q]').forEach(tr => tr.onclick = () => qaimeKart(rows.find(r => r.id === +tr.dataset.q)));
+  if (w) topluSec($('#page table.t'), 'q', ids => q(sb.from('qaimeler').delete().in('id', ids)), 'qaimə (ödənişləri ilə)');
 }
 
 function qaimeForm(ist, r) {
@@ -2868,6 +2870,7 @@ async function pageGomruk(params) {
     <span class="muted" style="margin-left:6px">Dövr:</span><select class="in" id="gay" style="width:auto" title="Başlanğıc ay">${ayOpt(ay, true)}</select><span class="muted">—</span><select class="in" id="gay2" style="width:auto" title="Son ay" ${ay ? '' : 'disabled'}>${ay ? ayOpt(ay2) : '<option>—</option>'}</select></div>`);
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); $('#gay').onchange = () => yol(nov); $('#gay2').onchange = () => yol(nov);
   $$('[data-g]').forEach(tr => tr.onclick = () => w && gomrukForm(nov, rows.find(r => r.id === +tr.dataset.g)));
+  if (w) topluSec($('#page table.t'), 'g', ids => q(sb.from('gomruk').delete().in('id', ids)), 'bəyannamə');
 }
 function gomrukForm(nov, r) {
   const m = modal(r ? 'Bəyannaməni düzəlt' : (nov === 'idxal' ? 'Yeni idxal bəyannaməsi' : 'Yeni ixrac bəyannaməsi'), `<form id="gf">
@@ -5890,6 +5893,7 @@ async function pageQaime(params) {
       : '<div class="card empty">Bu qaimələr bütün sütunlar saxlanmazdan əvvəl yüklənib. e-taxes faylını yenidən yükləyin — təkrar qaimə yaranmayacaq, sadəcə bütün sütunlar əlavə olunacaq.</div>';
     $$('[data-q]').forEach(tr => tr.onclick = () => qaimeAc(rows.find(r => r.id === +tr.dataset.q)));
   }
+  if (w && $('#page [data-q]')) topluSec($('#page [data-q]').closest('table'), 'q', ids => q(sb.from('qaimeler').delete().in('id', ids)), 'qaimə (ödənişləri ilə)');
   $$('[data-sdb]').forEach(b => b.onclick = async () => { try { await q(sb.from('qaimeler').update({ status_bax: true }).eq('id', +b.dataset.sdb)); refresh(); } catch (er) { fail(er); } });
   if ($('#sdbax')) $('#sdbax').onclick = async () => { try { await q(sb.from('qaimeler').update({ status_bax: true }).eq('status_bax', false)); refresh(); } catch (er) { fail(er); } };
 }
@@ -6541,6 +6545,28 @@ async function gomrukdenAl() {
     try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gomruk_gb', parametr: { a: f.a.value, b: f.b.value, tel: x.tel, uid: x.uid } }));
       closeModal(); toast('Köməkçiyə verildi — gediş aşağı sol küncdə görünəcək', 5000); kmNisan(); } catch (er) { $('#ggok', m).disabled = false; fail(er); }
   };
+}
+// Cədvəldə çoxlu seçim və silmə: hər sətrin solunda xana, yuxarıda "hamısı", aşağıda "N seçildi · Sil" paneli
+function topluSec(tbl, attr, sil, ad) {
+  if (!tbl) return;
+  const cb = (id, h) => { const td = document.createElement(h ? 'th' : 'td'); td.className = 'cb'; td.style.width = '34px';
+    if (id != null) { const i = document.createElement('input'); i.type = 'checkbox'; if (h) i.id = 'tsHep'; else i.dataset.ts = id; td.appendChild(i);
+      td.addEventListener('click', e => e.stopPropagation()); } return td; };
+  [...(tbl.tHead ? tbl.tHead.rows : [])].forEach((tr, k) => tr.insertBefore(cb(k ? null : 1, true), tr.firstChild));
+  [...tbl.tBodies].forEach(b => [...b.rows].forEach(tr => { const id = tr.dataset[attr]; if (tr.cells.length === 1 && tr.cells[0].colSpan > 1) { tr.cells[0].colSpan++; return; } tr.insertBefore(cb(id != null ? id : null), tr.firstChild); }));
+  [...(tbl.tFoot ? tbl.tFoot.rows : [])].forEach(tr => tr.insertBefore(document.createElement('td'), tr.firstChild));
+  let bar = document.getElementById('ts-bar'); if (bar) bar.remove();
+  bar = document.createElement('div'); bar.id = 'ts-bar'; bar.className = 'no-print';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:56;display:none;gap:10px;align-items:center;background:#11132a;color:#fff;border-radius:14px;padding:8px 10px 8px 16px;box-shadow:0 14px 36px rgba(17,19,42,.35);font-size:14px';
+  bar.innerHTML = '<span id="tsN"></span><button class="btn sm danger" id="tsSil">Sil</button><button class="btn sm" id="tsLegv">Ləğv et</button>';
+  ($('#page') || document.body).appendChild(bar);
+  const secilen = () => [...tbl.querySelectorAll('input[data-ts]:checked')].map(i => +i.dataset.ts);
+  const yenile = () => { const n = secilen().length; bar.style.display = n ? 'flex' : 'none'; $('#tsN', bar).textContent = `${n} ${ad} seçildi`;
+    const gor = [...tbl.querySelectorAll('input[data-ts]')].filter(i => i.offsetParent); const h = $('#tsHep', tbl); if (h) { h.checked = gor.length && gor.every(i => i.checked); h.indeterminate = !h.checked && gor.some(i => i.checked); } };
+  tbl.addEventListener('change', e => { if (e.target.id === 'tsHep') [...tbl.querySelectorAll('input[data-ts]')].forEach(i => { if (i.offsetParent) i.checked = e.target.checked; }); if (e.target.id === 'tsHep' || e.target.dataset.ts) yenile(); });
+  $('#tsLegv', bar).onclick = () => { tbl.querySelectorAll('input[data-ts],#tsHep').forEach(i => { i.checked = false; i.indeterminate = false; }); yenile(); };
+  $('#tsSil', bar).onclick = async () => { const ids = secilen(); if (!ids.length || !await tesdiq(`${ids.length} ${ad} silinsin? Bu geri qaytarılmır.`)) return;
+    $('#tsSil', bar).disabled = true; try { for (const h of hisse(ids, 100)) await sil(h); toast(`${ids.length} ${ad} silindi`); S.cache = {}; bar.remove(); refresh(); } catch (er) { $('#tsSil', bar).disabled = false; fail(er); } };
 }
 // Gətirilmiş bəyannamələr: PDF-lər oxunur, yoxlanılır və "Gömrük"-ə yazılır
 async function gomrukIdxal(tid) {
