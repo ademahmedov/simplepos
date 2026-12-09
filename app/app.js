@@ -6493,21 +6493,27 @@ function gbMalCedvel(M, val) {
     <tfoot><tr><td>${M.length} sətir</td><td></td><td class="n">${fmt(c('invoys'), 2)}</td><td class="n">${fmt(c('invoys_azn'), 2)}</td><td class="n">${fmt(c('gomruk_deyeri'), 2)}</td><td class="n">${fmt(c('rusum'), 2)}</td><td class="n">${fmt(c('edv'), 2)}</td><td class="n">${fmt(c('yigim'), 2)}</td><td class="n">${fmt(c('maya'), 2)}</td><td></td></tr></tfoot></table>`;
 }
 // gömrük malları → Mal kataloqu (maya dəyəri ilə; satış qiymətinə toxunulmur)
-async function gbKataloqa(M, tarix) {
+// eyni anda n iş (sorğular / PDF oxuma) — ardıcıl gözləmədən
+async function paralel(L, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, L.length) }, async () => { while (i < L.length) { const k = i++; await fn(L[k], k); } })); }
+// gömrük malları → Mal kataloqu. Bir neçə bəyannamə birdən: hər mal üçün ən son bəyannamənin mayası; yenilər bir sorğu ilə əlavə olunur
+async function gbKataloqa(M, tarix) { return gbKataloqaToplu([[M, tarix]]); }
+async function gbKataloqaToplu(L) {
   await kodlarYukle().catch(() => null);
   const var_ = await all(() => sb.from('mal_kataloq').select('id,ad').order('id')), V = new Map(var_.map(x => [azLow(x.ad), x.id]));
-  const say = {}; M.forEach(x => { const k = azLow(x.az || x.ad || ''); say[k] = (say[k] || 0) + 1; });
   const olcu = v => ({ 'əd': 'ədəd', 'ed': 'ədəd', 'kq': 'kq', 'kg': 'kq', 'm': 'm', 'm2': 'm2', 'm3': 'm3', 'l': 'litr', 'dəst': 'dəst' }[String(v || '').toLowerCase()] || v || 'ədəd');
-  let yeni = 0, yen = 0;
-  for (const x of M) {
-    const az = (x.az || '').trim(), en = (x.ad || '').trim(), ad = (az && say[azLow(az)] > 1 && en ? `${az} (${en})` : az || en).slice(0, 200); if (!ad) continue;
-    const v = { maya: x.vahid_maya != null ? String(x.vahid_maya) : null, maya_tarix: tarix || null, olcu: olcu(x.vahid) };
-    const kod = malKodu(x.kod || ''); if (kod && kodVar(kod)) v.kod = kod;
-    const id = V.get(azLow(ad));
-    if (id) { await q(sb.from('mal_kataloq').update(v).eq('id', id)); yen++; }
-    else { const r_ = await q(sb.from('mal_kataloq').insert({ ad, qiymet: '0', edv: '18', ...v }).select('id').single()); V.set(azLow(ad), r_.id); yeni++; }
-  }
-  S.cache = {}; return [yeni, yen];
+  const Y = new Map();
+  [...L].sort((p, q_) => String(p[1] || '').localeCompare(String(q_[1] || ''))).forEach(([M, tarix]) => {
+    const say = {}; M.forEach(x => { const k = azLow(x.az || x.ad || ''); say[k] = (say[k] || 0) + 1; });
+    M.forEach(x => { const az = (x.az || '').trim(), en = (x.ad || '').trim(), ad = (az && say[azLow(az)] > 1 && en ? `${az} (${en})` : az || en).slice(0, 200); if (!ad) return;
+      const v = { maya: x.vahid_maya != null ? String(x.vahid_maya) : null, maya_tarix: tarix || null, olcu: olcu(x.vahid) };
+      const kod = malKodu(x.kod || ''); if (kod && kodVar(kod)) v.kod = kod;
+      Y.set(azLow(ad), { ad, v }); });
+  });
+  const yeni = [], yen = [];
+  Y.forEach((o, k) => { const id = V.get(k); if (id) yen.push([id, o.v]); else yeni.push({ ad: o.ad, qiymet: '0', edv: '18', ...o.v }); });
+  for (const h of hisse(yeni, 300)) await q(sb.from('mal_kataloq').insert(h));
+  await paralel(yen, 8, ([id, v]) => q(sb.from('mal_kataloq').update(v).eq('id', id)));
+  S.cache = {}; return [yeni.length, yen.length];
 }
 // gətirilmiş bəyannamələri PDF-lərdən yenidən oxuyur (oxuma qaydası düzələndə köhnə rəqəmləri yeniləmək üçün)
 async function gomrukYenidenOxu() {
@@ -6516,17 +6522,17 @@ async function gomrukYenidenOxu() {
   if (!await tesdiq(`${G.length} bəyannamə PDF-lərdən yenidən oxunacaq: valyuta, məzənnə, dəyər, rüsum, ƏDV, yığımlar, mallar və maya dəyəri yenilənəcək (əl ilə etdiyiniz dəyişikliklər bu sahələrdə itəcək). Mal kataloqunda maya dəyəri də yenilənəcək. Davam edilsin?`)) return;
   const m = modal('Yenidən oxunur', `<div class="muted">Oxunur… <span id="gyn">0</span>/${G.length}</div>`, `<button class="btn" data-close>Bağla</button>`);
   let ok = 0, xs = []; const K = [];
-  for (const x of G) {
+  await paralel(G, 4, async x => {
     try { const f = await q(sb.from('gomruk_fayllar').select('pdfler').eq('magaza_id', S.magaza.id).eq('gb_id', x.gb_id).maybeSingle());
-      if (!f) { xs.push(`${x.beyanname}: fayl yoxdur`); continue; }
+      if (!f) { xs.push(`${x.beyanname}: fayl yoxdur`); return; }
       const P = []; for (const b of f.pdfler || []) P.push(...await pdfParcalar(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
       const g = gbTehlil(P);
       await q(sb.from('gomruk').update({ ...(g.olke ? { olke: g.olke } : {}), valyuta: g.valyuta || 'USD', mebleg_valyuta: g.faktura != null ? r2(g.faktura) : null, mezenne: g.mezenne || null, gomruk_deyeri: r2(g.gomruk_deyeri || 0), rusum: r2(g.rusum || 0), edv: r2(g.edv || 0), diger: r2(g.diger || 0), mallar: g.mallar || [], odenisler: g.odenisler || {} }).eq('id', x.id));
       K.push([g.mallar || [], x.tarix]); ok++;
     } catch (er) { xs.push(`${x.beyanname}: ${er.message || er}`); }
     const n = $('#gyn', m); if (n) n.textContent = ok + xs.length;
-  }
-  let a = 0, b = 0; for (const [M, t] of K) { const [y, z] = await gbKataloqa(M, t); a += y; b += z; }
+  });
+  const [a, b] = await gbKataloqaToplu(K);
   closeModal(); toast(`${ok} bəyannamə yeniləndi · kataloq: ${a} yeni, ${b} yeniləndi${xs.length ? ` · ${xs.length} alınmadı` : ''}`, 7000); if (xs.length) console.warn(xs); S.cache = {}; refresh();
 }
 const GB_KOD = { '20': 'gömrük rüsumu', '32': 'ƏDV', '85': 'xidmət haqqının ƏDV-si' };
@@ -6575,14 +6581,16 @@ async function gomrukIdxal(tid) {
   const L = await q(sb.from('gomruk_fayllar').select('id,gb_id,nomre,tarix,siyahi').eq('magaza_id', S.magaza.id).eq('idxal', false).order('tarix')).catch(() => []);
   if (!L.length) { if (tid) await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', tid)).catch(() => {}); return toast('Yazılmamış bəyannamə yoxdur'); }
   const m = modal('Gömrükdən gətirilən bəyannamələr', `<div id="gix"><div class="muted">PDF-lər oxunur… <span id="gixn">0</span>/${L.length}</div></div>`, `<button class="btn danger" id="gixsil" style="margin-right:auto" disabled>Seçilənləri sil</button><button class="btn" data-close>Bağla</button><button class="btn primary" id="gixok" disabled>FACTS-a yaz</button>`, true);
-  const R = [];
-  for (const x of L) {
+  const R = new Array(L.length); let bitdi = 0;
+  await paralel(L, 4, async (x, i) => {
+    if (!document.body.contains(m)) return;
     try { const row = await q(sb.from('gomruk_fayllar').select('pdfler').eq('id', x.id).single()), P = [];
       for (const b of row.pdfler || []) P.push(...await pdfParcalar(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
-      R.push({ x, g: gbTehlil(P) });
-    } catch (er) { R.push({ x, xeta: er.message || String(er) }); }
-    const n = $('#gixn', m); if (n) n.textContent = R.length; else return;
-  }
+      R[i] = { x, g: gbTehlil(P) };
+    } catch (er) { R[i] = { x, xeta: er.message || String(er) }; }
+    const n = $('#gixn', m); if (n) n.textContent = ++bitdi;
+  });
+  if (!document.body.contains(m) || R.some(z => !z)) return;
   const var_ = new Set((await all(() => sb.from('gomruk').select('gb_id').not('gb_id', 'is', null).order('id')).catch(() => [])).map(z => z.gb_id));
   const nov = x => /ixrac|İxrac|eksport/i.test((x.siyahi || {}).nov || '') ? 'ixrac' : 'idxal';
   $('#gix', m).innerHTML = `<div class="tbl-wrap" style="max-height:420px;box-shadow:none"><table class="t"><thead><tr><th><input type="checkbox" id="gixh" checked></th><th>Tarix</th><th>Bəyannamə №</th><th>Növ</th><th>Satıcı / alıcı</th><th class="n">Mal</th><th class="n">Gömrük dəyəri</th><th class="n">Rüsum</th><th class="n">ƏDV</th><th class="n">Digər</th><th class="n">Cəm</th></tr></thead>
@@ -6606,8 +6614,8 @@ async function gomrukIdxal(tid) {
       if (sec.length) await q(sb.from('gomruk').insert(sec.map(({ x, g }) => ({ nov: nov(x), tarix: x.tarix || today(), beyanname: x.nomre, olke: g.olke || null, terefdas: (x.siyahi || {}).gonderen || null, valyuta: g.valyuta || 'USD',
         mebleg_valyuta: g.faktura != null ? r2(g.faktura) : null, mezenne: g.mezenne || null, gomruk_deyeri: r2(g.gomruk_deyeri || 0), rusum: r2(g.rusum || 0), edv: r2(g.edv || 0), diger: r2(g.diger || 0),
         qeyd: (x.siyahi || {}).broker ? 'Təmsilçi: ' + x.siyahi.broker : null, gb_id: x.gb_id, mallar: g.mallar || [], odenisler: g.odenisler || {} }))));
-      let kt = '';
-      if ($('#gixk', m).checked && sec.length) { let a = 0, b = 0; for (const { x, g } of [...sec].sort((p, q_) => String(p.x.tarix).localeCompare(String(q_.x.tarix)))) { const [y, z] = await gbKataloqa(g.mallar || [], x.tarix); a += y; b += z; } kt = ` · kataloq: ${a} yeni, ${b} yeniləndi`; }
+      let kt = ''; $('#gixok', m).textContent = 'Yazılır…';
+      if ($('#gixk', m).checked && sec.length) { const [a, b] = await gbKataloqaToplu(sec.map(({ x, g }) => [g.mallar || [], x.tarix])); kt = ` · kataloq: ${a} yeni, ${b} yeniləndi`; }
       await q(sb.from('gomruk_fayllar').update({ idxal: true }).in('id', R.filter(z => !z.xeta).map(z => z.x.id)));
       if (tid) await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', tid)).catch(() => {});
       closeModal(); toast(`${sec.length} bəyannamə "Gömrük"-ə yazıldı${kt}`, 6000); S.cache = {}; refresh();
