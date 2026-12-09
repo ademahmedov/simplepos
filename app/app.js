@@ -2841,6 +2841,7 @@ async function pageGomruk(params) {
   shell('gomruk', 'Gömrük bəyannamələri', '', `<div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <select class="in" id="gay" style="width:auto" title="Başlanğıc ay">${ayOpt(ay, true)}</select>${ay ? `<span class="muted">—</span><select class="in" id="gay2" style="width:auto" title="Son ay">${ayOpt(ay2)}</select>` : ''}${w ? `<button class="btn" id="ggomr">${ico('down')}Gömrükdən gətir</button><button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
   if ($('#ggomr')) $('#ggomr').onclick = () => gomrukdenAl();
+  if ($('#gyox')) $('#gyox').onclick = () => gomrukYenidenOxu();
   const yol = n => { const a = $('#gay').value, b = a && $('#gay2') ? $('#gay2').value : a; location.hash = `#/gomruk?n=${n}${a ? '&ay=' + a + (b && b !== a ? '&ay2=' + (b < a ? a : b) : '') : ''}`; };
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); $('#gay').onchange = () => yol(nov); if ($('#gay2')) $('#gay2').onchange = () => yol(nov);
   if ($('#gyeni')) $('#gyeni').onclick = () => gomrukForm(nov, null);
@@ -2855,6 +2856,7 @@ async function pageGomruk(params) {
       <td class="n"><b>${fmt(r.gomruk_deyeri, 2)}</b></td><td class="n">${fmt(r.rusum, 2)}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n">${fmt(r.diger, 2)}</td><td class="n">${fmt(num(r.rusum) + num(r.edv) + num(r.diger), 2)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum('gomruk_deyeri'), 2)}</td><td class="n">${fmt(sum('rusum'), 2)}</td><td class="n">${fmt(sum('edv'), 2)}</td><td class="n">${fmt(sum('diger'), 2)}</td><td class="n">${fmt(sum('rusum') + sum('edv') + sum('diger'), 2)}</td></tr></tfoot></table></div>`
     : `<div class="card empty">${nov === 'idxal' ? 'İdxal' : 'İxrac'} bəyannaməsi yoxdur</div>`;
+  if (w && rows.some(x => x.gb_id) && !$('#gyox')) $('#ggomr').insertAdjacentHTML('beforebegin', `<button class="btn" id="gyox" title="Gömrükdən gətirilmiş bəyannamələrin PDF-lərini yenidən oxu və rəqəmləri yenilə">${ico('hist')}Yenidən oxu</button>`), $('#gyox').onclick = () => gomrukYenidenOxu();
   const gs = gozl && gozl.length; if (gs) $('#page').insertAdjacentHTML('afterbegin', `<div class="banner" style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span style="flex:1">Gömrükdən <b>${gs}</b> bəyannamə gətirilib, FACTS-a hələ yazılmayıb</span><button class="btn sm primary" id="ggozl">Bax və yaz</button></div>`);
   if ($('#ggozl')) $('#ggozl').onclick = () => gomrukIdxal();
   $$('[data-g]').forEach(tr => tr.onclick = () => w && gomrukForm(nov, rows.find(r => r.id === +tr.dataset.g)));
@@ -3012,7 +3014,10 @@ function gbTehlil(sehifeler) {
   const R = { odenisler: {}, mallar: [] };
   const mz = T.match(/1\s*([$€£₽¥]|[A-Z]{3})\s*-\s*([\d]+,\d{2,4})\s*AZN/);
   if (mz) { R.valyuta = { '$': 'USD', '€': 'EUR', '£': 'GBP', '₽': 'RUB', '¥': 'CNY' }[mz[1]] || mz[1]; R.mezenne = ed(mz[2]); }
-  const fk = T.match(/\b(\d{3})\s*\|\s*([\d ]+,\d{2})\s*\|\s*(\d+,\d{4})\b/); if (fk) R.faktura = ed(fk[2]);
+  // 22-23-cü qrafalar: "<ölkə> <valyuta kodu> | faktura məbləği | məzənnə" — fakturanın öz valyutası və məzənnəsi (başlıqdakı "1$ - …" həmişə dollardır)
+  const ISO = { '840': 'USD', '978': 'EUR', '949': 'TRY', '643': 'RUB', '156': 'CNY', '826': 'GBP', '364': 'IRR', '944': 'AZN', '981': 'GEL', '398': 'KZT', '784': 'AED', '860': 'UZS', '417': 'KGS', '933': 'BYN', '980': 'UAH', '392': 'JPY', '410': 'KRW', '356': 'INR', '756': 'CHF' };
+  const fk = T.match(/\b(\d{3})\s*\|\s*([\d ]+,\d{2})\s*\|\s*(\d+,\d{4})\b/);
+  if (fk) { R.faktura = ed(fk[2]); if (ISO[fk[1]]) R.valyuta = ISO[fk[1]]; if (ed(fk[3])) R.mezenne = ed(fk[3]); }
   for (const m of T.matchAll(/(?:^|[\s|])(\d{2})\s*-\s*\|?\s*(-?[\d ]*\d,\d{2})\s*-\s*\d{3}\b/g)) R.odenisler[m[1]] = +(((R.odenisler[m[1]] || 0) + ed(m[2])).toFixed(2));
   const cm = T.match(/Cəmi\s*:\s*\|?\s*([\d ]+,\d{2})\s*AZN/); if (cm) R.cem = ed(cm[1]);
   // malların Azərbaycanca adları: "1)ƏL ARABASI. 2)…" — sıra ilə
@@ -6483,6 +6488,26 @@ async function gbKataloqa(M, tarix) {
     else { const r_ = await q(sb.from('mal_kataloq').insert({ ad, qiymet: '0', edv: '18', ...v }).select('id').single()); V.set(azLow(ad), r_.id); yeni++; }
   }
   S.cache = {}; return [yeni, yen];
+}
+// gətirilmiş bəyannamələri PDF-lərdən yenidən oxuyur (oxuma qaydası düzələndə köhnə rəqəmləri yeniləmək üçün)
+async function gomrukYenidenOxu() {
+  const G = await all(() => sb.from('gomruk').select('id,gb_id,tarix,beyanname').not('gb_id', 'is', null).order('tarix')).catch(() => []);
+  if (!G.length) return toast('Gömrükdən gətirilmiş bəyannamə yoxdur');
+  if (!await tesdiq(`${G.length} bəyannamə PDF-lərdən yenidən oxunacaq: valyuta, məzənnə, dəyər, rüsum, ƏDV, yığımlar, mallar və maya dəyəri yenilənəcək (əl ilə etdiyiniz dəyişikliklər bu sahələrdə itəcək). Mal kataloqunda maya dəyəri də yenilənəcək. Davam edilsin?`)) return;
+  const m = modal('Yenidən oxunur', `<div class="muted">Oxunur… <span id="gyn">0</span>/${G.length}</div>`, `<button class="btn" data-close>Bağla</button>`);
+  let ok = 0, xs = []; const K = [];
+  for (const x of G) {
+    try { const f = await q(sb.from('gomruk_fayllar').select('pdfler').eq('magaza_id', S.magaza.id).eq('gb_id', x.gb_id).maybeSingle());
+      if (!f) { xs.push(`${x.beyanname}: fayl yoxdur`); continue; }
+      const P = []; for (const b of f.pdfler || []) P.push(...await pdfParcalar(Uint8Array.from(atob(b), c => c.charCodeAt(0))));
+      const g = gbTehlil(P);
+      await q(sb.from('gomruk').update({ valyuta: g.valyuta || 'USD', mebleg_valyuta: g.faktura != null ? r2(g.faktura) : null, mezenne: g.mezenne || null, gomruk_deyeri: r2(g.gomruk_deyeri || 0), rusum: r2(g.rusum || 0), edv: r2(g.edv || 0), diger: r2(g.diger || 0), mallar: g.mallar || [], odenisler: g.odenisler || {} }).eq('id', x.id));
+      K.push([g.mallar || [], x.tarix]); ok++;
+    } catch (er) { xs.push(`${x.beyanname}: ${er.message || er}`); }
+    const n = $('#gyn', m); if (n) n.textContent = ok + xs.length;
+  }
+  let a = 0, b = 0; for (const [M, t] of K) { const [y, z] = await gbKataloqa(M, t); a += y; b += z; }
+  closeModal(); toast(`${ok} bəyannamə yeniləndi · kataloq: ${a} yeni, ${b} yeniləndi${xs.length ? ` · ${xs.length} alınmadı` : ''}`, 7000); if (xs.length) console.warn(xs); S.cache = {}; refresh();
 }
 const GB_KOD = { '20': 'gömrük rüsumu', '32': 'ƏDV', '85': 'xidmət haqqının ƏDV-si' };
 // Gömrükdən gətir: köməkçi e.customs.gov.az-dan dövrdəki bəyannamələrin PDF-lərini gətirir
