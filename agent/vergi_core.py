@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.5.1'
+VERSIYA = '1.5.2'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -416,6 +416,12 @@ class Facts:
         kod, hd, j = self.h.sorgu('GET', '/rest/v1/vergi_tapsiriqlar?status=eq.gozleyir&order=id.asc&limit=5', basliq=self._bh())
         if kod >= 400: raise Xeta('FACTS: tapşırıqlar oxunmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
         return j or []
+
+    def yarimciq_bagla(self):
+        """Köməkçi yenidən başlayanda əvvəlki işləmə zamanı yarımçıq qalmış tapşırıqları "xəta" kimi bağlayır (FACTS-da əbədi 'işləyir' qalmasın)."""
+        try:
+            self.h.sorgu('PATCH', '/rest/v1/vergi_tapsiriqlar?status=in.(isleyir,asan)', {'status': 'xeta', 'kod': None, 'mesaj': 'Köməkçi bağlanıb yenidən açıldığı üçün iş yarımçıq qaldı — tapşırığı yenidən verin'}, self._bh())
+        except Exception: pass
 
     def status_al(self, tid):
         kod, hd, j = self.h.sorgu('GET', f'/rest/v1/vergi_tapsiriqlar?id=eq.{tid}&select=status', basliq=self._bh())

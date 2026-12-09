@@ -6253,10 +6253,12 @@ async function kmNisan() {
   clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
   let el = document.getElementById('km-nisan');
   if (!S.user || !S.magaza || document.hidden) { if (el && !S.user) el.remove(); return; }
-  const L = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,kod,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id)
+  const L = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,kod,netice,idxal,yaradilib,yenilenib').eq('magaza_id', S.magaza.id)
     .gte('yaradilib', new Date(Date.now() - 2 * 86400000).toISOString()).order('id', { ascending: false }).limit(8)).catch(() => null);
   if (!L) return;
-  const isleyen = L.filter(t => ['gozleyir', 'isleyir', 'asan'].includes(t.status) && !['bank_status', 'bank_yoxla'].includes(t.nov));
+  // 15 dəqiqədən çox yenilənməyən "işləyir" — köməkçi bağlanıb, iş dayanıb; göstərmə
+  const kohne = t => t.status !== 'gozleyir' && Date.now() - new Date(t.yenilenib || t.yaradilib).getTime() > 15 * 60000;
+  const isleyen = L.filter(t => ['gozleyir', 'isleyir', 'asan'].includes(t.status) && !['bank_status', 'bank_yoxla'].includes(t.nov) && !kohne(t));
   const hazir = L.filter(t => t.status === 'bitdi' && !t.idxal && ((t.nov === 'qaime_mallari' && ((t.netice || {}).mallar || []).length) || (t.nov === 'gelen_qaimeler' && (t.netice || {}).say > 0)));
   if (isleyen.length) { clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 5000); }
   const modalAciq = !!document.querySelector('.overlay');

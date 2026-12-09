@@ -152,6 +152,7 @@ class App:
         self.hal = tk.Label(sat, text='', bg='#f5f6fb', font=('Segoe UI', 11, 'bold'), fg='#1f8a4c'); self.hal.pack(side='left')
         ttk.Button(sat, text='Hesabdan çıx', command=self.cix).pack(side='right')
         ttk.Button(sat, text='Bank girişləri', command=self.bank_pencere).pack(side='right', padx=(0, 8))
+        ttk.Button(sat, text='Yeniləməni yoxla', command=self.yenile_dugme).pack(side='right', padx=(0, 8))
         self.bas_var = tk.BooleanVar(value=os.path.exists(BASLA_FAYL))
         if os.name == 'nt':
             ttk.Checkbutton(self.is_q, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', pady=(8, 0))
@@ -173,7 +174,7 @@ class App:
         self.v_hal.config(text=self.f.email or ''); self.hal_yaz('Hazırdır — tapşırıq gözlənilir', '#1f8a4c')
         ayar_yaz({'email': self.f.email, 'refresh': self.f.refresh})
         if not self.isleyir:
-            self.isleyir = True; threading.Thread(target=self.dovr, daemon=True).start()
+            self.isleyir = True; self.yeni_yox = True; self.f.yarimciq_bagla(); threading.Thread(target=self.dovr, daemon=True).start()
 
     def hal_yaz(self, t, reng='#1f8a4c'): self.r.after(0, lambda: self.hal.config(text=t, fg=reng))
 
@@ -210,6 +211,11 @@ class App:
         try: ayar_yaz({'refresh': None})
         except Exception: pass
         self.giris_goster(self.f.email or '')
+
+    def yenile_dugme(self):
+        if not getattr(sys, 'frozen', False): return self.log('Yeniləmə yalnız .exe versiyasında işləyir')
+        self.log('Yeni versiya yoxlanılır…')
+        threading.Thread(target=self.yenile_yoxla, args=(True,), daemon=True).start()
 
     def bank_pencere(self):
         w = tk.Toplevel(self.r); w.title('Bank girişləri'); w.geometry('600x480'); w.configure(bg='#f5f6fb'); w.transient(self.r); w.grab_set()
@@ -258,6 +264,17 @@ class App:
             elif os.path.exists(BASLA_FAYL): os.remove(BASLA_FAYL); self.log('Avtomatik başlama söndürüldü')
         except Exception as e: messagebox.showerror('Xəta', str(e))
 
+    def yenile_yoxla(self, el=False):
+        """Yeni versiya varsa yükləyib quraşdırır və yenidən açılır. True — proqram bağlanır."""
+        try:
+            y = yenilik_yoxla()
+            if y:
+                self.log(f'Yeni versiya var: {y[0]} — yüklənir…'); ozunu_yenile(y[1], self.log)
+                self.isleyir = False; self.r.after(500, self.r.destroy); return True
+            if el: self.log(f'Ən son versiya qurulub ({V.VERSIYA})')
+        except Exception as e: self.log(f'Yeniləmə yoxlanmadı: {e}')
+        return False
+
     def bagla(self):
         if messagebox.askyesno('Bağla', 'Köməkçi bağlansın? Bağlı olanda FACTS-dakı vergi tapşırıqları icra olunmur.'): self.r.destroy()
 
@@ -267,14 +284,9 @@ class App:
         son_yox = 0
         while self.isleyir:
             # tapşırıqlar arasında (heç nə icra olunmayanda) hər 3 saatdan bir yeni versiyanı yoxla
-            if getattr(sys, 'frozen', False) and time.time() - son_yox > 3 * 3600:
-                son_yox = time.time()
-                try:
-                    y = yenilik_yoxla()
-                    if y:
-                        self.log(f'Yeni versiya var: {y[0]} — yüklənir…'); ozunu_yenile(y[1], self.log)
-                        self.isleyir = False; self.r.after(500, self.r.destroy); return
-                except Exception as e: self.log(f'Yeniləmə yoxlanmadı: {e}')
+            if getattr(sys, 'frozen', False) and (time.time() - son_yox > 3600 or self.yeni_yox):
+                son_yox = time.time(); el = self.yeni_yox; self.yeni_yox = False
+                if self.yenile_yoxla(el): return
             try:
                 n = ic.bir_dovr()
                 if self.son_xeta: self.log('Bağlantı bərpa olundu'); self.son_xeta = None
