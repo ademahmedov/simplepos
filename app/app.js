@@ -2845,11 +2845,11 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
 /* ---------- İdxal / İxrac ---------- */
 async function pageGomruk(params) {
   const nov = params.get('n') === 'ixrac' ? 'ixrac' : 'idxal', ay = params.get('ay') || '', w = canWrite();
-  let ay2 = ay ? params.get('ay2') || ay : ''; if (ay2 && ay2 < ay) ay2 = ay;   // ay aralığı: ay … ay2
+  let ay2 = ay ? params.get('ay2') || ay : ''; if (!/^\d{4}-\d{2}/.test(ay2) || ay2 < ay) ay2 = ay;   // ay aralığı: ay … ay2
   shell('gomruk', 'Gömrük bəyannamələri', '', `${w ? `<button class="btn" id="ggomr">${ico('down')}Gömrükdən gətir</button><button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
   if ($('#ggomr')) $('#ggomr').onclick = () => gomrukdenAl();
   if ($('#gyox')) $('#gyox').onclick = () => gomrukYenidenOxu();
-  const yol = n => { const a = $('#gay').value, b = a && $('#gay2') ? $('#gay2').value : a; location.hash = `#/gomruk?n=${n}${a ? '&ay=' + a + (b && b !== a ? '&ay2=' + (b < a ? a : b) : '') : ''}`; };
+  const yol = n => { const a = $('#gay').value, g2 = $('#gay2'), b = a && g2 && !g2.disabled && /^\d{4}-\d{2}/.test(g2.value) ? g2.value : a; location.hash = `#/gomruk?n=${n}${a ? '&ay=' + a + (b && b !== a ? '&ay2=' + (b < a ? a : b) : '') : ''}`; };
   if ($('#gyeni')) $('#gyeni').onclick = () => gomrukForm(nov, null);
   const gozl = w ? await q(sb.from('gomruk_fayllar').select('id').eq('magaza_id', S.magaza.id).eq('idxal', false).limit(1000)).catch(() => null) : null;
   const rows = await all(() => { let s = sb.from('gomruk').select('*').eq('nov', nov); if (ay) s = s.gte('tarix', ay).lte('tarix', ayinSonu(ay2 || ay)); return s.order('tarix', { ascending: false }); });
