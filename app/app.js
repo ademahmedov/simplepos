@@ -2869,7 +2869,10 @@ async function pageGomruk(params) {
     <div style="flex:1;min-width:0">${D.html}</div></div>`);
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); D.bagla();
   $$('[data-g]').forEach(tr => tr.onclick = () => w && gomrukForm(nov, rows.find(r => r.id === +tr.dataset.g)));
-  if (w) topluSec($('#page table.t'), 'g', ids => q(sb.from('gomruk').delete().in('id', ids)), 'bəyannamə');
+  // silinən gömrükdən gətirilmiş bəyannamə "gətirilib, yazılmayıb" siyahısına qayıdır (fayl qalır — yenidən endirmək lazım olmur)
+  const gbSil = async ids => { const gb = rows.filter(r => ids.includes(r.id) && r.gb_id).map(r => r.gb_id); await q(sb.from('gomruk').delete().in('id', ids));
+    if (gb.length) await q(sb.from('gomruk_fayllar').update({ idxal: false }).eq('magaza_id', S.magaza.id).in('gb_id', gb)); };
+  if (w) topluSec($('#page table.t'), 'g', gbSil, 'bəyannamə');
 }
 function gomrukForm(nov, r) {
   const m = modal(r ? 'Bəyannaməni düzəlt' : (nov === 'idxal' ? 'Yeni idxal bəyannaməsi' : 'Yeni ixrac bəyannaməsi'), `<form id="gf">
@@ -2901,7 +2904,7 @@ function gomrukForm(nov, r) {
     try { if (r) await q(sb.from('gomruk').update(v).eq('id', r.id)); else await q(sb.from('gomruk').insert(v)); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Bəyannamə silinsin?')) return;
-    try { await q(sb.from('gomruk').delete().eq('id', r.id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+    try { await q(sb.from('gomruk').delete().eq('id', r.id)); if (r.gb_id) await q(sb.from('gomruk_fayllar').update({ idxal: false }).eq('magaza_id', S.magaza.id).eq('gb_id', r.gb_id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
 }
 
 /* ---------- Bank hesabları ---------- */
