@@ -2989,22 +2989,41 @@ async function faylMetni(fl) {
   }
   return out.join('\n');
 }
-// Bank rekviziti → hesab məlumatları (Kapital, ABB, Paşa və s. — etiketlərə görə)
+// Bank rekviziti → hesab məlumatları. Kapital, Paşa, ABB, Ziraat, Azər-Türk nümunələrinə görə: etiket eyni sətirdə və ya
+// "Etiket:" + növbəti sətirdə ola bilər; "Müştəri/Bank məlumatları" bölmələri VÖEN və "Ad" sətirlərinin kimə aid olduğunu göstərir.
 function rekvizitOxu(t) {
-  t = String(t || '').replace(/\u00a0/g, ' '); const L = t.split(/\r?\n/).map(x => x.trim()).filter(Boolean), R = {};
-  const ibanlar = [...t.replace(/(AZ\d{2}) ?((?:[A-Z0-9]{4} ?){6})/g, (m) => m.replace(/ /g, '')).matchAll(/\bAZ\d{2}[A-Z]{4}[A-Z0-9]{20}\b/g)].map(x => x[0]);
+  t = String(t || '').replace(/\u00a0/g, ' '); const R = {};
+  let L = t.split(/\r?\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const BAS_S = /^(BENEFICIARY|Benefisiar\s+məlumatları|Müştəri(nin)?\s+məlumatları|Customer\s+(details|information))\s*:?$/i, BAS_B = /^((Müxbir\s+)?Bank(ın)?\s+məlumatları|Bank\s+(details|information))\s*:?$/i;
+  for (let i = 0; i < L.length - 1; i++) if (/:\s*$/.test(L[i]) && L[i].length <= 30 && !BAS_S.test(L[i]) && !BAS_B.test(L[i]) && !L[i + 1].includes(':')) { L[i] = L[i] + ' ' + L[i + 1]; L.splice(i + 1, 1); }   // "Filial kodu:" + "513940"
+  const IB = /AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/, ibanlar = [];
+  for (const x of L) for (const m of x.replace(/(AZ\d{2}) ?((?:[A-Z0-9]{4} ?){6})/g, k => k.replace(/ /g, '')).matchAll(new RegExp(IB.source, 'g'))) ibanlar.push(m[0]);
   R.mh = ibanlar.find(x => x.slice(4, 8) === 'NABZ') || null;
-  const benL = L.find(x => /Benefisiar(ın)?\s+hesab|Beneficiary(?:'s)?\s+account|Hesab\s*(nömrəsi|№)|IBAN/i.test(x) && /AZ\d{2}/.test(x.replace(/\s/g, '')));
-  R.iban = (benL && (benL.replace(/\s/g, '').match(/AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/) || [])[0]) || ibanlar.find(x => x.slice(4, 8) !== 'NABZ') || null;
-  const vL = L.find(x => /Valyuta|Currency/i.test(x)); R.valyuta = ((vL || '').match(/\b(AZN|USD|EUR|RUB|TRY|GBP)\b/) || (t.match(/\b(AZN|USD|EUR|RUB|TRY|GBP)\b/) || []))[1] || null;
-  const kL = L.find(x => /(Filial(ın)?|Bank(ın)?)\s+kodu|Branch\s+code|Bank\s+code/i.test(x)); R.kod = ((kL || '').match(/\b(\d{6})\b/) || [])[1] || null;
-  const sL = L.find(x => /SWIFT|BIC/i.test(x)); R.swift = ((sL || '').match(/\b([A-Z]{4}AZ[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/) || [])[1] || null;
-  L.filter(x => /VÖEN|TIN|VOEN/i.test(x)).forEach(x => { const v = (x.match(/\b(\d{10})\b/) || [])[1]; if (!v) return;
-    if (/Benefisiar|Beneficiary|Müştəri|Alan|Client|Customer/i.test(x)) R.sahibVoen = R.sahibVoen || v; else R.voen = R.voen || v; });
-  const ad = (re) => { const x = L.find(y => re.test(y)); return x ? x.replace(re, '').replace(/^[\s:\/–-]+/, '').trim() : ''; };
-  R.bank = ad(/^.*?(Benefisiar(ın)?\s+bank(ı)?|Beneficiary(?:'s)?\s+bank|Bank(ın)?\s+adı|Bank\s+name)\s*(\/\s*Beneficiary(?:'s)?\s+(bank|code)(\s+name)?)?/i) || null;
-  if (R.bank && !/bank/i.test(R.bank)) R.bank = null;
-  R.sahib = ad(/^.*?(Benefisiar(ın)?\s+adı|Beneficiary(?:'s)?\s+name|Hesab\s+sahibi|Müştəri(nin)?\s+adı)\s*(\/\s*Beneficiary(?:'s)?\s+name)?/i).replace(/[″"“”]/g, '"') || null;
+  const deger = (x, re) => x.replace(re, '').replace(/^[\s:\/–-]+/, '').trim();
+  let bolme = null;
+  for (const x of L) {
+    if (BAS_S.test(x)) { bolme = 'sahib'; continue; }
+    if (BAS_B.test(x)) { bolme = 'bank'; continue; }
+    const sahibEt = /Benefisiar|Beneficiary|Müştəri|Customer|Client|TAX\s*ID/i, bankEt = /Bank|Filial|Branch/i;
+    if (/S\.?W\.?I\.?F\.?T|\bBIC\b/i.test(x)) { const m = x.match(/\b([A-Z]{4}AZ[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/); if (m && !R.swift) R.swift = m[1]; continue; }
+    if (/(VÖEN|VOEN|\bTIN\b|TAX\s*ID)/i.test(x)) { const m = x.match(/\b(\d{10})\b/); if (!m) continue;
+      const kim = sahibEt.test(x.split(/\d{10}/)[0]) ? 'sahib' : bankEt.test(x.split(/\d{10}/)[0]) ? 'bank' : bolme || 'bank';
+      if (kim === 'sahib') R.sahibVoen = R.sahibVoen || m[1]; else R.voen = R.voen || m[1]; continue; }
+    if (/(^|[\s\/])(Kod|kodu|code)\b/i.test(x) && !/nömrə|number/i.test(x)) { const m = x.match(/\b(\d{6})\b/); if (m && !R.kod) R.kod = m[1]; if (m) continue; }
+    if (IB.test(x.replace(/ /g, '')) && /IBAN|hesab|account/i.test(x) && !/NABZ/.test(x.replace(/ /g, '')) && !R.iban) { R.iban = x.replace(/ /g, '').match(IB)[0]; continue; }
+    if (/Valyuta|Currency/i.test(x)) { const m = x.match(/\b(AZN|USD|EUR|RUB|TRY|GBP)\b/); if (m) R.valyuta = R.valyuta || m[1]; continue; }
+    let re = /^(Benefisiar(ın)?\s+adı|Müştəri(nin)?\s+adı|Hesab\s+sahibi)(\s*\/\s*(Beneficiary(?:'s)?|Customer|Account\s+holder)(\s+name)?)?/i;
+    if (re.test(x)) { R.sahib = R.sahib || deger(x, re); continue; }
+    re = /^(Benefisiar(ın)?\s+bank(ı)?|Bank(ın)?\s+adı|Müxbir\s+bank)(\s*\/\s*(Beneficiary(?:'s)?\s+(bank|code)|Bank\s+name)(\s+name)?)?/i;
+    if (re.test(x)) { R.bank = R.bank || deger(x, re); continue; }
+    re = /^Filial(ın)?(\s+adı)?\s*:/i; if (re.test(x)) { R.filial = R.filial || deger(x, re); continue; }
+    re = /^(Ad|Adı|NAME)\s*:/i;
+    if (re.test(x)) { if (bolme === 'bank') R.bank = R.bank || deger(x, re); else R.sahib = R.sahib || deger(x, re); continue; }
+  }
+  if (!R.iban) R.iban = ibanlar.find(x => x.slice(4, 8) !== 'NABZ') || null;
+  if (!R.valyuta) R.valyuta = (t.match(/\b(AZN|USD|EUR|RUB|TRY|GBP)\b/) || [])[1] || null;
+  if (R.sahib) R.sahib = R.sahib.replace(/[″“”]/g, '"');
+  if (R.bank && R.filial && !R.bank.toLowerCase().includes(R.filial.toLowerCase())) R.bank += ', ' + R.filial;
   return R;
 }
 function bankBagla(root, x) {
@@ -3057,7 +3076,7 @@ async function bankHesabForm(h) {
     $('#rekvf', m).onchange = async e => { const fl = e.target.files[0]; e.target.value = ''; if (!fl) return; const inf = $('#rekvi', m); inf.textContent = 'Oxunur…';
       try { const R = rekvizitOxu(await faylMetni(fl)); if (!R.iban) throw new Error('Faylda hesab nömrəsi (IBAN) tapılmadı');
         const qoy = (n, v) => { if (v != null && v !== '' && f[n]) f[n].value = v; };
-        qoy('n', R.iban); qoy('kod', R.kod); qoy('voen', R.voen); qoy('swift', R.swift); qoy('mh', R.mh); qoy('b', R.bank || (bankTap(R.kod || R.iban) || {}).ad); if (R.valyuta && [...f.v.options].some(o => o.value === R.valyuta)) f.v.value = R.valyuta;
+        qoy('n', R.iban); qoy('kod', R.kod); qoy('voen', R.voen); qoy('swift', R.swift); qoy('mh', R.mh); { const cb = (R.kod && bankTap(R.kod)) || (R.swift && bankTap(R.swift)) || (R.iban && bankTap(R.iban)) || {}; qoy('b', R.bank || (cb.ad ? cb.ad + (R.filial && !/filial/i.test(cb.ad) ? ', ' + R.filial : '') : R.filial)); } if (R.valyuta && [...f.v.options].some(o => o.value === R.valyuta)) f.v.value = R.valyuta;
         const fv = String(A.firma_voen || '').replace(/\D/g, '');
         inf.innerHTML = `<b style="color:#16a34a">✓ Dolduruldu.</b> Yoxlayıb yadda saxlayın.${R.sahib ? ` Hesab sahibi: ${esc(R.sahib)}${R.sahibVoen ? ` (${esc(R.sahibVoen)})` : ''}` : ''}${R.sahibVoen && fv && R.sahibVoen !== fv ? ' — <b style="color:#dc2626">diqqət: bu VÖEN şirkətinizin VÖEN-i deyil</b>' : ''}`;
       } catch (er) { inf.innerHTML = `<span style="color:#dc2626">${esc(er.message || String(er))}</span>`; } };
