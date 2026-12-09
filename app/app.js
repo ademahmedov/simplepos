@@ -2869,9 +2869,9 @@ async function pageGomruk(params) {
     <div style="flex:1;min-width:0">${D.html}</div></div>`);
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); D.bagla();
   $$('[data-g]').forEach(tr => tr.onclick = () => w && gomrukForm(nov, rows.find(r => r.id === +tr.dataset.g)));
-  // silinən gömrükdən gətirilmiş bəyannamə "gətirilib, yazılmayıb" siyahısına qayıdır (fayl qalır — yenidən endirmək lazım olmur)
+  // gömrükdən gətirilmiş bəyannamə silinəndə faylı da silinir — növbəti "Gömrükdən gətir" onu sıfırdan endirir
   const gbSil = async ids => { const gb = rows.filter(r => ids.includes(r.id) && r.gb_id).map(r => r.gb_id); await q(sb.from('gomruk').delete().in('id', ids));
-    if (gb.length) await q(sb.from('gomruk_fayllar').update({ idxal: false }).eq('magaza_id', S.magaza.id).in('gb_id', gb)); };
+    if (gb.length) await q(sb.from('gomruk_fayllar').delete().eq('magaza_id', S.magaza.id).in('gb_id', gb)); };
   if (w) topluSec($('#page table.t'), 'g', gbSil, 'bəyannamə');
 }
 function gomrukForm(nov, r) {
@@ -2904,7 +2904,7 @@ function gomrukForm(nov, r) {
     try { if (r) await q(sb.from('gomruk').update(v).eq('id', r.id)); else await q(sb.from('gomruk').insert(v)); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Bəyannamə silinsin?')) return;
-    try { await q(sb.from('gomruk').delete().eq('id', r.id)); if (r.gb_id) await q(sb.from('gomruk_fayllar').update({ idxal: false }).eq('magaza_id', S.magaza.id).eq('gb_id', r.gb_id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+    try { await q(sb.from('gomruk').delete().eq('id', r.id)); if (r.gb_id) await q(sb.from('gomruk_fayllar').delete().eq('magaza_id', S.magaza.id).eq('gb_id', r.gb_id)); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
 }
 
 /* ---------- Bank hesabları ---------- */
@@ -6537,16 +6537,14 @@ async function gomrukdenAl() {
   const m = modal('Gömrükdən gətir: bəyannamələr', `<form id="ggf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 5)}01-01" required></div>
       <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
     <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>
-    <p class="muted" style="font-size:12.5px;margin:0">Kompüterinizdə <b>FACTS Köməkçi</b> açıq olmalıdır. Telefonunuza gömrük saytı üçün Asan İmza sorğusu gələcək. Qısa idxal bəyannamələri (11) buraxılır.</p>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="hep"> Əvvəl gətirilənləri də <b>yenidən endir</b> (sıfırdan)</label>
-    <div class="cell-sub" style="margin-left:24px">Seçilməsə, yalnız yeni bəyannamələr gətirilir.</div></form>`,
+    <p class="muted" style="font-size:12.5px;margin:0">Kompüterinizdə <b>FACTS Köməkçi</b> açıq olmalıdır. Telefonunuza gömrük saytı üçün Asan İmza sorğusu gələcək. Əvvəl gətirilmiş bəyannamələr təkrar gətirilmir, qısa idxal bəyannamələri (11) buraxılır.</p></form>`,
     `<button class="btn" data-close>Bağla</button><button class="btn primary" id="ggok">Gətir</button>`);
   const f = $('#ggf', m);
   $('#ggok', m).onclick = async () => {
     if (!f.reportValidity()) return; if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
     const x = asanlar.find(z => z.id === f.asan.value); if (!x) return toast('Asan İmza seçin (Ayarlar → Asan İmza)');
     $('#ggok', m).disabled = true;
-    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gomruk_gb', parametr: { a: f.a.value, b: f.b.value, tel: x.tel, uid: x.uid, ...(f.hep.checked ? { hamisi: true } : {}) } }));
+    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gomruk_gb', parametr: { a: f.a.value, b: f.b.value, tel: x.tel, uid: x.uid } }));
       closeModal(); toast('Köməkçiyə verildi — gediş aşağı sol küncdə görünəcək', 5000); kmNisan(); } catch (er) { $('#ggok', m).disabled = false; fail(er); }
   };
 }
