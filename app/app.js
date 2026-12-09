@@ -6537,14 +6537,16 @@ async function gomrukdenAl() {
   const m = modal('Gömrükdən gətir: bəyannamələr', `<form id="ggf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 5)}01-01" required></div>
       <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
     <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>
-    <p class="muted" style="font-size:12.5px;margin:0">Kompüterinizdə <b>FACTS Köməkçi</b> açıq olmalıdır. Telefonunuza gömrük saytı üçün Asan İmza sorğusu gələcək. Əvvəl gətirilmiş bəyannamələr təkrar gətirilmir, qısa idxal bəyannamələri (11) buraxılır.</p></form>`,
+    <p class="muted" style="font-size:12.5px;margin:0">Kompüterinizdə <b>FACTS Köməkçi</b> açıq olmalıdır. Telefonunuza gömrük saytı üçün Asan İmza sorğusu gələcək. Qısa idxal bəyannamələri (11) buraxılır.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="hep"> Əvvəl gətirilənləri də <b>yenidən endir</b> (sıfırdan)</label>
+    <div class="cell-sub" style="margin-left:24px">Seçilməsə, yalnız yeni bəyannamələr gətirilir.</div></form>`,
     `<button class="btn" data-close>Bağla</button><button class="btn primary" id="ggok">Gətir</button>`);
   const f = $('#ggf', m);
   $('#ggok', m).onclick = async () => {
     if (!f.reportValidity()) return; if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
     const x = asanlar.find(z => z.id === f.asan.value); if (!x) return toast('Asan İmza seçin (Ayarlar → Asan İmza)');
     $('#ggok', m).disabled = true;
-    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gomruk_gb', parametr: { a: f.a.value, b: f.b.value, tel: x.tel, uid: x.uid } }));
+    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gomruk_gb', parametr: { a: f.a.value, b: f.b.value, tel: x.tel, uid: x.uid, ...(f.hep.checked ? { hamisi: true } : {}) } }));
       closeModal(); toast('Köməkçiyə verildi — gediş aşağı sol küncdə görünəcək', 5000); kmNisan(); } catch (er) { $('#ggok', m).disabled = false; fail(er); }
   };
 }
@@ -6574,7 +6576,7 @@ function topluSec(tbl, attr, sil, ad) {
 async function gomrukIdxal(tid) {
   const L = await q(sb.from('gomruk_fayllar').select('id,gb_id,nomre,tarix,siyahi').eq('magaza_id', S.magaza.id).eq('idxal', false).order('tarix')).catch(() => []);
   if (!L.length) { if (tid) await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', tid)).catch(() => {}); return toast('Yazılmamış bəyannamə yoxdur'); }
-  const m = modal('Gömrükdən gətirilən bəyannamələr', `<div id="gix"><div class="muted">PDF-lər oxunur… <span id="gixn">0</span>/${L.length}</div></div>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="gixok" disabled>FACTS-a yaz</button>`, true);
+  const m = modal('Gömrükdən gətirilən bəyannamələr', `<div id="gix"><div class="muted">PDF-lər oxunur… <span id="gixn">0</span>/${L.length}</div></div>`, `<button class="btn danger" id="gixsil" style="margin-right:auto" disabled>Seçilənləri sil</button><button class="btn" data-close>Bağla</button><button class="btn primary" id="gixok" disabled>FACTS-a yaz</button>`, true);
   const R = [];
   for (const x of L) {
     try { const row = await q(sb.from('gomruk_fayllar').select('pdfler').eq('id', x.id).single()), P = [];
@@ -6593,7 +6595,13 @@ async function gomrukIdxal(tid) {
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="gixk" checked> Malları <b>Mal kataloquna</b> da yaz (vahid maya dəyəri ilə)</label>
     <div class="cell-sub" style="margin-top:8px">${R.some(z => var_.has(z.x.gb_id)) ? 'İşarəsiz sətirlər artıq yazılıb. ' : ''}Mallar və ödəniş kodları bəyannamənin içində saxlanır — "Gömrük" siyahısında sətrə basıb baxa bilərsiniz.</div>`;
   $('#gixh', m).onchange = e => $$('[data-gi]', m).forEach(c => c.checked = e.target.checked);
-  $('#gixok', m).disabled = false;
+  $('#gixok', m).disabled = false; $('#gixsil', m).disabled = false;
+  // gətirilmiş faylları silmək: növbəti "Gömrükdən gətir" onları gömrükdən sıfırdan endirəcək
+  $('#gixsil', m).onclick = async () => {
+    const sec = $$('[data-gi]', m).filter(c => c.checked).map(c => R[+c.dataset.gi]);
+    if (!sec.length || !await tesdiq(`${sec.length} gətirilmiş bəyannamə faylı silinsin? "Gömrükdən gətir" basanda onlar gömrükdən yenidən endiriləcək.`)) return;
+    try { for (const h of hisse(sec.map(z => z.x.id), 100)) await q(sb.from('gomruk_fayllar').delete().in('id', h)); closeModal(); toast(`${sec.length} fayl silindi`, 5000); refresh(); } catch (er) { fail(er); }
+  };
   $('#gixok', m).onclick = async () => {
     const sec = $$('[data-gi]', m).filter(c => c.checked).map(c => R[+c.dataset.gi]); $('#gixok', m).disabled = true;
     try {

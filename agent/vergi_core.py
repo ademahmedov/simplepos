@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.6'
+VERSIYA = '1.8.7'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -679,7 +679,7 @@ class Facts:
         return {x['gb_id'] for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
 
     def gomruk_fayl(self, tid, mid, x, pdfler):
-        sahe = {'magaza_id': mid, 'tapsiriq_id': tid, 'gb_id': x['id'], 'nomre': x['nomre'], 'tarix': x.get('t') or None, 'siyahi': {k: v for k, v in x.items() if k not in ('img',)},
+        sahe = {'magaza_id': mid, 'tapsiriq_id': tid, 'idxal': False, 'gb_id': x['id'], 'nomre': x['nomre'], 'tarix': x.get('t') or None, 'siyahi': {k: v for k, v in x.items() if k not in ('img',)},
                 'pdfler': [base64.b64encode(b).decode() for b in pdfler]}
         kod, hd, j = self.h.sorgu('POST', '/rest/v1/gomruk_fayllar?on_conflict=magaza_id,gb_id', sahe, {**self._bh(), 'Prefer': 'resolution=merge-duplicates,return=minimal'})
         if kod >= 400: raise Xeta('FACTS: bəyannamə faylı yazılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
