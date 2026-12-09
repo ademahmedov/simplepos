@@ -233,6 +233,11 @@ const cixisDeq = () => { try { return +localStorage.getItem('cixis_deq') || 30; 
 let AKT_SON = 0;
 function aktivlik() { const t = Date.now(); if (t - AKT_SON < 10000) return; AKT_SON = t; try { localStorage.setItem('son_akt', t); } catch (_) {} }
 const sonAkt = () => { try { return +localStorage.getItem('son_akt') || 0; } catch (_) { return 0; } };
+// sürüşdürmə zamanı cədvəl sətirlərinin "hover" vəziyyəti dəyişməsin — böyük cədvəldə hər kadrda yenidən hesablama titrəmə yaradırdı
+// (sətirlərin stilini dəyişmək əvəzinə sürüşdürmə vaxtı ekranın üstünə görünməz şəffaf qat qoyulur — onun göstərilməsi heç nəyi yenidən hesablatmır)
+{ let surT = null, ort = null; window.addEventListener('scroll', () => {
+    if (!ort) { ort = document.createElement('div'); ort.style.cssText = 'position:fixed;inset:0;z-index:45;display:none;background:transparent'; document.body.appendChild(ort); }
+    if (!surT) ort.style.display = 'block'; clearTimeout(surT); surT = setTimeout(() => { surT = null; ort.style.display = 'none'; }, 140); }, { passive: true }); }
 ['mousedown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(ev => document.addEventListener(ev, () => { if (S.user && !$('#akt-xeb')) aktivlik(); }, { passive: true, capture: true }));
 async function avtoCixis() {
   const x = $('#akt-xeb'); if (x) x.remove();
@@ -10053,6 +10058,7 @@ async function pageMuqavile(id) {
 const FLT = {};
 const AXT = {};   // cədvəl axtarışı
 const PG = {};    // cari səhifə
+const LIM = {}, HAM_ADDIM = 200;   // "Hamısı" rejimində göstərilən sətir sayı
 const SAY = () => { if (SAY._v == null) { let v = 20; try { const x = localStorage.getItem('cedvel_say'); if (x != null) v = +x; } catch (_) {} SAY._v = v; } return SAY._v; };
 const AXT_IKON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';   // səhifə + sütun → dəyər (cədvəl yenidən çəkiləndə qorunur)
 const SRT = {};
@@ -10147,7 +10153,7 @@ function tabloFiltr(tb) {
   const rows = () => Array.from(body.rows).filter(r => r.cells.length === ths.length);
   if (!rows().length || tb.closest('.cek,.modal') || /^#\/(muqavile|qebz|cek)\//.test(location.hash)) return;
   const acar = location.hash.split('?')[0] + '|' + thT.join('/');
-  const st = FLT[acar] || (FLT[acar] = {});
+  const st = FLT[acar] || (FLT[acar] = {}); LIM[acar] = 0;
   const BOS = '(Boş)';
   const deyerAl = (r, i) => xanaMetni(r.cells[i]) || BOS;
   const kecir = (r, i, f) => (!f.q || uygun(xanaMetni(r.cells[i]), f.q)) && (!f.sec || f.sec.includes(deyerAl(r, i)));
@@ -10161,7 +10167,7 @@ function tabloFiltr(tb) {
     th.addEventListener('click', e => {
       if (e.target.closest('.flt-btn')) return;
       const cur = SRT[acar]; SRT[acar] = cur && cur.i === i ? (cur.d === 1 ? { i, d: -1 } : null) : { i, d: 1 };
-      PG[acar] = 0; sirala(); tetbiq();
+      PG[acar] = 0; LIM[acar] = 0; sirala(); tetbiq();
     });
     btn.addEventListener('click', e => { e.stopPropagation(); const acik = document.getElementById('fpop'); const eyni = acik && acik.dataset.col === acar + i; fpBagla(); if (!eyni) popAc(i, btn); });
   });
@@ -10195,7 +10201,7 @@ function tabloFiltr(tb) {
     $('.fp-list', pop).addEventListener('change', hamisiYoxla);
     hamisiYoxla();
     $$('.fp-srt button', pop).forEach(b => b.onclick = () => { SRT[acar] = { i, d: +b.dataset.s }; sirala(); tetbiq(); fpBagla(); });
-    $('[data-t=sil]', pop).onclick = () => { delete st[i]; PG[acar] = 0; tetbiq(); fpBagla(); };
+    $('[data-t=sil]', pop).onclick = () => { delete st[i]; PG[acar] = 0; LIM[acar] = 0; tetbiq(); fpBagla(); };
     $('[data-t=ok]', pop).onclick = () => {
       const t = q_.value.trim();
       if (t && ifade(t)) st[i] = { q: t };
@@ -10205,7 +10211,7 @@ function tabloFiltr(tb) {
         const hamisi = !t && sec.length === $$('.fp-list label', pop).length;
         if (hamisi) delete st[i]; else st[i] = { sec, q: '' };
       }
-      PG[acar] = 0; tetbiq(); fpBagla();
+      PG[acar] = 0; LIM[acar] = 0; tetbiq(); fpBagla();
     };
     q_.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-t=ok]', pop).click(); } };
     setTimeout(() => { document.addEventListener('mousedown', fpKenar, true); q_.focus(); }, 0);
@@ -10230,11 +10236,11 @@ function tabloFiltr(tb) {
   const coxSetir = true;
   $('.flt-sol', bar).innerHTML = true ? `<label class="flt-axtar">${AXT_IKON}<input type="search" placeholder="Cədvəldə axtar…" value="${esc(AXT[acar] || '')}"></label>` : '';
   const ax = $('.flt-axtar input', bar);
-  if (ax) { let t0; ax.oninput = () => { clearTimeout(t0); t0 = setTimeout(() => { AXT[acar] = ax.value; PG[acar] = 0; tetbiq(); }, 150); }; }
+  if (ax) { let t0; ax.oninput = () => { clearTimeout(t0); t0 = setTimeout(() => { AXT[acar] = ax.value; PG[acar] = 0; LIM[acar] = 0; tetbiq(); }, 150); }; }
   $('.flt-tools', bar).innerHTML = (coxSetir ? `<label class="flt-say" title="Bir səhifədə neçə sətir göstərilsin">Göstər <select>${[10, 20, 50, 100, 200, 0].map(n => `<option value="${n}" ${n === SAY() ? 'selected' : ''}>${n || 'Hamısı'}</option>`).join('')}</select></label>` : '') + `<button type="button" class="btn sm" data-x="xls" title="Export: görünən sətirlər (Excel)">${ico('down')}Excel</button><button type="button" class="btn sm" data-x="pdf" title="Yalnız bu cədvəli çap et və ya PDF kimi saxla">${ico('print')}PDF</button>`;
   if (!icaze('hesabat')) $$('[data-x]', bar).forEach(b => b.remove()); else $('[data-x=xls]', bar).onclick = () => cedveliExcel(tb);
   const saySel = $('.flt-say select', bar);
-  if (saySel) saySel.onchange = () => { try { localStorage.setItem('cedvel_say', saySel.value); } catch (_) {} SAY._v = +saySel.value; PG[acar] = 0; tetbiq(); };
+  if (saySel) saySel.onchange = () => { try { localStorage.setItem('cedvel_say', saySel.value); } catch (_) {} SAY._v = +saySel.value; PG[acar] = 0; LIM[acar] = 0; tetbiq(); };
   // səhifə keçidləri cədvəlin altında
   let pager = host.nextElementSibling && host.nextElementSibling.classList.contains('flt-pager') ? host.nextElementSibling : null;
   if (!pager) { pager = document.createElement('div'); pager.className = 'flt-pager no-print'; host.parentElement.insertBefore(pager, host.nextSibling); }
@@ -10246,6 +10252,7 @@ function tabloFiltr(tb) {
     ths[sr.i].classList.add(sr.d === 1 ? 'asc' : 'desc');
     rows().map(r => [sirKey(xanaMetni(r.cells[sr.i])), r]).sort((a, b) => muqayise(a[0], b[0]) * sr.d).forEach(([, r]) => body.appendChild(r));
   }
+  let uygunSay = 0;
   function tetbiq() {
     const aktiv = Object.entries(st).filter(([, v]) => v && (v.q || v.sec));
     ths.forEach((th, i) => { const b = $('.flt-btn', th); if (b) b.classList.toggle('on', !!(st[i] && (st[i].q || st[i].sec))); });
@@ -10259,14 +10266,21 @@ function tabloFiltr(tb) {
     // səhifələmə (filtrdən sonra, cari sıralama ilə)
     const n = SAY(), sehSay = n ? Math.max(1, Math.ceil(gor / n)) : 1;
     let pgi = Math.min(PG[acar] || 0, sehSay - 1); PG[acar] = pgi;
-    uygunlar.forEach((r, k) => { const gz = !!n && (k < pgi * n || k >= (pgi + 1) * n); if (r.classList.contains('pg-gizli') !== gz) r.classList.toggle('pg-gizli', gz); });
-    if (n && gor > n) {
+    // "Hamısı": çox sətir varsa, hamısı birdən çəkilmir — aşağı endikcə 200-200 əlavə olunur (sürüşdürmə axıcı qalsın)
+    const lim = !n && gor > HAM_ADDIM ? Math.max(HAM_ADDIM, LIM[acar] || HAM_ADDIM) : Infinity;
+    uygunlar.forEach((r, k) => { const gz = (!!n && (k < pgi * n || k >= (pgi + 1) * n)) || k >= lim; if (r.classList.contains('pg-gizli') !== gz) r.classList.toggle('pg-gizli', gz); });
+    if (lim < gor) {
+      pager.innerHTML = `<span class="muted">${fmt(lim)} / ${fmt(gor)} sətir göstərilir — aşağı endikcə qalanı əlavə olunur</span><div><button type="button" class="btn sm" data-ham>Hamısını indi göstər</button></div>`;
+      $('[data-ham]', pager).onclick = () => { LIM[acar] = gor; tetbiq(); };
+      if (!pager._io) { pager._io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && !SAY() && (LIM[acar] || HAM_ADDIM) < uygunSay) { LIM[acar] = (LIM[acar] || HAM_ADDIM) + HAM_ADDIM; tetbiq(); } }, { rootMargin: '800px 0px' }); pager._io.observe(pager); }
+    } else if (n && gor > n) {
       const dug = (i, t, on, dis) => `<button type="button" class="btn sm ${on ? 'primary' : ''}" data-pg="${i}" ${dis ? 'disabled' : ''}>${t}</button>`;
       const nomreler = []; for (let i = 0; i < sehSay; i++) if (i === 0 || i === sehSay - 1 || Math.abs(i - pgi) <= 2) nomreler.push(i); else if (nomreler[nomreler.length - 1] !== '…') nomreler.push('…');
       pager.innerHTML = `<span class="muted">${fmt(pgi * n + 1)}–${fmt(Math.min(gor, (pgi + 1) * n))} / ${fmt(gor)}</span>
         <div>${dug(pgi - 1, '‹', false, pgi === 0)}${nomreler.map(i => i === '…' ? '<span class="muted" style="padding:0 4px">…</span>' : dug(i, i + 1, i === pgi)).join('')}${dug(pgi + 1, '›', false, pgi >= sehSay - 1)}</div>`;
       $$('[data-pg]', pager).forEach(b => b.onclick = () => { PG[acar] = +b.dataset.pg; tetbiq(); host.scrollIntoView({ block: 'nearest' }); });
     } else pager.innerHTML = '';
+    uygunSay = gor;
     if (foot) {
       cemSut.forEach((ok, i) => { if (!ok) return;
         const c = uygunlar.reduce((a, r) => a + (ededle(xanaMetni(r.cells[i])) || 0), 0);
@@ -10275,10 +10289,21 @@ function tabloFiltr(tb) {
     }
     info.innerHTML = aktiv.length || axt.length ? `<span>${HUNI} ${gor} / ${hamisi.length} sətir${aktiv.length ? ' · ' + aktiv.map(([i]) => esc(thT[+i])).join(', ') : ''}</span> <a href="#" class="flt-sil">Təmizlə ✕</a>` : '';
     const sil = info.querySelector('.flt-sil');
-    if (sil) sil.onclick = e => { e.preventDefault(); Object.keys(st).forEach(k => delete st[k]); AXT[acar] = ''; if (ax) ax.value = ''; PG[acar] = 0; tetbiq(); };
+    if (sil) sil.onclick = e => { e.preventDefault(); Object.keys(st).forEach(k => delete st[k]); AXT[acar] = ''; if (ax) ax.value = ''; PG[acar] = 0; LIM[acar] = 0; tetbiq(); };
   }
   sirala(); tetbiq();
+  twAcik(host);
 }
+// Cədvəl qutuya sığırsa, qutunun öz sürüşdürmə zolağı (overflow) götürülür: hündür cədvəldə bu qat sürüşdürməni ağırlaşdırırdı.
+// Sütun başlıqları isə səhifə sürüşəndə üst zolağın altında yapışıb qalır.
+function twAcik(host) {
+  if (!host || !host.classList || !host.classList.contains('tbl-wrap')) return;
+  const tb = host.querySelector('table'); if (!tb) return;
+  const ust = document.querySelector('.lg-ust, .mobile-bar'); document.documentElement.style.setProperty('--ust-h', (ust ? ust.offsetHeight : 0) + 'px');
+  host.classList.remove('tw-acik');
+  if (getComputedStyle(host).maxHeight === 'none' && !host.style.maxHeight && tb.scrollWidth <= host.clientWidth + 1) host.classList.add('tw-acik');
+}
+window.addEventListener('resize', () => { clearTimeout(twAcik.t); twAcik.t = setTimeout(() => $$('#page .tbl-wrap').forEach(twAcik), 200); });
 let fltT = null;
 // cədvəl ekrana çəkilməzdən ƏVVƏL (növbəti kadrdan qabaq) süzgəc, sıralama və səhifələmə qoşulur — sətirlər sonradan yerini dəyişib səhv yerə klik olunmasın
 new MutationObserver(() => { if (fltT) return; fltT = requestAnimationFrame(() => { fltT = null; $$('#page table.t:not([data-flt])').forEach(tabloFiltr); }); })

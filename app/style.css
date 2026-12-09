@@ -1737,3 +1737,8 @@ html[data-tema] body:has(.shell)::before{content:'';position:fixed;inset:0;z-ind
 /* yapışqan üst zolaqda bulanıqlıq (blur) sürüşdürərkən çox güc aparır — sadə, demək olar ki, qeyri-şəffaf fon */
 html[data-tema="gunduz"] body:has(.shell) .lg-ust{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(255,255,255,.97)!important}
 html[data-tema="gece"] body:has(.shell) .lg-ust{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(9,10,26,.97)!important}
+/* sığan cədvəllər: öz sürüşdürmə qatı yoxdur (axıcı sürüşdürmə), başlıq üst zolağın altında yapışır */
+.tbl-wrap.tw-acik{overflow:visible}
+.tbl-wrap.tw-acik > table.t > thead th{top:var(--ust-h,0px)}
+.tbl-wrap.tw-acik > table.t > thead tr:first-child th:first-child{border-top-left-radius:var(--radius,12px)}
+.tbl-wrap.tw-acik > table.t > thead tr:first-child th:last-child{border-top-right-radius:var(--radius,12px)}
