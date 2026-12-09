@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.0'
+VERSIYA = '1.8.1'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -239,24 +239,32 @@ class Gomruk:
         tid = d['transactionId']; vk = str(d.get('verificationCode') or '')
         if kod_bildir: kod_bildir(vk)
         self.log(f'Gömrük: Asan İmza sorğusu göndərildi, yoxlama kodu: {vk}')
-        son = time.time() + 150
+        son = time.time() + 150; q = urllib.parse.quote(str(tid)); S = None; sonst = ''
         while True:
             if dayan and dayan(): raise Xeta('Tapşırıq ləğv edildi')
-            if time.time() > son: raise Xeta('Telefonda təsdiq gözlənildi, amma vaxt bitdi (2,5 dəq). Yenidən cəhd edin.')
-            kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/authentication-status?transactionId={urllib.parse.quote(str(tid))}', basliq=self._bh(''))
-            st = _acil(j); ss = json.dumps(st, ensure_ascii=False).lower() if st is not None else ''
-            if kod >= 400 and kod != 404: raise Xeta('Gömrük: Asan İmza: ' + mesaj_cixar(j, f'HTTP {kod}'))
-            if st is True or (isinstance(st, dict) and (st.get('successful') or st.get('success') or st.get('isSuccess') or str(st.get('status') or '').lower() in ('success', 'successful', 'completed', 'ok', 'true', 'authenticated'))): break
+            if time.time() > son: raise Xeta(f'Gömrük: telefonda təsdiq gözlənildi, amma giriş tamamlanmadı (2,5 dəq). Saytın son cavabı: {sonst[:200]}')
+            kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/authentication-status?transactionId={q}', basliq=self._bh(''))
+            st = _acil(j); sonst = f'HTTP {kod} ' + json.dumps(j, ensure_ascii=False)[:300]
+            ss = json.dumps(st, ensure_ascii=False).lower() if st is not None else ''
             if isinstance(st, dict) and (st.get('error') or str(st.get('status') or '').lower() in ('expired', 'canceled', 'cancelled', 'rejected', 'failed', 'error', 'timeout')): raise Xeta('Gömrük: Asan İmza təsdiqlənmədi: ' + ss[:200])
-            if st is False and kod < 400 and time.time() > son - 60: pass
-            time.sleep(2)
-        kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/certificates?transactionId={urllib.parse.quote(str(tid))}', basliq=self._bh(''))
-        S = (_acil(j) or {}).get('certificates') if isinstance(_acil(j), dict) else _acil(j)
+            ok = st is True or (isinstance(st, dict) and (st.get('successful') or st.get('success') or st.get('isSuccess') or st.get('authenticated') or str(st.get('status') or st.get('state') or '').lower() in ('success', 'successful', 'completed', 'complete', 'ok', 'true', 'authenticated', 'signed', 'done')))
+            # cavabın forması dəqiq bilinmir — sertifikatlar gəlirsə, təsdiq olunub
+            if not ok:
+                k2, h2, j2 = self.h.sorgu('GET', f'/v1/asan-sign/certificates?transactionId={q}', basliq=self._bh(''))
+                d2 = _acil(j2); c2 = d2.get('certificates') if isinstance(d2, dict) else d2
+                if k2 < 400 and isinstance(c2, list) and c2: S = c2; ok = True
+            if ok: break
+            time.sleep(3)
+        if S is None:
+            kod, hd, j = self.h.sorgu('GET', f'/v1/asan-sign/certificates?transactionId={q}', basliq=self._bh(''))
+            d = _acil(j); S = d.get('certificates') if isinstance(d, dict) else d
+            if kod >= 400 or not isinstance(S, list): raise Xeta('Gömrük: şirkətlərin siyahısı alınmadı: ' + f'HTTP {kod} ' + json.dumps(j, ensure_ascii=False)[:200])
+        self.log('Gömrük: sertifikatlar: ' + json.dumps([((c or {}).get('structureData') or {}) for c in S], ensure_ascii=False)[:400])
         vler = [str(((c or {}).get('structureData') or {}).get('voen') or '') for c in (S or [])]
         if voen not in vler: raise Xeta(f'Gömrük: bu Asan İmza ilə VÖEN {voen} üçün giriş yoxdur. Mövcud: {", ".join(v for v in vler if v) or "yoxdur"}')
         kod, hd, j = self.h.sorgu('POST', '/v1/asan-sign/login', {'voen': voen, 'transactionId': tid}, self._bh(''))
         d = _acil(j) or {}
-        if kod >= 400 or not isinstance(d, dict) or not d.get('token'): raise Xeta('Gömrük: giriş alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+        if kod >= 400 or not isinstance(d, dict) or not d.get('token'): raise Xeta(f'Gömrük: giriş alınmadı: HTTP {kod} ' + json.dumps(j, ensure_ascii=False)[:250])
         self.token = d['token']; self.voen = voen; self.log(f'Gömrük: daxil olundu, VÖEN {voen}')
 
     def _gb_ac(self):
