@@ -184,7 +184,7 @@ class App:
         ayar_yaz({'email': self.f.email, 'refresh': self.f.refresh})
         if not self.isleyir:
             self.isleyir = True; self.yeni_yox = True; self.f.yarimciq_bagla(); threading.Thread(target=self.dovr, daemon=True).start()
-            if os.name == 'nt' and getattr(sys, 'frozen', False) and ayar_oxu().get('simvol') != sys.executable:
+            if os.name == 'nt' and getattr(sys, 'frozen', False) and ayar_oxu().get('simvol') != sys.executable + '|2':
                 threading.Thread(target=self.simvol, daemon=True).start()
 
     def hal_yaz(self, t, reng='#1f8a4c'): self.r.after(0, lambda: self.hal.config(text=t, fg=reng))
@@ -281,6 +281,14 @@ class App:
         import subprocess, tempfile
         exe = sys.executable; qov = os.path.dirname(exe); ad = 'FACTS Komekci'
         xetalar = []
+        # simvol üçün şəkil: exe-nin içindəki ikon.ico daimi qovluğa köçürülür (bəzi Windows-larda exe-dən götürülən şəkil görünmür)
+        ikon = exe
+        try:
+            import shutil
+            menbe = os.path.join(getattr(sys, '_MEIPASS', qov), 'ikon.ico'); os.makedirs(QOVLUQ, exist_ok=True)
+            hedef = os.path.join(QOVLUQ, 'ikon.ico'); shutil.copyfile(menbe, hedef); ikon = hedef
+        except Exception as e: self.log(f'Simvol şəkli köçürülmədi: {e}')
+        ikon_l = ikon + ',0'
         def yerler():
             L = []
             try:
@@ -296,7 +304,7 @@ class App:
         try:
             q = lambda x: x.replace("'", "''")
             ps = '$ws=New-Object -ComObject WScript.Shell;' + ''.join(
-                f"$l=$ws.CreateShortcut('{q(os.path.join(d, ad + '.lnk'))}');$l.TargetPath='{q(exe)}';$l.WorkingDirectory='{q(qov)}';$l.IconLocation='{q(exe)},0';$l.Save();" for d in Y)
+                f"$l=$ws.CreateShortcut('{q(os.path.join(d, ad + '.lnk'))}');$l.TargetPath='{q(exe)}';$l.WorkingDirectory='{q(qov)}';$l.IconLocation='{q(ikon_l)}';$l.Save();" for d in Y)
             r = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', base64.b64encode(ps.encode('utf-16-le')).decode()],
                                capture_output=True, text=True, timeout=40, creationflags=0x08000000)
             if r.returncode != 0: raise RuntimeError((r.stderr or r.stdout or '').strip()[:300])
@@ -305,7 +313,7 @@ class App:
             # 2) VBScript
             try:
                 vb = 'Set ws = CreateObject("WScript.Shell")\r\n' + ''.join(
-                    f'Set l = ws.CreateShortcut("{os.path.join(d, ad + ".lnk")}")\r\nl.TargetPath = "{exe}"\r\nl.WorkingDirectory = "{qov}"\r\nl.IconLocation = "{exe},0"\r\nl.Save\r\n' for d in Y)
+                    f'Set l = ws.CreateShortcut("{os.path.join(d, ad + ".lnk")}")\r\nl.TargetPath = "{exe}"\r\nl.WorkingDirectory = "{qov}"\r\nl.IconLocation = "{ikon_l}"\r\nl.Save\r\n' for d in Y)
                 fn = os.path.join(tempfile.gettempdir(), 'facts_simvol.vbs')
                 with open(fn, 'w', encoding='utf-16', newline='') as f: f.write(vb)
                 r = subprocess.run(['cscript', '//nologo', fn], capture_output=True, text=True, timeout=40, creationflags=0x08000000)
@@ -316,11 +324,17 @@ class App:
                 try:
                     for d in Y:
                         with open(os.path.join(d, ad + '.url'), 'w', encoding='utf-8', newline='') as f:
-                            f.write('[InternetShortcut]\r\nURL=file:///' + exe.replace('\\', '/') + '\r\nIconFile=' + exe + '\r\nIconIndex=0\r\n')
+                            f.write('[InternetShortcut]\r\nURL=file:///' + exe.replace('\\', '/') + '\r\nIconFile=' + ikon + '\r\nIconIndex=0\r\n')
                 except Exception as e3:
                     xetalar.append(f'.url: {e3}')
                     return self.log('Simvol yaradılmadı. ' + ' | '.join(xetalar))
-        ayar_yaz({'simvol': exe})
+        if len(xetalar) < 2:   # .lnk alındı — əvvəlki sadə (.url) simvolu sil, iki simvol olmasın
+            for d in Y:
+                try: os.remove(os.path.join(d, ad + '.url'))
+                except Exception: pass
+        try: subprocess.run(['ie4uinit.exe', '-show'], timeout=15, creationflags=0x08000000)   # Windows-un simvol yaddaşını yenilə
+        except Exception: pass
+        ayar_yaz({'simvol': exe + '|2'})
         self.log('Masaüstündə "FACTS Komekci" simvolu yaradıldı' + (' (sadə üsulla)' if len(xetalar) >= 2 else ''))
 
     def yenile_yoxla(self, el=False):
