@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.2'
+VERSIYA = '1.8.3'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -292,6 +292,7 @@ class Gomruk:
                                      headers={'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://egbtrader2.customs.gov.az/GBList.aspx'})
         try: r = self.gb.op.open(req, timeout=120); return r.read()
         except urllib.error.HTTPError as e: raise Xeta(f'Gömrük: sorğu alınmadı (HTTP {e.code})')
+        except TimeoutError as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
         except (urllib.error.URLError, OSError) as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
 
     @staticmethod
@@ -326,37 +327,54 @@ class Gomruk:
     def bagla(self): self._sr = False
 
     def gez(self, a, b, cb, gedis=None):
-        """a..b ('YYYY-MM-DD') dövründəki bütün GB-ləri gəzir. cb(x, yukle) — yukle() həmin sətirin ADOC-undakı PDF-ləri qaytarır."""
-        f = self._gb_ac(); self._signalr(f.saheler.get('ctl00$SLOTN', ''))
+        """a..b ('YYYY-MM-DD') dövründəki bütün GB-ləri gəzir. cb(x, yukle) — yukle() həmin sətirin ADOC-undakı PDF-ləri qaytarır.
+        Sayt arabir HTTP 500 qaytarır (sessiya/ViewState pozulanda) — onda siyahı yenidən açılır, həmin səhifəyə qayıdılır və bir də cəhd edilir."""
         tr = lambda d: '.'.join(reversed(d.split('-')))
-        say = 0; gorulen = set()
-        for f2 in ('2', '1'):   # təmsilçinin (broker) tərtib etdikləri, sonra şəxsən tərtib edilənlər
+        st = {'f': None}
+        def ac(f2, sehife):
+            f = self._gb_ac(); self._signalr(f.saheler.get('ctl00$SLOTN', ''))
             f = self._oxu(self._post(f, '', '', {'ctl00$ContentPlaceHolder1$btnAdSearch': 'Ətraflı axtarış'}))
             el = {'ctl00$ContentPlaceHolder1$filter': '3', 'ctl00$ContentPlaceHolder1$filter2': f2, 'ctl00$ContentPlaceHolder1$ch_d': 'on',
                   'ctl00$ContentPlaceHolder1$f1': tr(a), 'ctl00$ContentPlaceHolder1$f2': tr(b), 'ctl00$ContentPlaceHolder1$btn_addSearch': 'Axtar'}
             f = self._oxu(self._post(f, '', '', el))
+            for n in range(2, sehife + 1): f = self._oxu(self._post(f, 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${n}'))
+            st['f'] = f; return f
+        def cehd(ne, f2, sehife, fn):
+            try: return fn()
+            except Xeta as e:
+                if 'HTTP 5' not in str(e) and 'tanınmadı' not in str(e) and 'İnternet' not in str(e): raise
+                self.log(f'Gömrük: {ne} alınmadı ({e}) — siyahı yenidən açılır'); time.sleep(5)
+                self.bagla(); ac(f2, sehife); return fn()
+        say = 0; gorulen = set()
+        for f2 in ('2', '1'):   # təmsilçinin (broker) tərtib etdikləri, sonra şəxsən tərtib edilənlər
+            cehd('axtarış', f2, 1, lambda: ac(f2, 1))
             for sehife in range(2, 300):
-                for s in list(f.setirler):
+                for s in list(st['f'].setirler):
                     x = self._setir(s)
                     if not x['id'] or x['id'] in gorulen: continue
                     gorulen.add(x['id']); say += 1
-                    def yukle(x=x):
-                        nonlocal f
-                        b_ = self._post(f, '', '', {x['img'] + '.x': '8', x['img'] + '.y': '8'})
-                        try: f = self._oxu(b_)
-                        except Xeta: pass
-                        m = re.search(r'window\.open\("(pdfshow\.aspx[^"]+)"', b_.decode('utf-8', 'replace'))
-                        if not m: raise Xeta(f"Gömrük: {x['nomre']} faylı verilmədi")
-                        kod, hd, z = self.gb.sorgu('GET', 'https://egbtrader2.customs.gov.az/' + re.sub(r'\s', '', m.group(1)), basliq={'Referer': 'https://egbtrader2.customs.gov.az/GBList.aspx'}, xam=True)
-                        if kod >= 400 or z[:2] != b'PK': raise Xeta(f"Gömrük: {x['nomre']} faylı yüklənmədi (HTTP {kod})")
-                        with zipfile.ZipFile(io.BytesIO(z)) as zf:
-                            return [zf.read(n) for n in sorted(zf.namelist(), key=lambda n: (len(n), n)) if n.lower().endswith('.pdf')]
+                    def yukle(x=x, sehife=sehife):
+                        def bir():
+                            f = st['f']; img = next((r['img'] for r in f.setirler if r['h'][1] == x['id']), None)
+                            if not img: raise Xeta(f"Gömrük: {x['nomre']} siyahıda tapılmadı")
+                            b_ = self._post(f, '', '', {img + '.x': '8', img + '.y': '8'})
+                            try: st['f'] = self._oxu(b_)
+                            except Xeta: pass
+                            m = re.search(r'window\.open\("(pdfshow\.aspx[^"]+)"', b_.decode('utf-8', 'replace'))
+                            if not m: raise Xeta(f"Gömrük: {x['nomre']} faylı verilmədi (HTTP 500 kimi qəbul edilir)")
+                            kod, hd, z = self.gb.sorgu('GET', 'https://egbtrader2.customs.gov.az/' + re.sub(r'\s', '', m.group(1)), basliq={'Referer': 'https://egbtrader2.customs.gov.az/GBList.aspx'}, xam=True)
+                            if kod >= 400 or z[:2] != b'PK': raise Xeta(f"Gömrük: {x['nomre']} faylı yüklənmədi (HTTP {kod if kod >= 400 else 500})")
+                            with zipfile.ZipFile(io.BytesIO(z)) as zf:
+                                return [zf.read(n) for n in sorted(zf.namelist(), key=lambda n: (len(n), n)) if n.lower().endswith('.pdf')]
+                        return cehd(f"{x['nomre']} faylı", f2, sehife - 1, bir)
                     cb(x, yukle)
                 if gedis: gedis(say)
+                f = st['f']
                 if len(f.setirler) < 10: break
-                y = self._oxu(self._post(f, 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${sehife}'))
-                if not y.setirler or [s['h'][1] for s in y.setirler] == [s['h'][1] for s in f.setirler]: break
-                f = y
+                evv = [r['h'][1] for r in f.setirler]
+                y = cehd(f'{sehife}-ci səhifə', f2, sehife - 1, lambda: self._oxu(self._post(st['f'], 'ctl00$ContentPlaceHolder1$gvCCDMain', f'Page${sehife}')))
+                if not y.setirler or [r['h'][1] for r in y.setirler] == evv: break
+                st['f'] = y
         return say
 
 
