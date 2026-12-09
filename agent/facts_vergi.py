@@ -96,7 +96,10 @@ def ozunu_yenile(link, log):
     try: os.remove(kohne)
     except Exception: pass
     os.replace(exe, kohne); os.replace(yeni, exe)
-    subprocess.Popen([exe, '--yenilendi'], close_fds=True, creationflags=0x00000008)   # DETACHED_PROCESS
+    # yeni proqram köhnənin müvəqqəti qovluğuna (_MEI…, Tcl/Tk) bağlı qalmasın — təmiz mühitlə, müstəqil proses kimi başlasın
+    env = {k: v for k, v in os.environ.items() if not (k.startswith('_MEI') or k.startswith('_PYI') or k in ('TCL_LIBRARY', 'TK_LIBRARY', 'TIX_LIBRARY', 'PYTHONHOME', 'PYTHONPATH'))}
+    env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    subprocess.Popen([exe, '--yenilendi'], close_fds=True, env=env, cwd=os.path.dirname(exe), creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | NEW_PROCESS_GROUP
     log('Yeni versiya quruldu, köməkçi yenidən açılır…')
 
 
