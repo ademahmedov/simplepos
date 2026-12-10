@@ -612,6 +612,7 @@ async function start() {
       S.magaza = mg.find(x => x.id === me.magaza_id) || await q(sb.from('magazalar').select('*').eq('id', me.magaza_id).single());
       S.qalan = gunFerqi(S.magaza.abune_bitir);
       S.aktiv = !S.magaza.dayandirilib && S.qalan >= 0;
+      try { sb.rest.headers['x-magaza'] = String(S.magaza.id); } catch (_) {}   // hər sorğu öz şirkətini bildirir (başqa cihazda seçilən şirkət buna təsir etməsin)
     } else { S.rol = null; S.magaza = null; S.aktiv = false; S.ad = (pr && pr.ad) || S.user.email; }
   } catch (e) { return loginView('Baza ilə əlaqə alınmadı: ' + e.message); }
   brendSec();
@@ -799,9 +800,19 @@ const YOL = [];
 function yolQeyd() { const h = location.hash || '#/'; if (YOL[YOL.length - 1] !== h) YOL.push(h); if (YOL.length > 60) YOL.shift(); }
 async function geri() { if (!await cixIcaze()) return; YOL.pop(); location.hash = YOL.pop() || '#/menyu'; }
 
+// Seçilmiş şirkət serverdə istifadəçiyə bağlıdır: telefonda başqa şirkət açılsa, bu cihazın sorğuları da o şirkətə gedə bilər.
+// Hər keçiddə və pəncərəyə qayıdanda yoxlanılır; fərq varsa bu cihazın şirkəti yenidən seçilir və səhifə təzədən açılır.
+let CARI_T = 0, KECID = false;
+async function cariYoxla(mecburi) {
+  if (!S.user || !S.magaza || S.deyisir || KECID) return; if (!mecburi && Date.now() - CARI_T < 3000) return; CARI_T = Date.now();
+  try { const m = await q(sb.rpc('magazam'));
+    if (m != null && +m !== +S.magaza.id && !KECID && !S.deyisir) { await q(sb.rpc('magaza_sec', { m: S.magaza.id })); S.cache = {}; toast('Başqa cihazda fərqli şirkət açılıb — bu səhifə ' + qisaAd(S.magaza.ad) + ' üzrə yeniləndi', 5000); route(); } } catch (_) {}
+}
+window.addEventListener('focus', () => cariYoxla(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cariYoxla(true); });
 function route() {
   if (!S.user) return;
-  closeModal(); temizle(); SON_HASH = location.hash; yolQeyd();
+  closeModal(); temizle(); SON_HASH = location.hash; yolQeyd(); cariYoxla();
   // tarix qeydinə sıra nömrəsi: "Geri" ilə yoxsa irəli keçidlə gəlindiyini bilmək üçün
   const st = history.state || {}; if (!st.n) history.replaceState({ ...st, n: Date.now() }, ''); TARIX_N = history.state.n;
   const h = location.hash.replace(/^#\/?/, '');
@@ -7146,8 +7157,9 @@ async function vtFirmaOxu(f) {
 }
 async function vtFirmadaIcra(id, fn) {
   const cari = S.magaza && S.magaza.id; if (id === cari) return fn();
+  KECID = true; try { sb.rest.headers['x-magaza'] = String(id); } catch (_) {}
   await q(sb.rpc('magaza_sec', { m: id }));
-  try { return await fn(); } finally { try { await q(sb.rpc('magaza_sec', { m: cari })); } catch (_) {} }
+  try { return await fn(); } finally { try { await q(sb.rpc('magaza_sec', { m: cari })); } catch (_) {} try { sb.rest.headers['x-magaza'] = String(cari); } catch (_) {} S.cache = {}; KECID = false; }
 }
 const vtKes = () => `vtp:${S.user && S.user.id}`;
 const vtKesOxu = () => { try { return JSON.parse(localStorage.getItem(vtKes()) || '{}'); } catch (_) { return {}; } };
@@ -7187,7 +7199,8 @@ async function pageVteqvim(params) {
       let ok_ = false;
       try { const R = await q(sb.rpc('vt_profiller')); const M = new Map((R || []).map(r => [+r.id, r]));
         if (firmalar.every(f => M.has(+f.id))) { firmalar.forEach(f => { const r = M.get(+f.id), A_ = r.a || {}; K[f.id] = { id: f.id, ad: A_.firma_adi || f.ad, A: A_, isci: +r.isci || 0, vaxt: Date.now() }; }); ok_ = true; } } catch (_) {}
-      if (!ok_) for (const f of firmalar) K[f.id] = await vtFirmadaIcra(f.id, () => vtFirmaOxu(f));
+      // şirkətlər arasında keçid etmədən: tapılmayan şirkət(lər) "oxunmayıb" kimi qalır
+      if (!ok_) { const R = await q(sb.rpc('vt_profiller')).catch(() => []); (R || []).forEach(r => { const A_ = r.a || {}; K[r.id] = { id: +r.id, ad: A_.firma_adi || r.ad, A: A_, isci: +r.isci || 0, vaxt: Date.now() }; }); }
       try { localStorage.setItem(vtKes(), JSON.stringify(K)); } catch (_) {} }
     catch (e) { fail(e); } if (btn) { btn.disabled = false; btn.textContent = 'Yenilə'; } ciz(); };
   $('#vtyen').onclick = yenile;
