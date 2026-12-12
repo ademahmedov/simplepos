@@ -3233,6 +3233,7 @@ async function bankEmForm(e, hesabId) {
   const bh = await bankHesablari(), A0 = muhFirma() ? await ayarlar() : {};
   const MXB0 = (() => { try { return JSON.parse(A0.mx_bank || '{}'); } catch (_) { return {}; } })();
   const BXB0 = (() => { try { return JSON.parse(A0.bx_bank || '{}'); } catch (_) { return {}; } })();
+  const PKB0 = (() => { try { return JSON.parse(A0.pk_bank || '{}'); } catch (_) { return {}; } })(), pk0 = e ? posKom(e, PKB0) : { k: 0, c: true };
   const m = modal(e ? 'Əməliyyatı düzəlt' : 'Yeni bank əməliyyatı', `<form id="ef">
     <div class="seg" id="en" style="display:flex;margin-bottom:12px">${['Mədaxil', 'Məxaric'].map(x => `<button type="button" data-n="${x}" class="${(e ? e.nov : 'Məxaric') === x ? 'on' : ''}" style="flex:1">${x}</button>`).join('')}</div>
     <input type="hidden" name="n" value="${e ? e.nov : 'Məxaric'}">
@@ -3248,6 +3249,10 @@ async function bankEmForm(e, hesabId) {
     ${muhFirma() ? `<div class="field" style="margin-top:6px"><div class="cell-sub" id="eyz"></div>
       <details ${MXB0[e && e.id] ? 'open' : ''} style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Qarşı hesabı dəyiş (lazım deyilsə, toxunmayın)</summary>
       <div style="margin-top:6px">${hpSecHtml('qh', MXB0[e && e.id], 'Boş — kateqoriyaya görə avtomatik')}${hpDlHtml()}</div></details>
+      <div id="epk" style="margin-top:8px;display:none"><label class="cell-sub">POS komissiyası (₼) — 731.1-ə gedir${e && !PKB0[e.id] && pk0.k ? ' · təyinatdan oxundu' : ''}</label>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><input class="in" name="pk" inputmode="decimal" style="width:140px" value="${pk0.k ? fmt(pk0.k, 2) : ''}" placeholder="0,00">
+        <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="pkc" value="1" ${pk0.c ? 'checked' : ''}> komissiya çıxılıb gəlib</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="radio" name="pkc" value="0" ${pk0.c ? '' : 'checked'}> tam məbləğ gəlib</label></div></div>
       <div id="ebx" style="margin-top:8px;display:none"><label class="cell-sub">Bunun içində bank xidmət haqqı (₼) — 731.1-ə gedir</label><input class="in" name="bx" inputmode="decimal" style="width:140px" value="${e && BXB0[e.id] != null ? esc(BXB0[e.id]) : fmt(BX_MIN, 2)}"></div></div>` : ''}</form>`,
     `${e ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#ef', m);
@@ -3255,6 +3260,9 @@ async function bankEmForm(e, hesabId) {
     if (qv === null) { $('#eyz', m).innerHTML = '<span class="neg">Belə hesab tapılmadı — siyahıdan seçin</span>'; return; }
     const k = qv || BANK_KAT_HESAB[f.k.value] || (f.n.value === 'Mədaxil' ? '611' : '731');
     const sos = f.n.value === 'Məxaric' && f.k.value === 'DSMF / sığorta'; if ($('#ebx', m)) $('#ebx', m).style.display = sos ? '' : 'none';
+    const pos = f.n.value === 'Mədaxil' && f.k.value === 'POS satışı'; if ($('#epk', m)) $('#epk', m).style.display = pos ? '' : 'none';
+    if (pos) { const kk = num(String(f.pk.value).replace(/\s/g, '').replace(',', '.')), cc = f.pkc.value === '1', mm = num(String(f.m.value).replace(',', '.'));
+      $('#eyz', m).textContent = `Yazılış: Dt 222 — Kt 601 ${fmt(cc ? mm + kk : mm, 2)} (satış)${cc && kk ? ` · Dt 731.1 — Kt 222 ${fmt(kk, 2)} (komissiya)` : ''} · Dt ${pul} — Kt 222 ${fmt(mm, 2)}`; return; }
     const bx = sos && f.bx ? num(String(f.bx.value).replace(',', '.')) : 0;
     $('#eyz', m).textContent = `Yazılış: Dt ${f.n.value === 'Mədaxil' ? pul : k} — Kt ${f.n.value === 'Mədaxil' ? k : pul}${qv ? '' : ' (kateqoriyaya görə)'} · ${hpAd(k)}${bx > 0 ? ` · bank xidmət haqqı ${fmt(bx, 2)} ₼: Dt 731.1 — Kt ${pul}` : ''}`; };
   const novSec = n => { f.n.value = n; $$('#en button', m).forEach(x => x.classList.toggle('on', x.dataset.n === n)); };
@@ -3267,7 +3275,7 @@ async function bankEmForm(e, hesabId) {
   f.k.addEventListener('change', () => { if (KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]); koc(); yzGoster(); });
   f.h.addEventListener('change', koc);
   if (!e && KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]);
-  ['h', 'k', 'qh', 'bx'].forEach(n => f[n] && (f[n].addEventListener('change', yzGoster), f[n].addEventListener('input', yzGoster))); yzGoster(); koc();
+  ['h', 'k', 'qh', 'bx', 'pk', 'm'].forEach(n => f[n] && (f[n].addEventListener('change', yzGoster), f[n].addEventListener('input', yzGoster))); $$('[name=pkc]', m).forEach(x => x.addEventListener('change', yzGoster)); yzGoster(); koc();
   $$('#en button', m).forEach(b => b.onclick = () => { novSec(b.dataset.n); koc(); yzGoster(); });
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
@@ -3286,6 +3294,8 @@ async function bankEmForm(e, hesabId) {
         await q(sb.from('bank_emeliyyatlari').insert({ ...v1, hesab_id: kh, nov: v.nov === 'Mədaxil' ? 'Məxaric' : 'Mədaxil', voen: null, kontragent: null }));
       } else if (e) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id)); else id = (await q(sb.from('bank_emeliyyatlari').insert(v).select('id').single())).id;
       if (f.qh && (hpOxu(f.qh) || MXB0[id])) { if (hpOxu(f.qh)) MXB0[id] = hpOxu(f.qh); else delete MXB0[id]; await ayarYaz(A0, 'mx_bank', JSON.stringify(MXB0)); S.cache.ayar = null; }
+      if (f.pk && v.kateqoriya === 'POS satışı') { const kk = r2(num(String(f.pk.value).replace(/\s/g, '').replace(',', '.'))), cc = f.pkc.value === '1', av = posKom({ ...v, id: -1 }, {});
+        if (Math.abs(kk - av.k) > 0.004 || cc !== av.c || PKB0[id]) { if (Math.abs(kk - av.k) > 0.004 || cc !== av.c) PKB0[id] = { k: kk, c: cc }; else delete PKB0[id]; await ayarYaz(A0, 'pk_bank', JSON.stringify(PKB0)); S.cache.ayar = null; } }
       if (f.bx && v.kateqoriya === 'DSMF / sığorta' && v.nov === 'Məxaric') { const bx = r2(num(String(f.bx.value).replace(',', '.')));
         if (Math.abs(bx - BX_MIN) > 0.004 || BXB0[id] != null) { if (Math.abs(bx - BX_MIN) > 0.004) BXB0[id] = bx; else delete BXB0[id]; await ayarYaz(A0, 'bx_bank', JSON.stringify(BXB0)); S.cache.ayar = null; } }
       closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
@@ -3555,11 +3565,12 @@ async function pageSahibkarMdss(params) {
   // qaimələrdən (gedən) və kassadan (kassa hesablarına mədaxil, köçürmələrsiz) aylıq satış
   const [Q, BH, BE] = await Promise.all([q(sb.from('qaimeler').select('tarix,esas,edv,edvsiz,status,qaytarma').eq('istiqamet', 'geden').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => []),
     q(sb.from('bank_hesablari').select('id,bank')).catch(() => []),
-    q(sb.from('bank_emeliyyatlari').select('hesab_id,tarix,nov,mebleg,kateqoriya,kontragent,teyinat,sened').eq('nov', 'Mədaxil').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => [])]);
+    q(sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,kontragent,teyinat,sened').eq('nov', 'Mədaxil').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => [])]);
   const kassaH = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), QS = {}, KS = {};
   Q.filter(x => !LEGV_RE.test(x.status || '')).forEach(x => { const k = String(x.tarix).slice(0, 7); QS[k] = r2((QS[k] || 0) + (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz))); });
+  const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
   const posX = x => x.kateqoriya === 'POS satışı' || (x.kateqoriya === 'Kassadan mədaxil' && !/^koc:/.test(x.sened || '') && posMi(x));
-  BE.filter(x => (kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi', 'POS satışı'].includes(x.kateqoriya)) || (!kassaH.has(x.hesab_id) && posX(x))).forEach(x => { const k = String(x.tarix).slice(0, 7); KS[k] = r2((KS[k] || 0) + num(x.mebleg)); });
+  BE.filter(x => (kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi', 'POS satışı'].includes(x.kateqoriya)) || (!kassaH.has(x.hesab_id) && posX(x))).forEach(x => { const k = String(x.tarix).slice(0, 7), pk = posX(x) ? posKom(x, PKB) : { k: 0, c: false }; KS[k] = r2((KS[k] || 0) + num(x.mebleg) + (pk.c ? pk.k : 0)); });
   const setir = aylar.map(a => {
     const el = A['mdss_gelir_' + a.slice(0, 7)], gelir = num(el), ea = A['satis_azad_' + a.slice(0, 7)], azad = num(ea);
     const edv18 = sade ? 0 : r2(gelir * 18 / 118), edv = sade ? r2((gelir + azad) * sadeDerece(A) / 100) : r2(edv18 * rent / 100);
@@ -7552,6 +7563,13 @@ const HP = Object.fromEntries([...HP_TAM.filter(x => x[0].length === 3), ['226',
 // həmin əməliyyatın pəncərəsində dəqiq məbləğ yazılır (bx_bank). 0 yazılsa, bölünmür.
 const BX_MIN = 0.40;
 // POS terminal satışlarının bankdan gələn məbləği (ekvayer bank — məs. Kapital Bank, ya da təyinatda POS/terminal)
+// POS daxilolmasında bankın komissiyası: əl ilə yazılıbsa (pk_bank) — o, yoxsa təyinatdan oxunur.
+// c = true: banka komissiya çıxılmış (xalis) məbləğ gəlib → satış = məbləğ + komissiya; c = false: tam məbləğ gəlib (komissiya ayrıca sətirdə tutulur)
+const posKomTeyinat = t => { const m = /(KOM[Iİ]SS?[IİY]+A|KOM\.|COMMISS?ION|FEE|XİDMƏT HAQQI|XIDMET HAQQI)\D{0,20}?(\d+(?:[.,]\d{1,2})?)/i.exec(String(t || '')); return m ? num(m[2].replace(',', '.')) : 0; };
+function posKom(x, PKB) {
+  const e = PKB && PKB[x.id]; if (e) return { k: r2(num(e.k)), c: !!e.c };
+  const k = posKomTeyinat(x.teyinat); return k > 0 && k < num(x.mebleg) ? { k: r2(k), c: true } : { k: 0, c: true };
+}
 const posMi = x => /KAPITAL BANK|\bPOS\b|TERMINAL|EKVAYR|ACQUIR/i.test(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`);
 // bank əməliyyatının kontragent VÖEN-i: sahə boşdursa, kontragent adının və ya təyinatın içindəki 10 rəqəmli VÖEN
 const bankVoen = x => { const v = String((x && x.voen) || '').replace(/\D/g, ''); if (v) return v;
@@ -7635,10 +7653,13 @@ async function defterQur(b) {
   const KAT = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
     'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222' };
   const BXB = (() => { try { return JSON.parse(A.bx_bank || '{}'); } catch (_) { return {}; } })();
+  const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
   be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
     const bx = bankXidmet(x, BXB);
     if (!MXB[x.id] && x.nov === 'Mədaxil' && (x.kateqoriya === 'POS satışı' || (x.kateqoriya === 'Kassadan mədaxil' && !/^koc:/.test(x.sened || '') && posMi(x)))) {
-      y(x.tarix, '222', '601', num(x.mebleg), `POS terminal satışı${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`, 'Bank');
+      const pk = posKom(x, PKB), sat = pk.c ? r2(num(x.mebleg) + pk.k) : num(x.mebleg);
+      y(x.tarix, '222', '601', sat, `POS terminal satışı${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`, 'Bank');
+      if (pk.c && pk.k) y(x.tarix, '731.1', '222', pk.k, `POS komissiyası (bank tutub)${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank');
       y(x.tarix, pul, '222', num(x.mebleg), `POS satışının banka daxil olması${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank'); return; }
     if (bx) y(x.tarix, '731.1', pul, bx, `Bank xidmət haqqı — ${mz}`, 'Bank');
     if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank', bVoen(x)); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mz, 'Bank', bVoen(x)); });
