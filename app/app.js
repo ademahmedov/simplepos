@@ -3232,6 +3232,7 @@ async function bankHesabForm(h) {
 async function bankEmForm(e, hesabId) {
   const bh = await bankHesablari(), A0 = muhFirma() ? await ayarlar() : {};
   const MXB0 = (() => { try { return JSON.parse(A0.mx_bank || '{}'); } catch (_) { return {}; } })();
+  const BXB0 = (() => { try { return JSON.parse(A0.bx_bank || '{}'); } catch (_) { return {}; } })();
   const m = modal(e ? 'Əməliyyatı düzəlt' : 'Yeni bank əməliyyatı', `<form id="ef">
     <div class="seg" id="en" style="display:flex;margin-bottom:12px">${['Mədaxil', 'Məxaric'].map(x => `<button type="button" data-n="${x}" class="${(e ? e.nov : 'Məxaric') === x ? 'on' : ''}" style="flex:1">${x}</button>`).join('')}</div>
     <input type="hidden" name="n" value="${e ? e.nov : 'Məxaric'}">
@@ -3246,13 +3247,16 @@ async function bankEmForm(e, hesabId) {
     <div class="field"><label class="f">Təyinat</label><input class="in" name="ty" value="${esc(e && e.teyinat || '')}"></div>
     ${muhFirma() ? `<div class="field" style="margin-top:6px"><div class="cell-sub" id="eyz"></div>
       <details ${MXB0[e && e.id] ? 'open' : ''} style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Qarşı hesabı dəyiş (lazım deyilsə, toxunmayın)</summary>
-      <div style="margin-top:6px">${hpSecHtml('qh', MXB0[e && e.id], 'Boş — kateqoriyaya görə avtomatik')}${hpDlHtml()}</div></details></div>` : ''}</form>`,
+      <div style="margin-top:6px">${hpSecHtml('qh', MXB0[e && e.id], 'Boş — kateqoriyaya görə avtomatik')}${hpDlHtml()}</div></details>
+      <div id="ebx" style="margin-top:8px;display:none"><label class="cell-sub">Bunun içində bank xidmət haqqı (₼) — 731.1-ə gedir</label><input class="in" name="bx" inputmode="decimal" style="width:140px" value="${e && BXB0[e.id] != null ? esc(BXB0[e.id]) : fmt(BX_MIN, 2)}"></div></div>` : ''}</form>`,
     `${e ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#ef', m);
   const yzGoster = () => { if (!$('#eyz', m)) return; const h = bh.find(x => x.id === +f.h.value), pul = h ? (hpBankYukle(bh), bankHk(h.id)) : '223', qv = hpOxu(f.qh);
     if (qv === null) { $('#eyz', m).innerHTML = '<span class="neg">Belə hesab tapılmadı — siyahıdan seçin</span>'; return; }
     const k = qv || BANK_KAT_HESAB[f.k.value] || (f.n.value === 'Mədaxil' ? '611' : '731');
-    $('#eyz', m).textContent = `Yazılış: Dt ${f.n.value === 'Mədaxil' ? pul : k} — Kt ${f.n.value === 'Mədaxil' ? k : pul}${qv ? '' : ' (kateqoriyaya görə)'} · ${hpAd(k)}`; };
+    const sos = f.n.value === 'Məxaric' && f.k.value === 'DSMF / sığorta'; if ($('#ebx', m)) $('#ebx', m).style.display = sos ? '' : 'none';
+    const bx = sos && f.bx ? num(String(f.bx.value).replace(',', '.')) : 0;
+    $('#eyz', m).textContent = `Yazılış: Dt ${f.n.value === 'Mədaxil' ? pul : k} — Kt ${f.n.value === 'Mədaxil' ? k : pul}${qv ? '' : ' (kateqoriyaya görə)'} · ${hpAd(k)}${bx > 0 ? ` · bank xidmət haqqı ${fmt(bx, 2)} ₼: Dt 731.1 — Kt ${pul}` : ''}`; };
   const novSec = n => { f.n.value = n; $$('#en button', m).forEach(x => x.classList.toggle('on', x.dataset.n === n)); };
   const koc = () => { const k = f.k.value, ac = ['Hesablar arası', 'Kassadan mədaxil'].includes(k) && !(e && e.sened && /^koc:/.test(e.sened));
     $('#ekoc', m).hidden = !ac; $('#ekocl', m).textContent = f.n.value === 'Mədaxil' ? 'Pul hansı hesabdan gəlir' : 'Pul hansı hesaba gedir';
@@ -3263,7 +3267,7 @@ async function bankEmForm(e, hesabId) {
   f.k.addEventListener('change', () => { if (KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]); koc(); yzGoster(); });
   f.h.addEventListener('change', koc);
   if (!e && KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]);
-  ['h', 'k', 'qh'].forEach(n => f[n] && (f[n].addEventListener('change', yzGoster), f[n].addEventListener('input', yzGoster))); yzGoster(); koc();
+  ['h', 'k', 'qh', 'bx'].forEach(n => f[n] && (f[n].addEventListener('change', yzGoster), f[n].addEventListener('input', yzGoster))); yzGoster(); koc();
   $$('#en button', m).forEach(b => b.onclick = () => { novSec(b.dataset.n); koc(); yzGoster(); });
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
@@ -3282,6 +3286,8 @@ async function bankEmForm(e, hesabId) {
         await q(sb.from('bank_emeliyyatlari').insert({ ...v1, hesab_id: kh, nov: v.nov === 'Mədaxil' ? 'Məxaric' : 'Mədaxil', voen: null, kontragent: null }));
       } else if (e) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', e.id)); else id = (await q(sb.from('bank_emeliyyatlari').insert(v).select('id').single())).id;
       if (f.qh && (hpOxu(f.qh) || MXB0[id])) { if (hpOxu(f.qh)) MXB0[id] = hpOxu(f.qh); else delete MXB0[id]; await ayarYaz(A0, 'mx_bank', JSON.stringify(MXB0)); S.cache.ayar = null; }
+      if (f.bx && v.kateqoriya === 'DSMF / sığorta' && v.nov === 'Məxaric') { const bx = r2(num(String(f.bx.value).replace(',', '.')));
+        if (Math.abs(bx - BX_MIN) > 0.004 || BXB0[id] != null) { if (Math.abs(bx - BX_MIN) > 0.004) BXB0[id] = bx; else delete BXB0[id]; await ayarYaz(A0, 'bx_bank', JSON.stringify(BXB0)); S.cache.ayar = null; } }
       closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq('Əməliyyat silinsin?')) return;
@@ -7541,7 +7547,15 @@ const HP_TAM = `1|Uzunmüddətli aktivlər
 901|Cari mənfəət vergisi üzrə xərclər
 902|Təxirə salınmış mənfəət vergisi üzrə xərclər`.split('\n').map(l => l.split('|'));
 const HP = Object.fromEntries([...HP_TAM.filter(x => x[0].length === 3), ['226', 'ƏDV depozit hesabı']]), HP_QRUP = Object.fromEntries(HP_TAM.filter(x => x[0].length < 3));
-const BANK_KAT_HESAB = { 'Təchizatçıya ödəniş': '222', 'Alıcıdan daxilolma': '222', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
+// Sosial (DSMF / sığorta) ödənişlərində bank çıxan məbləğə xidmət haqqını da qatır: adətən 0,40 ₼, böyük məbləğdə çox ola bilər —
+// həmin əməliyyatın pəncərəsində dəqiq məbləğ yazılır (bx_bank). 0 yazılsa, bölünmür.
+const BX_MIN = 0.40;
+function bankXidmet(x, BXB) {
+  if (!x || x.nov !== 'Məxaric' || x.kateqoriya !== 'DSMF / sığorta') return 0;
+  const v = BXB && BXB[x.id] != null ? num(BXB[x.id]) : BX_MIN;
+  return v > 0 && v < num(x.mebleg) ? r2(v) : 0;
+}
+const BANK_KAT_HESAB = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
   'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
 const HP_ALT = { '545.1': 'Təsisçi (sahibkar) ilə hesablaşmalar', '521.1': 'ƏDV', '521.2': 'Ödəmə mənbəyində gəlir vergisi', '521.3': 'Gömrük ödənişləri', '721.1': 'Əmək haqqı və sosial ayırmalar', '721.2': 'Xidmət xərcləri', '721.3': 'Amortizasiya', '731.1': 'Bank xidmətləri', '731.2': 'Növü təyin olunmamış qaimələr' };
 let HP_IST = {};   // istifadəçinin yarımhesabları (ayarlar: hp_alt) — {kod: ad}
@@ -7568,7 +7582,7 @@ async function defterQur(b) {
   const [qm, od, be, bh, eh, gm, KN, EV, MX] = await Promise.all([
     all(() => sb.from('qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,nov,qeyd,qaytarma,ilkin').lte('tarix', b).order('tarix').order('id')),
     all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,hesab_id,kontragent').lte('tarix', b).order('id')),
-    all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,kontragent,teyinat').lte('tarix', b).order('id')),
+    all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,voen,kontragent,teyinat').lte('tarix', b).order('id')),
     bankHesablari(), all(() => sb.from('emek_haqqi').select('ay,hesablanan,gelir_vergisi,dsmf_isci,issizlik_isci,tibbi_isci,dsmf_isveren,issizlik_isveren,tibbi_isveren').lte('ay', b).order('id')),
     all(() => sb.from('gomruk').select('nov,tarix,beyanname,edv,rusum,diger').lte('tarix', b).order('id')),
     all(() => sb.from('kontragentler').select('voen,nov').order('id')).then(l => new Map(l.map(k => [k.voen, k.nov]))), EVDB.hamisi().catch(() => []), MXDB.hamisi().catch(() => [])]);
@@ -7585,16 +7599,28 @@ async function defterQur(b) {
       const dt = nv === 'xidmet' ? '721.2' : nv === 'mal' ? '205' : '731.2';
       y(x.tarix, dt, '531', sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Alış'}: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə'); y(x.tarix, '241', '531', sgn * edv, `ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə'); }
     else { y(x.tarix, '211', '601', sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Satış'}: ${ad}, qaimə ${qNo(x)}`, 'Göndərilən qaimə'); y(x.tarix, '211', '521.1', sgn * edv, `Hesablanmış ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Göndərilən qaimə'); } });
-  // qaimə ödənişləri: bank hesabı göstərilməyibsə — "yolda olan pul köçürmələri" (222) vasitəsilə
-  od.forEach(o => { const x = qI.get(o.qaime_id), ad = qisaAd((x && x.kontragent) || o.kontragent || ''), pul = o.hesab_id ? hk(o.hesab_id) : '222';
-    if (o.istiqamet === 'gelen') y(o.tarix, '531', pul, num(o.mebleg), `Ödəniş: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi');
-    else y(o.tarix, pul, '211', num(o.mebleg), `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi'); });
-  // bank əməliyyatları
+  // qaimə ödənişləri. Bank çıxarışındakı təchizatçı/alıcı ödənişləri artıq birbaşa 531/211-ə yazılır (aşağıda),
+  // ona görə bankı göstərilməmiş qaimə ödənişinin həmin kontragentin bank ödənişləri ilə örtülən hissəsi təkrar yazılmır;
+  // örtülməyən hissə (pulun mənbəyi məlum deyil) əvvəlki kimi 222 vasitəsilə gedir.
   const MXB = (() => { try { return JSON.parse(A.mx_bank || '{}'); } catch (_) { return {}; } })();
-  const KAT = { 'Təchizatçıya ödəniş': '222', 'Alıcıdan daxilolma': '222', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
+  const HOV = { gelen: new Map(), geden: new Map() };
+  be.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (!v || MXB[x.id]) return;
+    const n = x.nov === 'Məxaric' && x.kateqoriya === 'Təchizatçıya ödəniş' ? 'gelen' : x.nov === 'Mədaxil' && x.kateqoriya === 'Alıcıdan daxilolma' ? 'geden' : null;
+    if (n) HOV[n].set(v, r2((HOV[n].get(v) || 0) + num(x.mebleg))); });
+  od.forEach(o => { const x = qI.get(o.qaime_id), ad = qisaAd((x && x.kontragent) || o.kontragent || ''), pul = o.hesab_id ? hk(o.hesab_id) : '222';
+    let m = num(o.mebleg);
+    if (!o.hesab_id && x && x.voen && HOV[o.istiqamet]) { const v = String(x.voen).replace(/\D/g, ''), hov = HOV[o.istiqamet].get(v) || 0, ort = Math.min(hov, m);
+      if (ort > 0) { HOV[o.istiqamet].set(v, r2(hov - ort)); m = r2(m - ort); } }
+    if (o.istiqamet === 'gelen') y(o.tarix, '531', pul, m, `Ödəniş: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi');
+    else y(o.tarix, pul, '211', m, `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi'); });
+  // bank əməliyyatları
+  const KAT = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
     'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
+  const BXB = (() => { try { return JSON.parse(A.bx_bank || '{}'); } catch (_) { return {}; } })();
   be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
-    if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank'); else y(x.tarix, k, pul, num(x.mebleg), mz, 'Bank'); });
+    const bx = bankXidmet(x, BXB);
+    if (bx) y(x.tarix, '731.1', pul, bx, `Bank xidmət haqqı — ${mz}`, 'Bank');
+    if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank'); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mz, 'Bank'); });
   // əmək haqqı (ayın sonu)
   eh.forEach(x => { const t = ayinSonu(x.ay), ay = ayAdi(x.ay);
     y(t, '721.1', '533', num(x.hesablanan), `Əmək haqqı hesablanıb — ${ay}`, 'Əmək haqqı');
@@ -7657,7 +7683,7 @@ async function pageMuhuc(params) {
       <tr><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Debet</th><th class="n">Kredit</th></tr></thead>
       <tbody>${D.map((x, i) => `<tr class="click" data-hk="${esc(x.k)}"><td class="nw"><b>${esc(x.k)}</b></td><td>${esc(hpAd(x.k))}</td><td class="n">${f(Math.max(0, x.ilk))}</td><td class="n">${f(Math.max(0, -x.ilk))}</td><td class="n">${f(x.d)}</td><td class="n">${f(x.kr)}</td><td class="n">${f(Math.max(0, x.son))}</td><td class="n">${f(Math.max(0, -x.son))}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td>Cəmi</td><td class="n">${fmt(T('ilkD'), 2)}</td><td class="n">${fmt(T('ilkK'), 2)}</td><td class="n">${fmt(T('d'), 2)}</td><td class="n">${fmt(T('kr'), 2)}</td><td class="n">${fmt(T('sonD'), 2)}</td><td class="n">${fmt(T('sonK'), 2)}</td></tr></tfoot></table></div>
-      ${Math.abs(T('sonD') - T('sonK')) > 0.05 ? '<div class="banner b-red-bg" style="margin-top:10px">Debet və kredit qalıqları bərabər deyil — bu, proqram xətasıdır, bizə bildirin.</div>' : ''}
+      ${!hq && Math.abs(T('sonD') - T('sonK')) > 0.05 ? '<div class="banner b-red-bg" style="margin-top:10px">Debet və kredit qalıqları bərabər deyil — bu, proqram xətasıdır, bizə bildirin.</div>' : ''}
       ${Math.abs(qal('222')) > 0.05 ? `<div class="banner b-amber-bg" style="margin-top:10px"><b>222 — Yolda olan pul köçürmələri</b> hesabında ${fmt(qal('222'), 2)} ₼ qalıq var: bank çıxarışındakı ödənişlərlə qaimələrə bağlanmış ödənişlər tam üst-üstə düşmür (və ya qaimə ödənişlərində bank hesabı seçilməyib). Fərqi tapmaq üçün hesaba basın.</div>` : ''}
       <p class="muted" style="font-size:12.5px;margin-top:8px">Hesaba basın — həmin hesab üzrə bütün yazılışlar açılacaq. Yazılışlar proqramdakı sənədlərdən avtomatik qurulur: qaimələr, ödənişlər, bank, əmək haqqı, gömrük, aylıq satış, maya dəyəri və əsas vəsaitlər. Gəlir və xərc hesabları hər ilin əvvəlində 343 hesabına bağlanır.</p>`;
     $$('[data-hk]').forEach(tr => tr.onclick = () => hesabKart(tr.dataset.hk, Y, a, b));
