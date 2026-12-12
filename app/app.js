@@ -2928,7 +2928,7 @@ function gomrukForm(nov, r) {
 }
 
 /* ---------- Bank hesabları ---------- */
-const BANK_KAT = ['Alıcıdan daxilolma', 'Təchizatçıya ödəniş', 'Vergi ödənişi', 'Əmək haqqı', 'DSMF / sığorta', 'Kredit / borc', 'Təsisçi', 'Kassadan mədaxil', 'Bank xərci', 'Kredit faizi', 'Hesablar arası', 'Digər xərc', 'Digər gəlir'];
+const BANK_KAT = ['POS satışı', 'Alıcıdan daxilolma', 'Təchizatçıya ödəniş', 'Vergi ödənişi', 'Əmək haqqı', 'DSMF / sığorta', 'Kredit / borc', 'Təsisçi', 'Kassadan mədaxil', 'Bank xərci', 'Kredit faizi', 'Hesablar arası', 'Digər xərc', 'Digər gəlir'];
 async function pageBank(params) {
   const w = canWrite(), dep = params.get('dep') === '1';
   shell(dep ? 'depozit' : 'bank', dep ? 'ƏDV depozit' : 'Bank və kassa', '', `${w ? `<button class="btn" id="bidx">${ico('up')}Import</button><button class="btn" id="bhyeni">${ico('plus')}Yeni hesab</button>${dep ? '' : '<button class="btn" id="bkassa">+ Kassa</button>'}<button class="btn primary" id="byeni">${ico('plus')}Əməliyyat</button>` : ''}`);
@@ -3263,7 +3263,7 @@ async function bankEmForm(e, hesabId) {
     $$('option', f.kh).forEach(o => { o.hidden = o.value && +o.value === +f.h.value; });
     if (ac && !f.kh.value && k === 'Kassadan mədaxil') { const ks = bh.find(h => /^Kassa/.test(h.bank) && h.id !== +f.h.value); if (ks) f.kh.value = ks.id; } };
   // kateqoriya istiqaməti özü seçir (sonra əl ilə dəyişmək olar)
-  const KAT_NOV = { 'Alıcıdan daxilolma': 'Mədaxil', 'Kassadan mədaxil': 'Mədaxil', 'Digər gəlir': 'Mədaxil', 'Təchizatçıya ödəniş': 'Məxaric', 'Vergi ödənişi': 'Məxaric', 'Əmək haqqı': 'Məxaric', 'DSMF / sığorta': 'Məxaric', 'Bank xərci': 'Məxaric', 'Kredit faizi': 'Məxaric', 'Digər xərc': 'Məxaric' };
+  const KAT_NOV = { 'POS satışı': 'Mədaxil', 'Alıcıdan daxilolma': 'Mədaxil', 'Kassadan mədaxil': 'Mədaxil', 'Digər gəlir': 'Mədaxil', 'Təchizatçıya ödəniş': 'Məxaric', 'Vergi ödənişi': 'Məxaric', 'Əmək haqqı': 'Məxaric', 'DSMF / sığorta': 'Məxaric', 'Bank xərci': 'Məxaric', 'Kredit faizi': 'Məxaric', 'Digər xərc': 'Məxaric' };
   f.k.addEventListener('change', () => { if (KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]); koc(); yzGoster(); });
   f.h.addEventListener('change', koc);
   if (!e && KAT_NOV[f.k.value]) novSec(KAT_NOV[f.k.value]);
@@ -3394,7 +3394,7 @@ function bankIdxal(hesabId, bh) {
         else if (nov === 'Məxaric' && /KREDIT\s*ODENI|KREDİT\s*ÖDƏNİ/i.test(T)) kat = /%|faiz/i.test(kontr || '') ? 'Kredit faizi' : 'Kredit / borc';   // Azər-Türk: kredit ödənişi əsas borc / faiz sətirlərinə bölünür
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
-        else if (/KAPITAL BANK/i.test(kontr || '') && nov === 'Mədaxil') kat = 'Kassadan mədaxil';
+        else if (nov === 'Mədaxil' && posMi({ kontragent: kontr, teyinat: tey })) kat = 'POS satışı';
         else if (edvOd || esasOd) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         else if (voen && voen !== voenOz && qm.some(x => x.voen === voen && x.istiqamet === (nov === 'Məxaric' ? 'gelen' : 'geden'))) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         // --- qaiməyə bağlama
@@ -3555,10 +3555,11 @@ async function pageSahibkarMdss(params) {
   // qaimələrdən (gedən) və kassadan (kassa hesablarına mədaxil, köçürmələrsiz) aylıq satış
   const [Q, BH, BE] = await Promise.all([q(sb.from('qaimeler').select('tarix,esas,edv,edvsiz,status,qaytarma').eq('istiqamet', 'geden').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => []),
     q(sb.from('bank_hesablari').select('id,bank')).catch(() => []),
-    q(sb.from('bank_emeliyyatlari').select('hesab_id,tarix,nov,mebleg,kateqoriya').eq('nov', 'Mədaxil').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => [])]);
+    q(sb.from('bank_emeliyyatlari').select('hesab_id,tarix,nov,mebleg,kateqoriya,kontragent,teyinat,sened').eq('nov', 'Mədaxil').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => [])]);
   const kassaH = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), QS = {}, KS = {};
   Q.filter(x => !LEGV_RE.test(x.status || '')).forEach(x => { const k = String(x.tarix).slice(0, 7); QS[k] = r2((QS[k] || 0) + (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz))); });
-  BE.filter(x => kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi'].includes(x.kateqoriya)).forEach(x => { const k = String(x.tarix).slice(0, 7); KS[k] = r2((KS[k] || 0) + num(x.mebleg)); });
+  const posX = x => x.kateqoriya === 'POS satışı' || (x.kateqoriya === 'Kassadan mədaxil' && !/^koc:/.test(x.sened || '') && posMi(x));
+  BE.filter(x => (kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi', 'POS satışı'].includes(x.kateqoriya)) || (!kassaH.has(x.hesab_id) && posX(x))).forEach(x => { const k = String(x.tarix).slice(0, 7); KS[k] = r2((KS[k] || 0) + num(x.mebleg)); });
   const setir = aylar.map(a => {
     const el = A['mdss_gelir_' + a.slice(0, 7)], gelir = num(el), ea = A['satis_azad_' + a.slice(0, 7)], azad = num(ea);
     const edv18 = sade ? 0 : r2(gelir * 18 / 118), edv = sade ? r2((gelir + azad) * sadeDerece(A) / 100) : r2(edv18 * rent / 100);
@@ -3567,7 +3568,7 @@ async function pageSahibkarMdss(params) {
   });
   const cem = f => r2(setir.reduce((s, x) => s + num(x[f]), 0));
   const kodu = (k, s) => `<div class="muted" style="font-weight:400;font-size:11px">kod ${k} · səviyyə ${s}</div>`;
-  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimələrdən</th><th class="n">Kassadan</th><th class="n">${sade ? 'Satış' : 'ƏDV-li satış'}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV (18%)</th>'}<th class="n">${sade ? 'Digər gəlir (satışdankənar)' : 'ƏDV-dən azad / cəlb edilməyən'}</th>
+  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimələrdən</th><th class="n">Kassa + POS</th><th class="n">${sade ? 'Satış' : 'ƏDV-li satış'}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV (18%)</th>'}<th class="n">${sade ? 'Digər gəlir (satışdankənar)' : 'ƏDV-dən azad / cəlb edilməyən'}</th>
       <th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>
       ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}<th class="n">Cəmi</th></tr></thead>
       <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n muted">${x.qs ? fmt(x.qs, 2) : ''}</td><td class="n muted">${x.ks ? fmt(x.ks, 2) : ''}</td>
@@ -7550,6 +7551,8 @@ const HP = Object.fromEntries([...HP_TAM.filter(x => x[0].length === 3), ['226',
 // Sosial (DSMF / sığorta) ödənişlərində bank çıxan məbləğə xidmət haqqını da qatır: adətən 0,40 ₼, böyük məbləğdə çox ola bilər —
 // həmin əməliyyatın pəncərəsində dəqiq məbləğ yazılır (bx_bank). 0 yazılsa, bölünmür.
 const BX_MIN = 0.40;
+// POS terminal satışlarının bankdan gələn məbləği (ekvayer bank — məs. Kapital Bank, ya da təyinatda POS/terminal)
+const posMi = x => /KAPITAL BANK|\bPOS\b|TERMINAL|EKVAYR|ACQUIR/i.test(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`);
 // bank əməliyyatının kontragent VÖEN-i: sahə boşdursa, kontragent adının və ya təyinatın içindəki 10 rəqəmli VÖEN
 const bankVoen = x => { const v = String((x && x.voen) || '').replace(/\D/g, ''); if (v) return v;
   const m = /(?<!\d)(\d{10})(?!\d)/.exec(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`); return m ? m[1] : ''; };
@@ -7559,7 +7562,7 @@ function bankXidmet(x, BXB) {
   return v > 0 && v < num(x.mebleg) ? r2(v) : 0;
 }
 const BANK_KAT_HESAB = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
-  'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
+  'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222' };
 const HP_ALT = { '545.1': 'Təsisçi (sahibkar) ilə hesablaşmalar', '521.1': 'ƏDV', '521.2': 'Ödəmə mənbəyində gəlir vergisi', '521.3': 'Gömrük ödənişləri', '721.1': 'Əmək haqqı və sosial ayırmalar', '721.2': 'Xidmət xərcləri', '721.3': 'Amortizasiya', '731.1': 'Bank xidmətləri', '731.2': 'Növü təyin olunmamış qaimələr' };
 let HP_IST = {};   // istifadəçinin yarımhesabları (ayarlar: hp_alt) — {kod: ad}
 const hpYukle = j => { try { HP_IST = JSON.parse(j || '{}') || {}; } catch (_) { HP_IST = {}; } };
@@ -7585,10 +7588,10 @@ async function defterQur(b) {
   const [qm, od, be, bh, eh, gm, KN, EV, MX] = await Promise.all([
     all(() => sb.from('qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,nov,qeyd,qaytarma,ilkin').lte('tarix', b).order('tarix').order('id')),
     all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,hesab_id,kontragent').lte('tarix', b).order('id')),
-    all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,voen,kontragent,teyinat').lte('tarix', b).order('id')),
+    all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,voen,kontragent,teyinat,sened').lte('tarix', b).order('id')),
     bankHesablari(), all(() => sb.from('emek_haqqi').select('ay,hesablanan,gelir_vergisi,dsmf_isci,issizlik_isci,tibbi_isci,dsmf_isveren,issizlik_isveren,tibbi_isveren').lte('ay', b).order('id')),
     all(() => sb.from('gomruk').select('nov,tarix,beyanname,edv,rusum,diger').lte('tarix', b).order('id')),
-    all(() => sb.from('kontragentler').select('voen,nov').order('id')).then(l => new Map(l.map(k => [k.voen, k.nov]))), EVDB.hamisi().catch(() => []), MXDB.hamisi().catch(() => [])]);
+    all(() => sb.from('kontragentler').select('voen,nov,ad,hesab').order('id')).then(l => { const m = new Map(l.map(k => [k.voen, k.nov])); m.L = l; return m; }), EVDB.hamisi().catch(() => []), MXDB.hamisi().catch(() => [])]);
   const Y = []; const y = (t, dt, kt, m, mz, mn, v) => { m = r2(m); if (Math.abs(m) < 0.005 || !t || t > b) return; if (m < 0) { [dt, kt] = [kt, dt]; m = -m; } Y.push({ t, dt, kt, m, mz, mn, v: v ? String(v).replace(/\D/g, '') : '' }); };
   hpBankYukle(bh); const hk = bankHk;
   const qNo = x => [x.seriya, x.nomre].filter(Boolean).join(' ');
@@ -7607,8 +7610,18 @@ async function defterQur(b) {
   // örtülməyən hissə (pulun mənbəyi məlum deyil) əvvəlki kimi 222 vasitəsilə gedir.
   const MXB = (() => { try { return JSON.parse(A.mx_bank || '{}'); } catch (_) { return {}; } })();
   const HOV = { gelen: new Map(), geden: new Map() };
+  // VÖEN-i olmayan bank əməliyyatı: kontragent kartındakı IBAN-a, sonra adına görə kontragent tapılır
+  const adN = t => String(t || '').toUpperCase().replace(/İ/g, 'I').replace(/["'«»“”]/g, ' ').replace(/\b(MMC|MƏHDUD MƏSULIYYƏTLI CƏMIYYƏTI|ASC|QSC|LTD|LLC|FIRMASI)\b/g, ' ').replace(/[^A-ZƏÖÜĞÇŞ0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const KIB = new Map(), KAD = [];
+  (KN.L || []).forEach(k => { const v = String(k.voen || '').replace(/\D/g, ''); if (!v) return; const ib = String(k.hesab || '').replace(/\s/g, '').toUpperCase(); if (/^AZ\d\d/.test(ib) && !/CTRE/.test(ib)) KIB.set(ib, v);
+    const n = adN(k.ad); if (n.length >= 5) KAD.push([n, v]); });
+  qm.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''), n = adN(x.kontragent); if (v && n.length >= 5 && !KAD.some(z => z[1] === v)) KAD.push([n, v]); });
+  const BVC = new Map(), bVoen = x => { if (BVC.has(x.id)) return BVC.get(x.id); let v = bankVoen(x);
+    if (!v) { const t = `${x.kontragent || ''} ${x.teyinat || ''}`, ib = (t.toUpperCase().replace(/\s/g, '').match(/AZ\d\d[A-Z]{4}\d{20}/g) || []).find(z => KIB.has(z)); if (ib) v = KIB.get(ib); }
+    if (!v) { const n = adN(x.kontragent); if (n.length >= 5) { const z = KAD.filter(([a]) => n.includes(a) || a.includes(n)); if (new Set(z.map(q_ => q_[1])).size === 1) v = z[0][1]; } }
+    BVC.set(x.id, v); return v; };
   const HOV0 = { gelen: 0, geden: 0 };   // VÖEN-i tapılmayan bank ödənişləri — qalan hesabsız ödənişləri ümumi məbləğlə örtür
-  be.forEach(x => { if (MXB[x.id]) return; const v = bankVoen(x);
+  be.forEach(x => { if (MXB[x.id]) return; const v = bVoen(x);
     const n = x.nov === 'Məxaric' && x.kateqoriya === 'Təchizatçıya ödəniş' ? 'gelen' : x.nov === 'Mədaxil' && x.kateqoriya === 'Alıcıdan daxilolma' ? 'geden' : null;
     if (!n) return; if (v) HOV[n].set(v, r2((HOV[n].get(v) || 0) + num(x.mebleg))); else HOV0[n] = r2(HOV0[n] + num(x.mebleg)); });
   od.forEach(o => { const x = qI.get(o.qaime_id), ad = qisaAd((x && x.kontragent) || o.kontragent || ''), pul = o.hesab_id ? hk(o.hesab_id) : '222';
@@ -7620,12 +7633,15 @@ async function defterQur(b) {
     else y(o.tarix, pul, '211', m, `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : ''); });
   // bank əməliyyatları
   const KAT = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
-    'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611' };
+    'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222' };
   const BXB = (() => { try { return JSON.parse(A.bx_bank || '{}'); } catch (_) { return {}; } })();
   be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
     const bx = bankXidmet(x, BXB);
+    if (!MXB[x.id] && x.nov === 'Mədaxil' && (x.kateqoriya === 'POS satışı' || (x.kateqoriya === 'Kassadan mədaxil' && !/^koc:/.test(x.sened || '') && posMi(x)))) {
+      y(x.tarix, '222', '601', num(x.mebleg), `POS terminal satışı${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`, 'Bank');
+      y(x.tarix, pul, '222', num(x.mebleg), `POS satışının banka daxil olması${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank'); return; }
     if (bx) y(x.tarix, '731.1', pul, bx, `Bank xidmət haqqı — ${mz}`, 'Bank');
-    if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank', bankVoen(x)); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mz, 'Bank', bankVoen(x)); });
+    if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank', bVoen(x)); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mz, 'Bank', bVoen(x)); });
   // əmək haqqı (ayın sonu)
   eh.forEach(x => { const t = ayinSonu(x.ay), ay = ayAdi(x.ay);
     y(t, '721.1', '533', num(x.hesablanan), `Əmək haqqı hesablanıb — ${ay}`, 'Əmək haqqı');
@@ -7702,13 +7718,16 @@ async function pageMuhuc(params) {
       if (e.v && !ad.has(e.v)) { const m_ = /:\s*([^,—]+)/.exec(e.mz || ''); if (m_) ad.set(e.v, m_[1].trim()); } });
     const KL = [...KV.entries()].map(([v, o]) => ({ v, ...o, son: r2(o.ilk + o.d - o.k) })).filter(o => Math.abs(o.son) > 0.004 || o.d || o.k).sort((p_, q_) => Math.abs(q_.son) - Math.abs(p_.son));
     const kvGoster = KL.length > 1 || (KL[0] && KL[0].v !== '—');
+    // kontragent kodları (A… — alıcı, 211; S… — satıcı, 531)
+    const KOD = new Map(); if (kvGoster) { const [kl, kk] = await Promise.all([all(() => sb.from('kontragentler').select('id,voen,ad').order('id')).catch(() => []), KK.hamisi().catch(() => new Map())]);
+      kl.forEach(k => { const e = kk.get(k.id) || {}, v = String(k.voen || '').replace(/\D/g, ''); KOD.set(v, hq.startsWith('531') ? e.kod_s || KK.kodlar(e) : hq.startsWith('211') ? e.kod_a || KK.kodlar(e) : KK.kodlar(e)); if (k.ad) ad.set(v, k.ad); }); }
     $('#page').innerHTML = `${firma}<div class="card" style="padding:12px 16px;margin-bottom:12px" data-temiz><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input class="in" id="muh" type="search" placeholder="Hesab kodu, məs. 531" value="${esc(hq)}" style="width:180px"><button class="btn primary" id="muhb">${ico('search')}Yoxla</button>
         ${hq ? `<span style="margin-left:8px"><b>${esc(hq)}</b> — ${esc(hpAd(hq) || '')}</span>` : '<span class="muted">Hesab kodunu yazın — həmin hesabın (və alt hesablarının) bütün yazılışları çıxacaq</span>'}</div>
       ${hq ? `<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px"><div>Dövrün əvvəlinə qalıq: <b>${fmt(hIlk, 2)}</b></div><div>Debet: <b>${fmt(hD, 2)}</b></div><div>Kredit: <b>${fmt(hK, 2)}</b></div><div>Son qalıq: <b>${fmt(son, 2)}</b> <span class="muted">${son > 0.004 ? '(debet)' : son < -0.004 ? '(kredit)' : ''}</span></div></div>` : ''}</div>
-      ${hq && kvGoster ? `<h3 style="margin:14px 0 8px">Kontragentlər üzrə</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kontragent</th><th>VÖEN</th><th class="n">Əvvələ qalıq</th><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Son qalıq</th></tr></thead>
-        <tbody>${KL.map(o => `<tr class="click" data-kv="${esc(o.v)}"><td>${esc(ad.get(o.v) || (o.v === '—' ? 'VÖEN-siz yazılışlar' : ''))}</td><td class="muted">${esc(o.v)}</td><td class="n">${fmt(o.ilk, 2)}</td><td class="n">${fmt(o.d, 2)}</td><td class="n">${fmt(o.k, 2)}</td><td class="n"><b>${fmt(o.son, 2)}</b></td></tr>`).join('')}</tbody>
-        <tfoot><tr><td>${KL.length}</td><td></td><td class="n">${fmt(KL.reduce((s_, o) => s_ + o.ilk, 0), 2)}</td><td class="n">${fmt(hD, 2)}</td><td class="n">${fmt(hK, 2)}</td><td class="n">${fmt(son, 2)}</td></tr></tfoot></table></div>` : ''}
+      ${hq && kvGoster ? `<h3 style="margin:14px 0 8px">Kontragentlər üzrə</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>Kontragent</th><th>VÖEN</th><th class="n">Əvvələ qalıq</th><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Son qalıq</th></tr></thead>
+        <tbody>${KL.map(o => `<tr class="click" data-kv="${esc(o.v)}"><td class="nw"><b>${esc(KOD.get(o.v) || '')}</b></td><td>${esc(ad.get(o.v) || (o.v === '—' ? 'VÖEN-siz yazılışlar' : ''))}</td><td class="muted">${esc(o.v)}</td><td class="n">${fmt(o.ilk, 2)}</td><td class="n">${fmt(o.d, 2)}</td><td class="n">${fmt(o.k, 2)}</td><td class="n"><b>${fmt(o.son, 2)}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td>${KL.length}</td><td></td><td class="n">${fmt(KL.reduce((s_, o) => s_ + o.ilk, 0), 2)}</td><td class="n">${fmt(hD, 2)}</td><td class="n">${fmt(hK, 2)}</td><td class="n">${fmt(son, 2)}</td></tr></tfoot></table></div>` : ''}
       ${hq ? `<h3 style="margin:14px 0 8px" id="hyb">Yazılışlar</h3><div class="tbl-wrap"><table class="t" id="hyt"><thead><tr><th>Tarix</th><th>Debet</th><th>Kredit</th><th class="n">Məbləğ</th><th>Məzmun</th><th>Mənbə</th></tr></thead>
         <tbody>${L.map(e => `<tr data-v="${esc(e.v || '—')}"><td class="nw">${fd(e.t)}</td><td class="nw" title="${esc(hpAd(e.dt))}">${hUy(e.dt) ? `<b>${esc(e.dt)}</b>` : esc(e.dt)}</td><td class="nw" title="${esc(hpAd(e.kt))}">${hUy(e.kt) ? `<b>${esc(e.kt)}</b>` : esc(e.kt)}</td><td class="n">${fmt(e.m, 2)}</td><td>${esc(e.mz)}</td><td class="muted">${esc(e.mn)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
     const hGo = () => { const v = $('#muh').value.trim(); const p = new URLSearchParams(params); if (v) p.set('h', v); else p.delete('h'); location.hash = '#/muhuc?' + p; };
