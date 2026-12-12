@@ -7550,6 +7550,9 @@ const HP = Object.fromEntries([...HP_TAM.filter(x => x[0].length === 3), ['226',
 // Sosial (DSMF / sığorta) ödənişlərində bank çıxan məbləğə xidmət haqqını da qatır: adətən 0,40 ₼, böyük məbləğdə çox ola bilər —
 // həmin əməliyyatın pəncərəsində dəqiq məbləğ yazılır (bx_bank). 0 yazılsa, bölünmür.
 const BX_MIN = 0.40;
+// bank əməliyyatının kontragent VÖEN-i: sahə boşdursa, kontragent adının və ya təyinatın içindəki 10 rəqəmli VÖEN
+const bankVoen = x => { const v = String((x && x.voen) || '').replace(/\D/g, ''); if (v) return v;
+  const m = /(?<!\d)(\d{10})(?!\d)/.exec(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`); return m ? m[1] : ''; };
 function bankXidmet(x, BXB) {
   if (!x || x.nov !== 'Məxaric' || x.kateqoriya !== 'DSMF / sığorta') return 0;
   const v = BXB && BXB[x.id] != null ? num(BXB[x.id]) : BX_MIN;
@@ -7604,13 +7607,15 @@ async function defterQur(b) {
   // örtülməyən hissə (pulun mənbəyi məlum deyil) əvvəlki kimi 222 vasitəsilə gedir.
   const MXB = (() => { try { return JSON.parse(A.mx_bank || '{}'); } catch (_) { return {}; } })();
   const HOV = { gelen: new Map(), geden: new Map() };
-  be.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (!v || MXB[x.id]) return;
+  const HOV0 = { gelen: 0, geden: 0 };   // VÖEN-i tapılmayan bank ödənişləri — qalan hesabsız ödənişləri ümumi məbləğlə örtür
+  be.forEach(x => { if (MXB[x.id]) return; const v = bankVoen(x);
     const n = x.nov === 'Məxaric' && x.kateqoriya === 'Təchizatçıya ödəniş' ? 'gelen' : x.nov === 'Mədaxil' && x.kateqoriya === 'Alıcıdan daxilolma' ? 'geden' : null;
-    if (n) HOV[n].set(v, r2((HOV[n].get(v) || 0) + num(x.mebleg))); });
+    if (!n) return; if (v) HOV[n].set(v, r2((HOV[n].get(v) || 0) + num(x.mebleg))); else HOV0[n] = r2(HOV0[n] + num(x.mebleg)); });
   od.forEach(o => { const x = qI.get(o.qaime_id), ad = qisaAd((x && x.kontragent) || o.kontragent || ''), pul = o.hesab_id ? hk(o.hesab_id) : '222';
     let m = num(o.mebleg);
     if (!o.hesab_id && x && x.voen && HOV[o.istiqamet]) { const v = String(x.voen).replace(/\D/g, ''), hov = HOV[o.istiqamet].get(v) || 0, ort = Math.min(hov, m);
       if (ort > 0) { HOV[o.istiqamet].set(v, r2(hov - ort)); m = r2(m - ort); } }
+    if (!o.hesab_id && m > 0 && HOV0[o.istiqamet] > 0) { const ort = Math.min(HOV0[o.istiqamet], m); HOV0[o.istiqamet] = r2(HOV0[o.istiqamet] - ort); m = r2(m - ort); }
     if (o.istiqamet === 'gelen') y(o.tarix, '531', pul, m, `Ödəniş: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : '');
     else y(o.tarix, pul, '211', m, `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : ''); });
   // bank əməliyyatları
@@ -7620,7 +7625,7 @@ async function defterQur(b) {
   be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
     const bx = bankXidmet(x, BXB);
     if (bx) y(x.tarix, '731.1', pul, bx, `Bank xidmət haqqı — ${mz}`, 'Bank');
-    if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank', x.voen); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mz, 'Bank', x.voen); });
+    if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mz, 'Bank', bankVoen(x)); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mz, 'Bank', bankVoen(x)); });
   // əmək haqqı (ayın sonu)
   eh.forEach(x => { const t = ayinSonu(x.ay), ay = ayAdi(x.ay);
     y(t, '721.1', '533', num(x.hesablanan), `Əmək haqqı hesablanıb — ${ay}`, 'Əmək haqqı');
