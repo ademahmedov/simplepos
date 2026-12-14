@@ -1753,3 +1753,8 @@ body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
   #km-nisan *{min-width:0}
   #km-nisan [data-kmhal]{font-size:18px!important;padding:2px 10px!important}
 }
+#m-dok{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#m-dok .m-dok-b{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;box-shadow:0 6px 20px rgba(0,0,0,.15);cursor:pointer;font:inherit;font-size:13.5px;max-width:280px}
+#m-dok .m-dok-b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#m-dok .m-dok-b b{color:var(--muted,#888);font-weight:400;padding:0 2px}
+@media (max-width:700px){#m-dok{right:10px;bottom:74px}}

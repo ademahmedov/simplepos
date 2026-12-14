@@ -167,7 +167,7 @@ const ico = k => `<svg class="ico" viewBox="0 0 24 24" fill="currentColor">${ICO
 function modal(title, body, foot, wide) {
   const root = $('#modal-root');
   root.innerHTML = `<div class="overlay"><div class="modal ${wide ? 'wide' : ''}">
-    <div class="mh"><h3>${title}</h3><button class="x" data-close>×</button></div>
+    <div class="mh"><h3>${title}</h3><span style="display:flex;gap:2px"><button class="x" data-kicilt title="Kiçilt — iş davam edir, aşağı sağdan yenidən açılır">–</button><button class="x" data-close>×</button></span></div>
     <div class="mb">${body}</div>${foot ? `<div class="mf">${foot}</div>` : ''}</div></div>`;
   const ov = $('.overlay', root);
   temizle(true); document.body.classList.add('modal-acik');
@@ -175,7 +175,22 @@ function modal(title, body, foot, wide) {
   $$('.mb table', root).forEach(t => { if (t.closest('.tbl-wrap,.m-tbl')) return; const r = t.rows[0]; if (r && r.cells.length <= 2) t.classList.add('kv'); const w = document.createElement('div'); w.className = 'm-tbl'; t.parentNode.insertBefore(w, t); w.appendChild(t); });
   ov.addEventListener('mousedown', e => { if (e.target === ov) modalBagla(); });
   $$('[data-close]', root).forEach(b => b.onclick = modalBagla);
+  $$('[data-kicilt]', root).forEach(b => b.onclick = () => modalKicilt());
   return $('.modal', root);
+}
+// Pəncərəni kiçiltmək: forma (və içindəki iş) olduğu kimi saxlanır, aşağı sağ küncdə düymə qalır; başqa pəncərə açmaq olur
+function modalKicilt() {
+  const root = $('#modal-root'), ov = $('.overlay', root); if (!ov) return;
+  let dok = document.getElementById('m-dok'); if (!dok) { dok = document.createElement('div'); dok.id = 'm-dok'; document.body.appendChild(dok); }
+  const ad = ($('.mh h3', ov) || {}).textContent || 'Pəncərə';
+  ov.style.display = 'none'; ov.classList.add('kicik'); dok.appendChild(ov);
+  const b = document.createElement('button'); b.className = 'm-dok-b'; b.innerHTML = `<span>${esc(ad)}</span><b title="Bağla">×</b>`; dok.appendChild(b); ov._dok = b;
+  b.onclick = e => { if (e.target.tagName === 'B') { ov.remove(); b.remove(); return; } modalBoyut(ov); };
+  root.innerHTML = ''; document.body.classList.remove('modal-acik'); temizle(true);
+}
+function modalBoyut(ov) {
+  const root = $('#modal-root'); if ($('.overlay', root)) modalKicilt();
+  if (ov._dok) ov._dok.remove(); ov.style.display = ''; ov.classList.remove('kicik'); root.appendChild(ov); document.body.classList.add('modal-acik');
 }
 // Sayt daxilində təsdiq / sual pəncərəsi (brauzerin confirm/prompt əvəzinə)
 function sorus(msg, o = {}) {
