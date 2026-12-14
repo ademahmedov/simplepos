@@ -7606,7 +7606,9 @@ function posKom(x, PKB) {
   const k = posKomTeyinat(x.teyinat); return k > 0 && k < num(x.mebleg) ? { k: r2(k), c: true } : { k: 0, c: true };
 }
 const posMi = x => { const k = String((x && x.kontragent) || ''), t = String((x && x.teyinat) || '');
-  return /POS[- ]?TERMINAL|\bPOS\b|EKVAYR|ACQUIR|ANI\s?PAY/i.test(`${k} ${t}`) || /MILLION SYSTEM/i.test(k) || /^MILLION\s+MAL/i.test(t.trim()); };
+  // AniPay ani ödəniş sistemidir: kontragent şirkətdirsə (məs. "NN RESIDENCE LLC") — bu alıcının köçürməsidir, POS deyil
+  const sirket = /\b(LLC|MMC|ASC|QSC|LTD|CƏMİYYƏT|CEMIYYET)\b/i.test(k);
+  return /POS[- ]?TERMINAL|\bPOS\b|EKVAYR|ACQUIR/i.test(`${k} ${t}`) || (!sirket && /ANI\s?PAY/i.test(`${k} ${t}`)) || /MILLION SYSTEM/i.test(k) || /^MILLION\s+MAL/i.test(t.trim()); };
 // bank əməliyyatının kontragent VÖEN-i: sahə boşdursa, kontragent adının və ya təyinatın içindəki 10 rəqəmli VÖEN
 const bankVoen = x => { const v = String((x && x.voen) || '').replace(/\D/g, ''); if (v) return v;
   const m = /(?<!\d)(\d{10})(?!\d)/.exec(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`); return m ? m[1] : ''; };

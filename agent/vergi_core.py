@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.8'
+VERSIYA = '1.8.9'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -482,15 +482,18 @@ class Vergi:
     def _qaime_siyahi(self, yol, a, b, irəli=None, xam=False):
         f = lambda s: datetime.date.fromisoformat(s)
         A = f(a).strftime('%d-%m-%Y 00:00'); B = (f(b) + datetime.timedelta(days=1)).strftime('%d-%m-%Y 00:00')
-        statuslar = STATUS_HAMISI; L = []; off = 0
+        statuslar = STATUS_HAMISI; L = []; off = 0; novler = None   # None — bütün növlər (avans, ixrac və s. də)
         while True:
             self.yenile()
             body = {'sortBy': 'creationDate', 'sortAsc': True, 'statuses': statuslar, 'types': ['current', 'corrected'],
-                    'kinds': ['defaultInvoice', 'agent'], 'serialNumber': None, 'senderTin': None, 'senderName': None,
+                    'kinds': novler, 'serialNumber': None, 'senderTin': None, 'senderName': None,
                     'productName': None, 'productCode': None, 'receiverTin': None, 'receiverName': None,
                     'creationDateFrom': A, 'creationDateTo': B, 'amountFrom': None, 'amountTo': None,
                     'offset': off, 'maxCount': 50, 'actionOwner': None}
             kod, hd, j = self.h.sorgu('POST', '/api/po/invoice/public/v2/invoice/' + yol, body, self._bh())
+            if kod == 400 and novler is None and off == 0:
+                self.log('Bütün qaimə növləri süzgəci qəbul olunmadı, standart növlərlə davam edilir')
+                novler = ['defaultInvoice', 'agent']; continue
             if kod == 400 and statuslar is STATUS_HAMISI and off == 0:
                 self.log('Geniş status süzgəci qəbul olunmadı, saytın standart süzgəci ilə davam edilir')
                 statuslar = STATUS_SAYT; continue
