@@ -7827,8 +7827,7 @@ async function pageMuhuc(params) {
       kl.forEach(k => { const e = kk.get(k.id) || {}, v = String(k.voen || '').replace(/\D/g, ''); KOD.set(v, hq.startsWith('531') ? e.kod_s || KK.kodlar(e) : hq.startsWith('211') ? e.kod_a || KK.kodlar(e) : KK.kodlar(e)); if (k.ad) ad.set(v, k.ad); }); }
     $('#page').innerHTML = `${firma}<div class="card" style="padding:12px 16px;margin-bottom:12px" data-temiz><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input class="in" id="muh" type="search" placeholder="Hesab kodu, məs. 531" value="${esc(hq)}" style="width:180px"><button class="btn primary" id="muhb">${ico('search')}Yoxla</button>
-        ${hq && altlar.length ? `<select class="in" id="muah" style="width:auto;max-width:260px" title="Alt hesab"><option value="">Bütün alt hesablar</option>${altlar.map(k => `<option value="${esc(k)}" ${k === ah ? 'selected' : ''}>${esc(k)} — ${esc(hpAd(k) || '')}</option>`).join('')}</select>` : ''}
-        ${hq && kvGoster ? `<select class="in" id="mukv" style="width:auto;max-width:340px" title="Kontragent"><option value="">Bütün kontragentlər</option>${[...KL].sort((p_, q_) => String(KOD.get(p_.v) || 'ZZ' + (ad.get(p_.v) || '')).localeCompare(String(KOD.get(q_.v) || 'ZZ' + (ad.get(q_.v) || '')), 'az', { numeric: true })).map(o => `<option value="${esc(o.v)}" ${o.v === kvq ? 'selected' : ''}>${esc([KOD.get(o.v), qisaAd(ad.get(o.v) || (o.v === '—' ? 'VÖEN-siz' : o.v))].filter(Boolean).join(' · '))}</option>`).join('')}</select>` : ''}
+        <select class="in" id="muq" style="width:auto;min-width:240px;max-width:380px" title="Qruplaşma: alt hesab və ya kontragent"></select>
         ${hq ? `<span style="margin-left:8px"><b>${esc(hq)}</b> — ${esc(hpAd(hq) || '')}</span>` : '<span class="muted">Hesab kodunu yazın — həmin hesabın (və alt hesablarının) bütün yazılışları çıxacaq</span>'}</div>
       ${hq ? `<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px"><div>Dövrün əvvəlinə qalıq: <b>${fmt(hIlk, 2)}</b></div><div>Debet: <b>${fmt(hD, 2)}</b></div><div>Kredit: <b>${fmt(hK, 2)}</b></div><div>Son qalıq: <b>${fmt(son, 2)}</b> <span class="muted">${son > 0.004 ? '(debet)' : son < -0.004 ? '(kredit)' : ''}</span></div></div>` : ''}</div>
       ${hq && kvGoster ? `<h3 style="margin:14px 0 8px">Kontragentlər üzrə</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>Kontragent</th><th>VÖEN</th><th class="n">Əvvələ qalıq</th><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Son qalıq</th></tr></thead>
@@ -7839,7 +7838,23 @@ async function pageMuhuc(params) {
     const hGo = () => { const v = $('#muh').value.trim(); const p = new URLSearchParams(params); p.delete('ah'); p.delete('kv'); if (v) p.set('h', v); else p.delete('h'); location.hash = '#/muhuc?' + p; };
     $('#muhb').onclick = hGo; $('#muh').onkeydown = e => { if (e.key === 'Enter') hGo(); }; if (!hq) $('#muh').focus();
     const sec_ = (k, val) => { const p = new URLSearchParams(params); if (val) p.set(k, val); else p.delete(k); location.hash = '#/muhuc?' + p; };
-    if ($('#muah')) $('#muah').onchange = e => sec_('ah', e.target.value); if ($('#mukv')) $('#mukv').onchange = e => sec_('kv', e.target.value);
+    // ikinci xana: birinci xanada yazılan hesabın alt hesabları və kontragentləri (yazdıqca dərhal yenilənir)
+    const KADM = new Map(ad); let kodM = KOD;
+    const qOpt = h => { h = String(h || '').trim(); if (!h) return '<option value="">— əvvəl hesab yazın —</option>';
+      const u = k => String(k) === h || String(k).startsWith(h + '.'), E = Y.filter(e => e.t <= b && (u(e.dt) || u(e.kt)));
+      const alt = [...new Set(E.flatMap(e => [e.dt, e.kt]).filter(k => u(k) && String(k) !== h))].sort((p_, q_) => String(p_).localeCompare(String(q_), 'en', { numeric: true }));
+      const kv = [...new Set(E.map(e => e.v || '—'))].filter(v => v !== '—' || E.some(e => !e.v));
+      E.forEach(e => { if (e.v && !KADM.has(e.v)) { const m_ = /:\s*([^,—]+)/.exec(e.mz || ''); if (m_) KADM.set(e.v, m_[1].trim()); } });
+      const sec = h === hq ? (ah ? 'ah:' + ah : kvq ? 'kv:' + kvq : '') : '';
+      const ad_ = v => [kodM.get(v), qisaAd(KADM.get(v) || (v === '—' ? 'VÖEN-siz yazılışlar' : v))].filter(Boolean).join(' · ');
+      return `<option value="">Hamısı</option>${alt.length ? `<optgroup label="Alt hesablar">${alt.map(k => `<option value="ah:${esc(k)}" ${sec === 'ah:' + k ? 'selected' : ''}>${esc(k)} — ${esc(hpAd(k) || '')}</option>`).join('')}</optgroup>` : ''}
+        ${kv.length > 1 || (kv[0] && kv[0] !== '—') ? `<optgroup label="Kontragentlər">${kv.sort((p_, q_) => ad_(p_).localeCompare(ad_(q_), 'az', { numeric: true })).map(v => `<option value="kv:${esc(v)}" ${sec === 'kv:' + v ? 'selected' : ''}>${esc(ad_(v))}</option>`).join('')}</optgroup>` : ''}`; };
+    $('#muq').innerHTML = qOpt(hq);
+    let qT; $('#muh').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => { $('#muq').innerHTML = qOpt($('#muh').value); }, 250); });
+    if (!kodM.size) { Promise.all([all(() => sb.from('kontragentler').select('id,voen,ad').order('id')).catch(() => []), KK.hamisi().catch(() => new Map())]).then(([kl, kk]) => {
+      kodM = new Map(); kl.forEach(k => { const e = kk.get(k.id) || {}, v = String(k.voen || '').replace(/\D/g, ''); kodM.set(v, KK.kodlar(e)); if (k.ad) KADM.set(v, k.ad); }); const c = $('#muq').value; $('#muq').innerHTML = qOpt($('#muh').value); $('#muq').value = c; }); }
+    $('#muq').onchange = e => { const val = e.target.value, h = $('#muh').value.trim(); if (!h) return; const p = new URLSearchParams(params); p.set('h', h); p.delete('ah'); p.delete('kv');
+      if (val.startsWith('ah:')) p.set('ah', val.slice(3)); else if (val.startsWith('kv:')) p.set('kv', val.slice(3)); location.hash = '#/muhuc?' + p; };
     $$('[data-kv]').forEach(tr => tr.onclick = () => { const v = tr.dataset.kv, sec = tr.classList.toggle('on');
       $$('[data-kv]').forEach(z => { if (z !== tr) z.classList.remove('on'); });
       $$('#hyt tbody tr').forEach(z => { z.style.display = !sec || z.dataset.v === v ? '' : 'none'; });
