@@ -7697,7 +7697,9 @@ async function defterQur(b) {
     if (x.ilkin) { if (x.istiqamet === 'gelen') y(x.tarix, '343', '531', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); else y(x.tarix, '211', '343', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); return; }
     if (x.istiqamet === 'gelen') { const k = KN.get(x.voen), nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd));
       const dt = nv === 'xidmet' ? '721.2' : nv === 'mal' ? '205' : '731.2';
-      y(x.tarix, dt, '531', sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Alış'}: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə', x.voen); y(x.tarix, '241', '531', sgn * edv, `ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə', x.voen); }
+      // gömrük terminalının (Azərterminalkompleks) qaimələri gömrük ödənişləri ilə ödənir — 521.3; sığorta şirkətinin qaimələri sığorta ödənişləri ilə bağlanır — 522
+      const kr = /GÖMRÜK|GOMRUK|AZ[ƏE]RTERM[İI]NAL/i.test(x.kontragent || '') ? '521.3' : /S[İI][ĞG]ORTA/i.test(x.kontragent || '') ? '522' : '531';
+      y(x.tarix, dt, kr, sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Alış'}: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə', x.voen); y(x.tarix, '241', kr, sgn * edv, `ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə', x.voen); }
     else { y(x.tarix, '211', '601', sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Satış'}: ${ad}, qaimə ${qNo(x)}`, 'Göndərilən qaimə', x.voen); y(x.tarix, '211', '521.1', sgn * edv, `Hesablanmış ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Göndərilən qaimə', x.voen); } });
   // qaimə ödənişləri. Bank çıxarışındakı təchizatçı/alıcı ödənişləri artıq birbaşa 531/211-ə yazılır (aşağıda),
   // ona görə bankı göstərilməmiş qaimə ödənişinin həmin kontragentin bank ödənişləri ilə örtülən hissəsi təkrar yazılmır;
@@ -7723,6 +7725,8 @@ async function defterQur(b) {
   be.forEach(x => { if (!MXB[x.id] && /POSK\d/i.test(x.teyinat || '') && !['Hesablar arası', 'Bank xərci'].includes(x.kateqoriya)) x.kateqoriya = 'Kreditlə satış'; });
   be.forEach(x => { if (MXB[x.id]) return; const v = bVoen(x), T = String(`${x.kontragent || ''} ${x.teyinat || ''}`).replace(/[ƏəÜüÖöĞğıİŞşÇç]/g, c => ({ Ə: 'E', ə: 'e', Ü: 'U', ü: 'u', Ö: 'O', ö: 'o', Ğ: 'G', ğ: 'g', ı: 'i', İ: 'I', Ş: 'S', ş: 's', Ç: 'C', ç: 'c' })[c]).toUpperCase();
     const alici = QVO.geden.has(v) && !QVO.gelen.has(v), satici = QVO.gelen.has(v) && !QVO.geden.has(v);
+    if (x.nov === 'Məxaric' && /AZ[ƏE]RTERM[İI]NAL/i.test(x.kontragent || '')) x._hesab = '521.3';                                   // gömrük terminalına ödəniş
+    else if (x.nov === 'Məxaric' && x.kateqoriya === 'Bank xərci' && QVO.gelen.has(v) && x.kontragent && !/BANK|KAPITAL|AZ[ƏE]R-?T[ÜU]RK|Z[İI]RAAT|PAŞA|PASA|XƏZİNƏ|XEZINE/i.test(x.kontragent)) x.kateqoriya = 'Təchizatçıya ödəniş';   // təchizatçıya "xidmət haqqı" ödənişi (məs. CASPOS abunəsi)
     if (x.nov === 'Məxaric' && ['Digər xərc', 'Təchizatçıya ödəniş'].includes(x.kateqoriya) && !v && (kurH.get(x.hesab_id) || 1) !== 1 && x.kontragent && !/HACIOGLU|HACIOĞLU/i.test(x.kontragent) && !/KAPITAL|BANK/i.test(x.kontragent)) {
       x.kateqoriya = 'Təchizatçıya ödəniş'; x._xv = xAcar(x.kontragent); }                                                                // xarici təchizatçıya valyuta ilə ödəniş — 531
     else if (x.nov === 'Məxaric' && x.kateqoriya === 'Digər xərc') {
