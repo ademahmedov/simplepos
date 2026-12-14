@@ -7802,7 +7802,15 @@ async function pageMuhuc(params) {
       <tbody>${D.map((x, i) => `<tr class="click" data-hk="${esc(x.k)}"><td class="nw"><b>${esc(x.k)}</b></td><td>${esc(hpAd(x.k))}</td><td class="n">${f(Math.max(0, x.ilk))}</td><td class="n">${f(Math.max(0, -x.ilk))}</td><td class="n">${f(x.d)}</td><td class="n">${f(x.kr)}</td><td class="n">${f(Math.max(0, x.son))}</td><td class="n">${f(Math.max(0, -x.son))}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td>Cəmi</td><td class="n">${fmt(T('ilkD'), 2)}</td><td class="n">${fmt(T('ilkK'), 2)}</td><td class="n">${fmt(T('d'), 2)}</td><td class="n">${fmt(T('kr'), 2)}</td><td class="n">${fmt(T('sonD'), 2)}</td><td class="n">${fmt(T('sonK'), 2)}</td></tr></tfoot></table></div>
       ${!hq && Math.abs(T('sonD') - T('sonK')) > 0.05 ? '<div class="banner b-red-bg" style="margin-top:10px">Debet və kredit qalıqları bərabər deyil — bu, proqram xətasıdır, bizə bildirin.</div>' : ''}
-      ${Math.abs(qal('222')) > 0.05 ? `<div class="banner b-amber-bg" style="margin-top:10px"><b>222 — Yolda olan pul köçürmələri</b> hesabında ${fmt(qal('222'), 2)} ₼ qalıq var: bank çıxarışındakı ödənişlərlə qaimələrə bağlanmış ödənişlər tam üst-üstə düşmür (və ya qaimə ödənişlərində bank hesabı seçilməyib). Fərqi tapmaq üçün hesaba basın.</div>` : ''}
+      ${Math.abs(qal('222')) > 0.05 ? (() => {
+        // 222-nin tərkibi: hansı mənbədən qalıq qalıb
+        const G = new Map(), add = (k, m) => G.set(k, r2((G.get(k) || 0) + m));
+        Y.filter(e => e.t <= b && (e.dt === '222' || e.kt === '222')).forEach(e => { const m = e.dt === '222' ? e.m : -e.m;
+          add(e.mn === 'Qaimə ödənişi' ? 'qod' : /^Hesablar arası/.test(e.mz || '') ? 'koc' : /^POS/.test(e.mz || '') ? 'pos' : 'dig', m); });
+        const ad_ = { koc: 'Hesablar arası köçürmələr — qarşı hesabın çıxarışı yüklənməyib və ya köçürmə o biri tərəfdə tapılmır', qod: 'Bank hesabı göstərilməmiş qaimə ödənişləri (məs. əvəzləşmə faylından) — bankda həmin kontragentə uyğun ödəniş tapılmayıb', pos: 'POS satışları — banka daxil olmayan hissə', dig: 'Digər' };
+        return `<div class="banner b-amber-bg" style="margin-top:10px;display:block"><b>222 — Yolda olan pul köçürmələri: ${fmt(qal('222'), 2)} ₼ qalıq.</b> Bu hesab normalda sıfır olmalıdır; qalıq bunlardan yaranır:
+          <ul style="margin:6px 0 0 18px;padding:0">${[...G.entries()].filter(([, m]) => Math.abs(m) > 0.05).map(([k, m]) => `<li>${ad_[k]}: <b>${fmt(m, 2)} ₼</b></li>`).join('')}</ul>
+          <div class="muted" style="font-size:12.5px;margin-top:4px">Ətraflı: Hesab yoxla → 222.</div></div>`; })() : ''}
       <p class="muted" style="font-size:12.5px;margin-top:8px">Hesaba basın — həmin hesab üzrə bütün yazılışlar açılacaq. Yazılışlar proqramdakı sənədlərdən avtomatik qurulur: qaimələr, ödənişlər, bank, əmək haqqı, gömrük, aylıq satış, maya dəyəri və əsas vəsaitlər. Gəlir və xərc hesabları hər ilin əvvəlində 343 hesabına bağlanır.</p>`;
     $$('[data-hk]').forEach(tr => tr.onclick = () => hesabKart(tr.dataset.hk, Y, a, b));
   } else if (t === 'hy') {
