@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.1'
+VERSIYA = '1.9.2'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -21,12 +21,15 @@ STATUS_AD = {
     'approved': 'Təsdiqləndi', 'onApproval': 'Təsdiq gözləyir', 'updateApproval': 'Düzəliş edildi',
     'partiallyReturned': 'Qismən qaytarıldı', 'updateRequested': 'Düzəlişə qaytarıldı', 'cancelRequested': 'Ləğvə göndərildi',
     'cancelRequestedBySender': 'Ləğvin təsdiqi üçün göndərildi', 'cancelRequestedByReceiver': 'Ləğv edilməsi təklif edilmişdir',
+    'approvedBySystem': 'Sistem tərəfindən təsdiqləndi', 'deletedBySystem': 'Sistem tərəfindən silindi', 'correctionRefused': 'Düzəliş rədd edildi',
     'canceled': 'Ləğv edildi', 'cancelled': 'Ləğv edildi', 'returned': 'Tam qaytarıldı', 'corrected': 'Düzəliş edildi',
 }
 def status_ad(k):
     if not k: return ''
     if k in STATUS_AD: return STATUS_AD[k]
-    if 'system' in k.lower() or 'auto' in k.lower(): return 'Sistem tərəfindən təsdiqləndi'
+    kl = k.lower()
+    if 'delet' in kl or 'cancel' in kl: return 'Ləğv edildi'
+    if ('system' in kl or 'auto' in kl) and 'approv' in kl: return 'Sistem tərəfindən təsdiqləndi'
     return k
 STATUS_HAMISI = ['approved', 'onApproval', 'updateApproval', 'partiallyReturned', 'updateRequested', 'cancelRequested',
                  'cancelRequestedBySender', 'cancelRequestedByReceiver', 'canceled', 'returned', 'corrected']
