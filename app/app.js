@@ -2827,7 +2827,7 @@ async function bankKatQaimeyeGore(ist, voenler) {
 }
 async function qaimeYaz(ist, rows, ir = () => {}) {
   const gelen = ist === 'gelen';
-  const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib').eq('istiqamet', ist).order('id'));
+  const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib,ilkin').eq('istiqamet', ist).order('id'));
   const acar = x => [x.voen || '', azLow(x.seriya || ''), azLow(String(x.nomre || '')).replace(/^0+/, '')].join('|');
   const ix = new Map(var_.filter(x => !x.yazilib).map(x => [acar(x), x])), gor = new Set(), yazGor = new Set();
   const yeni = [], yen = [], st = [], xamYaz = [], bag = []; let buraxildi = 0, eyni = 0, gozleyen = 0;
@@ -2853,6 +2853,7 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
       yeni.push(v); return;
     }
     const stDeyisib = (r.status || '') !== (x.status || '');
+    if (x.ilkin) { eyni++; return; }   // ilkin qalıq kimi yazılıb — məbləği qalıqdır, vergidəki tam məbləğlə əvəz edilmir
     const meblegDeyisib = Math.abs(num(x.esas) - esas) > 0.005 || Math.abs(num(x.edv) - edv) > 0.005 || Math.abs(num(x.edvsiz) - edvsiz) > 0.005;
     if (stDeyisib) st.push([x.id, { status: v.status, kohne_status: x.status, status_deyisib: new Date().toISOString(), status_bax: false, xam: v.xam, qaytarma: v.qaytarma, ...(meblegDeyisib ? { esas, edv, edvsiz } : {}) }]);
     else if (meblegDeyisib || !!x.qaytarma !== v.qaytarma) yen.push([x.id, { esas, edv, edvsiz, xam: v.xam, qaytarma: v.qaytarma }]);
@@ -5699,7 +5700,7 @@ async function ilkinQaliqlar(ist) {
   // uçot başlanğıcına qalan borcun əsas və ƏDV hissəsi. Uçota qalıq yazılır; ƏDV hissəsi 2026-da ödəndikcə əvəzləşməyə düşür.
   // Çox qaimə olanda eyni sütunlarla Excel şablonu doldurulub yüklənir.
   const ad = ist === 'gelen' ? 'Təchizatçılara borc (531)' : 'Alıcıların borcu (211)';
-  const [kohne, kl, qk] = await Promise.all([all(() => sb.from('v_qaimeler').select('id,voen,kontragent,tarix,esas,edv,edvsiz,odenilib,seriya,nomre,qeyd').eq('istiqamet', ist).eq('ilkin', true).order('kontragent')),
+  const [kohne, kl, qk] = await Promise.all([all(() => sb.from('v_qaimeler').select('id,voen,kontragent,tarix,esas,edv,edvsiz,odenilib,seriya,nomre,qeyd,status').eq('istiqamet', ist).eq('ilkin', true).order('kontragent')),
     all(() => sb.from('kontragentler').select('voen,ad').order('ad')).catch(() => []), all(() => sb.from('qaimeler').select('voen,kontragent').eq('istiqamet', ist).order('id')).catch(() => [])]);
   const KM = new Map(); [...kl, ...qk.map(x => ({ voen: x.voen, ad: x.kontragent }))].forEach(k => { const v = String(k.voen || '').replace(/\D/g, ''); if (v && k.ad && !KM.has(v)) KM.set(v, k.ad); });
   const etiket = v => `${qisaAd(KM.get(v) || '')} · ${v}`, il = +today().slice(0, 4), t0 = (kohne[0] && kohne[0].tarix) || `${il - 1}-12-31`;
@@ -5766,15 +5767,26 @@ async function ilkinQaliqlar(ist) {
     if (dolu.some(x => !x.no)) { ciz(); return toast('Qaimə nömrəsi yazılmayan sətir var — nömrə məcburidir', 5000); }
     // qalıq ƏDV-si yazılmayıbsa — qaimənin əsas/ƏDV nisbəti ilə
     dolu.forEach(x => { if (!x.qv && x.de && x.dv && x.qe) { const tam = r2(x.qe); x.qv = r2(tam * x.dv / (x.de + x.dv)); x.qe = r2(tam - x.qv); } });
+    const snAc = x => { const sn = /^([A-Za-z]{2}\s?\d{4})\s*0*(\d{4,})$/.exec(String(x.no).replace(/\s+/g, ' ').trim()); return sn ? [sn[1].replace(/\s/g, '').toUpperCase(), sn[2]] : ['İLKİN', x.no]; };
+    { const g = new Set(); for (const x of dolu) { const k = `${x.voen}|${snAc(x).join(' ')}`; if (g.has(k)) return toast(`${snAc(x).join(' ')} qaiməsi iki dəfə yazılıb`, 5000); g.add(k); } }
     $('#iqok', m).disabled = true;
     try {
+      // vergidən artıq gətirilmiş köhnə qaimələr (eyni VÖEN + seriya + nömrə): yeni sətir yaradılmır, həmin qaimə ilkin qalığa çevrilir;
+      // tam məbləği qeyddə saxlanılır və ilkin qalıqdan silinəndə geri qaytarılır
+      const VQ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,tarix,esas,edv,edvsiz,ilkin,status').eq('istiqamet', ist).order('id'));
+      const vq = (v, ser, nom) => VQ.find(z => z.voen === v && String(z.seriya || '').toUpperCase() === ser && String(z.nomre || '').replace(/^0+/, '') === String(nom).replace(/^0+/, ''));
       const qal = new Set(dolu.filter(x => x.id).map(x => x.id));
-      for (const k of kohne) if (!qal.has(k.id) && !num(k.odenilib)) await q(sb.from('qaimeler').delete().eq('id', k.id));
+      for (const k of kohne) if (!qal.has(k.id) && !num(k.odenilib)) {
+        if (k.status && k.status !== 'İlkin qalıq') { const o = qeydOxu(k.qeyd); await q(sb.from('qaimeler').update({ ilkin: false, esas: r2(o.de), edv: r2(o.dv), edvsiz: 0, qeyd: null }).eq('id', k.id)); }
+        else await q(sb.from('qaimeler').delete().eq('id', k.id)); }
       for (const x of dolu) {
-        const sn = /^([A-Za-z]{2}\s?\d{4})\s*0*(\d{4,})$/.exec(String(x.no).replace(/\s+/g, ' ').trim()), ser = sn ? sn[1].replace(/\s/g, '').toUpperCase() : 'İLKİN', nom = sn ? sn[2] : x.no;
+        const [ser, nom] = snAc(x);
         const qeyd = [x.qt ? `Qaimə: ${x.qt}` : '', x.de ? `əsas ${r2(x.de)}` : '', x.dv ? `ƏDV ${r2(x.dv)}` : ''].filter(Boolean).join('; ') || null;
         const r = { tarix: t, voen: x.voen, kontragent: x.ad || KM.get(x.voen) || x.voen, seriya: ser, nomre: nom, esas: r2(x.qe), edv: r2(x.qv), edvsiz: 0, status: 'İlkin qalıq', ilkin: true, qeyd };
+        const v_ = !x.id ? vq(x.voen, ser, nom) : null;
         if (x.id) await q(sb.from('qaimeler').update(r).eq('id', x.id));
+        else if (v_) { const qeyd2 = [`Qaimə: ${x.qt || v_.tarix}`, `əsas ${r2(x.de || num(v_.esas) + num(v_.edvsiz))}`, `ƏDV ${r2(x.dv || num(v_.edv))}`].join('; ');
+          await q(sb.from('qaimeler').update({ ilkin: true, esas: r2(x.qe), edv: r2(x.qv), edvsiz: 0, qeyd: qeyd2 }).eq('id', v_.id)); }
         else await q(sb.from('qaimeler').insert({ ...r, magaza_id: S.magaza.id, istiqamet: ist }));
       }
       closeModal(); toast('İlkin qalıqlar yadda saxlanıldı'); route();
