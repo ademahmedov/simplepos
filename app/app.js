@@ -5695,68 +5695,85 @@ async function yuvarlaqYoxla() {
 }
 // İlkin qalıqlar: proqrama başlamazdan əvvəlki borclar (xüsusi qaimə kimi saxlanır, ona ödəniş bağlamaq olur)
 async function ilkinQaliqlar(ist) {
-  // Sadə forma: hər sətir bir köhnə qaimə (və ya kontragentin ümumi qalığı) — kontragent siyahıdan seçilir, qaimənin dəyəri və qalan borc yazılır.
+  // Hər sətir bir köhnə qaimə: kontragent (siyahıdan), qaimənin seriya-nömrəsi və tarixi, qaimənin əsas məbləği və ƏDV-si,
+  // uçot başlanğıcına qalan borcun əsas və ƏDV hissəsi. Uçota qalıq yazılır; ƏDV hissəsi 2026-da ödəndikcə əvəzləşməyə düşür.
   // Çox qaimə olanda eyni sütunlarla Excel şablonu doldurulub yüklənir.
   const ad = ist === 'gelen' ? 'Təchizatçılara borc (531)' : 'Alıcıların borcu (211)';
-  const [kohne, kl, qk] = await Promise.all([all(() => sb.from('v_qaimeler').select('id,voen,kontragent,tarix,esas,odenilib,seriya,nomre,qeyd').eq('istiqamet', ist).eq('ilkin', true).order('kontragent')),
+  const [kohne, kl, qk] = await Promise.all([all(() => sb.from('v_qaimeler').select('id,voen,kontragent,tarix,esas,edv,edvsiz,odenilib,seriya,nomre,qeyd').eq('istiqamet', ist).eq('ilkin', true).order('kontragent')),
     all(() => sb.from('kontragentler').select('voen,ad').order('ad')).catch(() => []), all(() => sb.from('qaimeler').select('voen,kontragent').eq('istiqamet', ist).order('id')).catch(() => [])]);
   const KM = new Map(); [...kl, ...qk.map(x => ({ voen: x.voen, ad: x.kontragent }))].forEach(k => { const v = String(k.voen || '').replace(/\D/g, ''); if (v && k.ad && !KM.has(v)) KM.set(v, k.ad); });
   const etiket = v => `${qisaAd(KM.get(v) || '')} · ${v}`, il = +today().slice(0, 4), t0 = (kohne[0] && kohne[0].tarix) || `${il - 1}-12-31`;
-  const deyer = q_ => { const m_ = /Qaimənin dəyəri:\s*(-?[\d.]+)/.exec(q_ || ''); return m_ ? +m_[1] : 0; };
-  let L = kohne.map(x => ({ id: x.id, voen: x.voen || '', ad: x.kontragent || '', no: x.seriya && !/^İLKİN$/i.test(x.seriya) ? `${x.seriya} ${x.nomre || ''}`.trim() : (/^İLKİN$/i.test(x.nomre || '') || x.nomre === x.voen || /-\d+$/.test(x.nomre || '') ? '' : (x.nomre || '')), d: deyer(x.qeyd), m: num(x.esas), od: num(x.odenilib) }));
+  // qeyd: "Qaimə: 2025-12-15; əsas 1000; ƏDV 180" (köhnə yazılış: "Qaimənin dəyəri: 1180")
+  const qeydOxu = q_ => { q_ = String(q_ || ''); const t = /Qaimə:\s*(\d{4}-\d{2}-\d{2})/.exec(q_), e = /əsas\s*(-?[\d.]+)/.exec(q_), d = /ƏDV\s*(-?[\d.]+)/.exec(q_), k = /Qaimənin dəyəri:\s*(-?[\d.]+)/.exec(q_);
+    return { qt: t ? t[1] : '', de: e ? +e[1] : (k ? +k[1] : 0), dv: d ? +d[1] : 0 }; };
+  let L = kohne.map(x => ({ id: x.id, voen: x.voen || '', ad: x.kontragent || '', no: x.seriya && !/^İLKİN$/i.test(x.seriya) ? `${x.seriya} ${x.nomre || ''}`.trim() : (/^İLKİN$/i.test(x.nomre || '') || x.nomre === x.voen || /-\d+$/.test(x.nomre || '') ? '' : (x.nomre || '')),
+    ...qeydOxu(x.qeyd), qe: r2(num(x.esas) + num(x.edvsiz)), qv: num(x.edv), od: num(x.odenilib) }));
   const n2 = t => num(String(t == null ? '' : t).replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+  const xn = v => v ? String(v).replace('.', ',') : '';
   const m = modal('İlkin qalıqlar — ' + ad, `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:end">
       <div class="field" style="margin:0"><label class="f">Qalıq tarixi</label><input class="in" type="date" id="iqt" value="${t0}" style="width:170px"></div>
-      <div class="cell-sub" style="flex:1;min-width:220px">Uçota başladığınız tarixdən bir gün əvvəl (məs. 31.12.${il - 1}). <b>Qalıq</b> — həmin tarixə qalan borcdur (o tarixədək edilən ödənişlər çıxılmış).</div>
+      <div class="cell-sub" style="flex:1;min-width:220px">Uçota başladığınız tarixdən bir gün əvvəl (məs. 31.12.${il - 1}). <b>Qalıq</b> — həmin tarixə qaimə üzrə ödənilməmiş hissədir (əsas və ƏDV ayrıca).</div>
       <span style="display:flex;gap:6px"><button class="btn sm" id="iqsab">${ico('down')}Excel şablonu</button><label class="btn sm" style="cursor:pointer">${ico('up')}Excel-dən yüklə<input type="file" id="iqf" accept=".xlsx" style="display:none"></label></span></div>
     <datalist id="iqdl">${[...KM.keys()].map(v => `<option value="${esc(etiket(v))}">`).join('')}</datalist>
-    <div class="tbl-wrap" style="max-height:46vh;overflow:auto;margin-top:12px"><table class="t" data-flt="0"><thead><tr><th>Kontragent (ad və ya VÖEN yazın, siyahıdan seçin)</th><th style="width:170px">Qaimə nömrəsi *</th><th class="n" style="width:130px">Qaimənin dəyəri</th><th class="n" style="width:130px">Qalıq</th><th style="width:40px"></th></tr></thead><tbody id="iqb"></tbody>
-      <tfoot><tr><td>Cəmi</td><td></td><td class="n" id="iqcd"></td><td class="n" id="iqc"></td><td></td></tr></tfoot></table></div>
+    <div class="tbl-wrap" style="max-height:50vh;overflow:auto;margin-top:12px"><table class="t" data-flt="0" style="min-width:1000px"><thead>
+      <tr><th rowspan="2" style="min-width:230px">Kontragent *</th><th rowspan="2" style="width:150px">Qaimə nömrəsi *</th><th rowspan="2" style="width:130px">Qaimə tarixi</th><th colspan="3" style="text-align:center">Qaimənin məbləği</th><th colspan="3" style="text-align:center">Qalıq (ödənilməmiş)</th><th rowspan="2" style="width:36px"></th></tr>
+      <tr><th class="n" style="width:100px">Əsas</th><th class="n" style="width:90px">ƏDV</th><th class="n" style="width:100px">Cəmi</th><th class="n" style="width:100px">Əsas *</th><th class="n" style="width:90px">ƏDV</th><th class="n" style="width:100px">Cəmi</th></tr></thead><tbody id="iqb"></tbody>
+      <tfoot><tr><td>Cəmi</td><td></td><td></td><td class="n" id="iqc1"></td><td class="n" id="iqc2"></td><td class="n" id="iqc3"></td><td class="n" id="iqc4"></td><td class="n" id="iqc5"></td><td class="n" id="iqc6"></td><td></td></tr></tfoot></table></div>
     <button class="btn sm" id="iqyeni" style="margin-top:8px">${ico('plus')}Sətir əlavə et</button>
-    <div class="muted" style="font-size:12.5px;margin-top:8px">${ist === 'gelen' ? 'Qalıq müsbətdir — biz borcluyuq; mənfi — təchizatçıya avans vermişik.' : 'Qalıq müsbətdir — alıcı bizə borcludur; mənfi — alıcıdan avans almışıq.'} Hər köhnə qaimə ayrıca sətirdir. <b>Qaimə nömrəsi məcburidir</b> (seriya ilə, məs. MT2512 11656654) — 2026-da ödənilən hissə həmin qaiməyə bağlanır və əvəzləşməyə düşür.</div>`,
+    <div class="muted" style="font-size:12.5px;margin-top:8px">Hər köhnə qaimə ayrıca sətirdir. Qaimə nömrəsi seriya ilə yazılır (məs. MT2512 11656654) — 2026-da ödənilən hissə həmin qaiməyə bağlanır və ƏDV hissəsi əvəzləşməyə düşür.
+      Qalıq ƏDV-si yazılmasa, qaimədəki əsas/ƏDV nisbətinə görə hesablanır. ${ist === 'gelen' ? 'Mənfi qalıq — təchizatçıya avans.' : 'Mənfi qalıq — alıcıdan avans.'}</div>`,
     `<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="iqok">Yadda saxla</button>`, true);
-  const cem = () => { $('#iqc', m).textContent = fmt(L.reduce((t, x) => t + num(x.m), 0), 2); $('#iqcd', m).textContent = fmt(L.reduce((t, x) => t + num(x.d), 0), 2); };
+  m.style.maxWidth = 'min(1280px, 97vw)'; m.style.width = '100%';
+  const cem = () => { const S_ = f => fmt(L.reduce((t, x) => t + num(f(x)), 0), 2);
+    $('#iqc1', m).textContent = S_(x => x.de); $('#iqc2', m).textContent = S_(x => x.dv); $('#iqc3', m).textContent = S_(x => num(x.de) + num(x.dv));
+    $('#iqc4', m).textContent = S_(x => x.qe); $('#iqc5', m).textContent = S_(x => x.qv); $('#iqc6', m).textContent = S_(x => num(x.qe) + num(x.qv));
+    $$('#iqb tr', m).forEach((tr, i) => { const x = L[i]; if (!x) return; const a = tr.querySelector('[data-c1]'), b = tr.querySelector('[data-c2]'); if (a) a.textContent = fmt(num(x.de) + num(x.dv), 2); if (b) b.textContent = fmt(num(x.qe) + num(x.qv), 2); }); };
+  const inp = (i, k, v, st, ph) => `<input class="in" data-i="${i}" data-k="${k}" value="${esc(v)}" ${ph ? `placeholder="${ph}"` : ''} style="padding:5px 7px;${st || ''}">`;
   const ciz = () => {
-    $('#iqb', m).innerHTML = L.map((x, i) => `<tr><td><input class="in" list="iqdl" data-i="${i}" data-k="k" value="${x.voen ? esc(etiket(x.voen)) : esc(x.ad)}" placeholder="Kontragent" style="padding:5px 8px"></td>
-      <td><input class="in" data-i="${i}" data-k="no" value="${esc(x.no || '')}" placeholder="MT2512 11656654" style="padding:5px 8px${x.m && !x.no ? ';border-color:#e5484d' : ''}"></td>
-      <td><input class="in" data-i="${i}" data-k="d" value="${x.d ? String(x.d).replace('.', ',') : ''}" inputmode="decimal" style="padding:5px 8px;text-align:right"></td>
-      <td><input class="in" data-i="${i}" data-k="m" value="${x.m ? String(x.m).replace('.', ',') : ''}" inputmode="decimal" style="padding:5px 8px;text-align:right"></td>
+    $('#iqb', m).innerHTML = L.map((x, i) => `<tr><td><input class="in" list="iqdl" data-i="${i}" data-k="k" value="${x.voen ? esc(etiket(x.voen)) : esc(x.ad)}" placeholder="Ad və ya VÖEN" style="padding:5px 7px${!x.voen && (x.ad || x.qe) ? ';border-color:#e5484d' : ''}"></td>
+      <td>${inp(i, 'no', x.no || '', !x.no && x.qe ? 'border-color:#e5484d' : '', 'MT2512 11656654')}</td>
+      <td><input class="in" type="date" data-i="${i}" data-k="qt" value="${esc(x.qt || '')}" style="padding:4px 6px"></td>
+      <td>${inp(i, 'de', xn(x.de), 'text-align:right')}</td><td>${inp(i, 'dv', xn(x.dv), 'text-align:right')}</td><td class="n muted" data-c1></td>
+      <td>${inp(i, 'qe', xn(x.qe), 'text-align:right')}</td><td>${inp(i, 'qv', xn(x.qv), 'text-align:right', x.de && x.dv ? 'avto' : '')}</td><td class="n" data-c2></td>
       <td>${x.od ? `<span class="muted" title="Bu qalığa ${fmt(x.od, 2)} ₼ ödəniş bağlanıb">🔒</span>` : `<button class="btn sm" data-sil="${i}" title="Sil">×</button>`}</td></tr>`).join('')
-      || '<tr><td colspan="5" class="empty muted">Hələ ilkin qalıq yoxdur — "Sətir əlavə et" basın</td></tr>';
+      || '<tr><td colspan="10" class="empty muted">Hələ ilkin qalıq yoxdur — "Sətir əlavə et" basın</td></tr>';
     cem();
-    $$('[data-k]', m).forEach(inp => inp.oninput = inp.onchange = () => { const x = L[+inp.dataset.i], k = inp.dataset.k;
-      if (k === 'k') { const v = (inp.value.match(/(\d{10})\s*$/) || inp.value.match(/^\s*(\d{10})\s*$/) || [])[1]; if (v) { x.voen = v; x.ad = KM.get(v) || x.ad; } else { x.voen = ''; x.ad = inp.value.trim(); } }
-      else if (k === 'no') x.no = inp.value.trim(); else { x[k] = n2(inp.value); cem(); } });
+    $$('[data-k]', m).forEach(el => el.oninput = el.onchange = () => { const x = L[+el.dataset.i], k = el.dataset.k;
+      if (k === 'k') { const v = (el.value.match(/(\d{10})\s*$/) || [])[1]; if (v) { x.voen = v; x.ad = KM.get(v) || x.ad; } else { x.voen = ''; x.ad = el.value.trim(); } }
+      else if (k === 'no' || k === 'qt') x[k] = el.value.trim(); else { x[k] = n2(el.value); cem(); } });
     $$('[data-sil]', m).forEach(b => b.onclick = () => { L.splice(+b.dataset.sil, 1); ciz(); });
   };
   ciz();
-  $('#iqyeni', m).onclick = () => { L.push({ voen: '', ad: '', no: '', d: 0, m: 0 }); ciz(); const r = $$('#iqb tr', m); $('input', r[r.length - 1]).focus(); };
-  // Excel: VÖEN · Kontragent · Qaimə nömrəsi · Qaimənin dəyəri · Qalıq
-  $('#iqsab', m).onclick = () => xlsxEndir(`ilkin qalıqlar - ${ist === 'gelen' ? 'təchizatçılar' : 'alıcılar'}`, [{ ad: 'İlkin qalıqlar', rows: [['VÖEN', 'Kontragent', 'Qaimə nömrəsi', 'Qaimənin dəyəri', 'Qalıq'], ...(L.length ? L.map(x => [x.voen, x.ad, x.no || '', x.d || '', x.m]) : [['1234567890', 'Nümunə MMC', 'MT2512 12345678', 1180, 500]])] }]);
+  $('#iqyeni', m).onclick = () => { L.push({ voen: '', ad: '', no: '', qt: '', de: 0, dv: 0, qe: 0, qv: 0 }); ciz(); const r = $$('#iqb tr', m); $('input', r[r.length - 1]).focus(); };
+  const BAS = ['VÖEN', 'Kontragent', 'Qaimə nömrəsi', 'Qaimə tarixi', 'Qaimə: əsas', 'Qaimə: ƏDV', 'Qalıq: əsas', 'Qalıq: ƏDV'];
+  $('#iqsab', m).onclick = () => xlsxEndir(`ilkin qalıqlar - ${ist === 'gelen' ? 'təchizatçılar' : 'alıcılar'}`, [{ ad: 'İlkin qalıqlar', rows: [BAS, ...(L.length ? L.map(x => [x.voen, x.ad, x.no || '', x.qt ? fd(x.qt) : '', x.de || '', x.dv || '', x.qe, x.qv || '']) : [['1234567890', 'Nümunə MMC', 'MT2512 12345678', '15.12.2025', 1000, 180, 500, 90]])] }]);
   $('#iqf', m).onchange = async e => { const f = e.target.files[0]; if (!f) return;
     try { const R = await xlsxOxu(await f.arrayBuffer()), bi = R.findIndex(r => r.some(c => /qalıq/i.test(String(c || ''))));
-      if (bi < 0) throw new Error('Faylda "Qalıq" sütunu tapılmadı — şablondan istifadə edin');
-      const B = R[bi].map(c => azLow(String(c || ''))), ix = t => B.findIndex(b => b.includes(t));
-      const iv = ix('vöen'), ia = ix('kontragent'), in_ = ix('nömrə'), id_ = ix('dəyər'), im = ix('qalıq');
-      const yeni = R.slice(bi + 1).map(r => { const v = String(r[iv] == null ? '' : r[iv]).replace(/\D/g, ''); return { voen: v.length === 10 ? v : '', ad: String(r[ia] == null ? '' : r[ia]).trim() || KM.get(v) || '', no: in_ >= 0 ? String(r[in_] == null ? '' : r[in_]).trim() : '', d: id_ >= 0 ? n2(r[id_]) : 0, m: n2(r[im]) }; })
-        .filter(x => (x.voen || x.ad) && x.m && x.voen !== '1234567890');
-      L = L.filter(x => x.voen || x.ad || x.m).concat(yeni); ciz(); toast(`${yeni.length} sətir əlavə olundu — yoxlayıb "Yadda saxla" basın`);
+      if (bi < 0) throw new Error('Faylda "Qalıq" sütunları tapılmadı — şablondan istifadə edin');
+      const B = R[bi].map(c => azLow(String(c || '')).replace(/\s+/g, ' ')), ix = (...t) => B.findIndex(b => t.every(z => b.includes(z)));
+      const iv = ix('vöen'), ia = ix('kontragent'), in_ = ix('nömrə'), it = ix('tarix'), ide = ix('qaimə:', 'əsas'), idv = ix('qaimə:', 'ədv'), iqe = ix('qalıq', 'əsas'), iqv = ix('qalıq', 'ədv');
+      const tx = v => { const t = idxalTarix(v); return t && t !== 'X' ? t : ''; };
+      const yeni = R.slice(bi + 1).map(r => { const v = String(r[iv] == null ? '' : r[iv]).replace(/\D/g, ''), g = k => k >= 0 ? r[k] : '';
+        return { voen: v.length === 10 ? v : '', ad: String(g(ia) || '').trim() || KM.get(v) || '', no: String(g(in_) || '').trim(), qt: tx(g(it)), de: n2(g(ide)), dv: n2(g(idv)), qe: n2(g(iqe)), qv: n2(g(iqv)) }; })
+        .filter(x => (x.voen || x.ad) && (x.qe || x.qv) && x.voen !== '1234567890');
+      L = L.filter(x => x.voen || x.ad || x.qe).concat(yeni); ciz(); toast(`${yeni.length} sətir əlavə olundu — yoxlayıb "Yadda saxla" basın`);
     } catch (er) { toast('Faylı oxumaq olmadı: ' + er.message, 6000); } e.target.value = ''; };
   $('#iqok', m).onclick = async () => {
     const t = $('#iqt', m).value; if (!t) return toast('Qalıq tarixini seçin');
-    const dolu = L.filter(x => (x.voen || x.ad) && x.m);
-    if (L.some(x => (x.voen || x.ad) && !x.m)) return toast('Qalığı yazılmayan sətir var', 4000);
+    const dolu = L.filter(x => x.voen || x.ad || x.qe || x.qv);
+    if (dolu.some(x => !x.qe && !x.qv)) { ciz(); return toast('Qalığı yazılmayan sətir var', 4000); }
+    if (dolu.some(x => !x.voen)) { ciz(); return toast('Kontragenti siyahıdan seçin (VÖEN lazımdır)', 5000); }
     if (dolu.some(x => !x.no)) { ciz(); return toast('Qaimə nömrəsi yazılmayan sətir var — nömrə məcburidir', 5000); }
-    if (dolu.some(x => !x.voen)) return toast('Kontragenti siyahıdan seçin (VÖEN lazımdır)', 5000);
+    // qalıq ƏDV-si yazılmayıbsa — qaimənin əsas/ƏDV nisbəti ilə
+    dolu.forEach(x => { if (!x.qv && x.de && x.dv && x.qe) { const tam = r2(x.qe); x.qv = r2(tam * x.dv / (x.de + x.dv)); x.qe = r2(tam - x.qv); } });
     $('#iqok', m).disabled = true;
     try {
       const qal = new Set(dolu.filter(x => x.id).map(x => x.id));
       for (const k of kohne) if (!qal.has(k.id) && !num(k.odenilib)) await q(sb.from('qaimeler').delete().eq('id', k.id));
-      const say = {};
-      for (const x of dolu) { const ac = x.voen || x.ad; say[ac] = (say[ac] || 0) + 1;
+      for (const x of dolu) {
         const sn = /^([A-Za-z]{2}\s?\d{4})\s*0*(\d{4,})$/.exec(String(x.no).replace(/\s+/g, ' ').trim()), ser = sn ? sn[1].replace(/\s/g, '').toUpperCase() : 'İLKİN', nom = sn ? sn[2] : x.no;
-        const r = { tarix: t, voen: x.voen || null, kontragent: x.ad || KM.get(x.voen) || x.voen, seriya: ser, nomre: nom, esas: r2(x.m), edv: 0, edvsiz: 0,
-          status: 'İlkin qalıq', ilkin: true, qeyd: x.d ? `Qaimənin dəyəri: ${r2(x.d)}` : null };
+        const qeyd = [x.qt ? `Qaimə: ${x.qt}` : '', x.de ? `əsas ${r2(x.de)}` : '', x.dv ? `ƏDV ${r2(x.dv)}` : ''].filter(Boolean).join('; ') || null;
+        const r = { tarix: t, voen: x.voen, kontragent: x.ad || KM.get(x.voen) || x.voen, seriya: ser, nomre: nom, esas: r2(x.qe), edv: r2(x.qv), edvsiz: 0, status: 'İlkin qalıq', ilkin: true, qeyd };
         if (x.id) await q(sb.from('qaimeler').update(r).eq('id', x.id));
         else await q(sb.from('qaimeler').insert({ ...r, magaza_id: S.magaza.id, istiqamet: ist }));
       }
@@ -7720,7 +7737,10 @@ async function defterQur(b) {
   // qaimələr
   // qaimənin ƏDV-si vergidə 4 rəqəmlə gəlir: ödəniş yekunun 2 rəqəmə yuvarlanmış məbləğidir — əsas hissə yekundan ƏDV çıxılmaqla tapılır ki, qəpik fərqi qalmasın
   qm.forEach(x => { const edv = r2(num(x.edv)), tam = r2(num(x.esas) + num(x.edvsiz) + num(x.edv)), dey = r2(tam - edv), sgn = x.qaytarma ? -1 : 1, ad = qisaAd(x.kontragent || x.voen || '');
-    if (x.ilkin) { if (x.istiqamet === 'gelen') y(x.tarix, '343', '531', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); else y(x.tarix, '211', '343', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); return; }
+    if (x.ilkin) { const ie = r2(num(x.esas) + num(x.edvsiz)), iv = r2(num(x.edv)), nq = qNo(x) && !/^İLKİN/i.test(x.seriya || '') ? `, qaimə ${qNo(x)}` : '';
+      if (x.istiqamet === 'gelen') { y(x.tarix, '343', '531', ie, `İlkin qalıq: ${ad}${nq}`, 'İlkin qalıqlar', x.voen); y(x.tarix, '241', '531', iv, `İlkin qalıq (ƏDV, əvəzləşdiriləcək): ${ad}${nq}`, 'İlkin qalıqlar', x.voen); }
+      else { y(x.tarix, '211', '343', ie, `İlkin qalıq: ${ad}${nq}`, 'İlkin qalıqlar', x.voen); y(x.tarix, '211', '343', iv, `İlkin qalıq (ƏDV): ${ad}${nq}`, 'İlkin qalıqlar', x.voen); }
+      return; }
     if (x.istiqamet === 'gelen') { const k = KN.get(x.voen), nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd));
       const dt = nv === 'xidmet' ? '721.2' : nv === 'mal' ? '205' : '731.2';
       // gömrük terminalının (Azərterminalkompleks) qaimələri gömrük ödənişləri ilə ödənir — 521.3
