@@ -7780,6 +7780,12 @@ async function defterQur(b) {
       if (pk.c && pk.k) y(x.tarix, '731.1', '222', pk.k, `POS komissiyası (bank tutub)${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank');
       y(x.tarix, pul, '222', num(x.mebleg), `POS satışının banka daxil olması${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank'); return; }
     if (bx) y(x.tarix, '731.1', pul, bx, `Bank xidmət haqqı — ${mz}`, 'Bank');
+    // xarici təchizatçıya uçot başlanğıcından əvvəlki bəyannamə/invoys üzrə ödəniş (məs. "DEC 01251000…", "EMR2024…/28.05.24"):
+    // köhnə borc uçotda yoxdur — həmin məbləğ başlanğıc tarixinə ilkin qalıq kimi yazılır ki, avans kimi görünməsin
+    if (x._xv && BAS && x.tarix >= BAS && x.nov === 'Məxaric') { const T_ = String(x.teyinat || ''), by = +BAS.slice(2, 4);
+      const dec = (T_.match(/\b012(\d)1\d{6,}/g) || []).map(d => +('2' + d.slice(3, 4)) + 0), il_ = (T_.match(/\b012(\d)1\d{6,}/g) || []).map(d => 20 + +d.charAt(3));
+      const kohne = il_.length ? il_.every(z => z < by) : (() => { const m_ = T_.match(/[A-Z]{2,}(20\d\d)\d{5,}/) || T_.match(/\b\d{2}\.\d{2}\.(\d{2}|\d{4})\b/); if (!m_) return false; const yy = +String(m_[1]).slice(-2); return yy < by; })();
+      void dec; if (kohne) y(BAS, '343', '531', num(x.mebleg), `İlkin qalıq: ${qisaAd(x.kontragent || '')} — köhnə bəyannamə/invoys üzrə borc (${x.tarix} ödənişinə görə)`, 'İlkin qalıqlar', x._xv); }
     const kv_ = x._xv || bVoen(x), mzv = x._val != null ? `${mz} (${fmt(x._val, 2)} valyuta)` : mz;
     if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mzv, 'Bank', kv_); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mzv, 'Bank', kv_); });
   // əmək haqqı (ayın sonu)
