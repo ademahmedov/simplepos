@@ -7705,8 +7705,8 @@ async function defterQur(b) {
     if (x.ilkin) { if (x.istiqamet === 'gelen') y(x.tarix, '343', '531', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); else y(x.tarix, '211', '343', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); return; }
     if (x.istiqamet === 'gelen') { const k = KN.get(x.voen), nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd));
       const dt = nv === 'xidmet' ? '721.2' : nv === 'mal' ? '205' : '731.2';
-      // gömrük terminalının (Azərterminalkompleks) qaimələri gömrük ödənişləri ilə ödənir — 521.3; sığorta şirkətinin qaimələri sığorta ödənişləri ilə bağlanır — 522
-      const kr = /GÖMRÜK|GOMRUK|AZ[ƏE]RTERM[İI]NAL/i.test(x.kontragent || '') ? '521.3' : /S[İI][ĞG]ORTA/i.test(x.kontragent || '') ? '522' : '531';
+      // gömrük terminalının (Azərterminalkompleks) qaimələri gömrük ödənişləri ilə ödənir — 521.3
+      const kr = /GÖMRÜK|GOMRUK|AZ[ƏE]RTERM[İI]NAL/i.test(x.kontragent || '') ? '521.3' : '531';
       y(x.tarix, dt, kr, sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Alış'}: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə', x.voen); y(x.tarix, '241', kr, sgn * edv, `ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Gələn qaimə', x.voen); }
     else { y(x.tarix, '211', '601', sgn * dey, `${x.qaytarma ? 'Qaytarma' : 'Satış'}: ${ad}, qaimə ${qNo(x)}`, 'Göndərilən qaimə', x.voen); y(x.tarix, '211', '521.1', sgn * edv, `Hesablanmış ƏDV: ${ad}, qaimə ${qNo(x)}`, 'Göndərilən qaimə', x.voen); } });
   // qaimə ödənişləri. Bank çıxarışındakı təchizatçı/alıcı ödənişləri artıq birbaşa 531/211-ə yazılır (aşağıda),
