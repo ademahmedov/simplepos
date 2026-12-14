@@ -7726,7 +7726,7 @@ async function defterQur(b) {
   be.forEach(x => { if (MXB[x.id]) return; const v = bVoen(x), T = String(`${x.kontragent || ''} ${x.teyinat || ''}`).replace(/[ƏəÜüÖöĞğıİŞşÇç]/g, c => ({ Ə: 'E', ə: 'e', Ü: 'U', ü: 'u', Ö: 'O', ö: 'o', Ğ: 'G', ğ: 'g', ı: 'i', İ: 'I', Ş: 'S', ş: 's', Ç: 'C', ç: 'c' })[c]).toUpperCase();
     const alici = QVO.geden.has(v) && !QVO.gelen.has(v), satici = QVO.gelen.has(v) && !QVO.geden.has(v);
     if (x.nov === 'Məxaric' && /AZ[ƏE]RTERM[İI]NAL/i.test(x.kontragent || '')) x._hesab = '521.3';                                   // gömrük terminalına ödəniş
-    else if (x.nov === 'Məxaric' && x.kateqoriya === 'Bank xərci' && QVO.gelen.has(v) && x.kontragent && !/BANK|KAPITAL|AZ[ƏE]R-?T[ÜU]RK|Z[İI]RAAT|PAŞA|PASA|XƏZİNƏ|XEZINE/i.test(x.kontragent)) x.kateqoriya = 'Təchizatçıya ödəniş';   // təchizatçıya "xidmət haqqı" ödənişi (məs. CASPOS abunəsi)
+    else if (x.nov === 'Məxaric' && x.kateqoriya === 'Bank xərci' && QVO.gelen.has(v) && x.kontragent && !/^\s*x[iı]dm[eə]t\s+haqq[iı]\s*$/i.test(x.teyinat || '') && !/komis/i.test(x.teyinat || '') && !/BANK|KAPITAL|AZ[ƏE]R-?T[ÜU]RK|Z[İI]RAAT|PAŞA|PASA|XƏZİNƏ|XEZINE/i.test(x.kontragent)) x.kateqoriya = 'Təchizatçıya ödəniş';   // təchizatçıya "xidmət haqqı" ödənişi (məs. CASPOS abunəsi)
     if (x.nov === 'Məxaric' && ['Digər xərc', 'Təchizatçıya ödəniş'].includes(x.kateqoriya) && !v && (kurH.get(x.hesab_id) || 1) !== 1 && x.kontragent && !/HACIOGLU|HACIOĞLU/i.test(x.kontragent) && !/KAPITAL|BANK/i.test(x.kontragent)) {
       x.kateqoriya = 'Təchizatçıya ödəniş'; x._xv = xAcar(x.kontragent); }                                                                // xarici təchizatçıya valyuta ilə ödəniş — 531
     else if (x.nov === 'Məxaric' && x.kateqoriya === 'Digər xərc') {
