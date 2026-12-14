@@ -2820,6 +2820,11 @@ async function qaimeIdxal(ist) {
 }
 // Gələn/göndərilən qaimələri bazaya yazır (Excel idxalı və FACTS Köməkçi üçün ortaq).
 // rows: {voen, kontragent, seriya, nomre, tarix, esas, edv, umumi?, yekun?, status, qeyd, __xam}
+async function bankKatQaimeyeGore(ist, voenler) {
+  if (!voenler.length) return 0; const [nov, kohne, yeni] = ist === 'gelen' ? ['Məxaric', 'Digər xərc', 'Təchizatçıya ödəniş'] : ['Mədaxil', 'Digər gəlir', 'Alıcıdan daxilolma'];
+  let n = 0; for (const h of hisse(voenler, 100)) { const r = await q(sb.from('bank_emeliyyatlari').update({ kateqoriya: yeni }).eq('nov', nov).eq('kateqoriya', kohne).in('voen', h).select('id')); n += r.length; }
+  return n;
+}
 async function qaimeYaz(ist, rows, ir = () => {}) {
   const gelen = ist === 'gelen';
   const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib').eq('istiqamet', ist).order('id'));
@@ -2863,6 +2868,8 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
   const A2 = await ayarlar(); let sira0 = []; try { sira0 = JSON.parse(A2['xam_sira_' + ist] || '[]'); } catch (_) {}
   if (sira.length) await ayarYaz(A2, 'xam_sira_' + ist, JSON.stringify([...sira0, ...sira.filter(h => !sira0.includes(h))]));
   if (!gelen) await yazilanBagla().catch(() => 0);
+  // əvvəl yüklənmiş bank çıxarışında bu kontragentlərin "Digər gəlir/xərc" kimi düşmüş ödənişləri düzgün kateqoriyaya keçir
+  await bankKatQaimeyeGore(ist, [...new Set(rows.map(r => String(r.voen || '').replace(/\D/g, '')).filter(v => v.length === 10))]).catch(() => 0);
   await ayarYaz(A2, 'son_yukleme_' + ist, new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 19).replace('T', ' ')); S.cache.ayar = null;
   try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
   return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu${gozleyen ? ` · ${gozleyen} qaimə vergidə hələ təsdiq gözləyir, gətirilmədi` : ''} · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
@@ -7679,6 +7686,12 @@ async function defterQur(b) {
     if (!v) { const t = `${x.kontragent || ''} ${x.teyinat || ''}`, ib = (t.toUpperCase().replace(/\s/g, '').match(/AZ\d\d[A-Z]{4}\d{20}/g) || []).find(z => KIB.has(z)); if (ib) v = KIB.get(ib); }
     if (!v) { const n = adN(x.kontragent); if (n.length >= 5) { const z = KAD.filter(([a]) => n.includes(a) || a.includes(n)); if (new Set(z.map(q_ => q_[1])).size === 1) v = z[0][1]; } }
     BVC.set(x.id, v); return v; };
+  // bank çıxarışı qaimələrdən əvvəl yüklənibsə, alıcı/təchizatçı ödənişləri "Digər gəlir/xərc" kimi düşmüş ola bilər:
+  // VÖEN-i həmin istiqamətdə qaiməsi olan kontragentə aiddirsə — alıcıdan daxilolma (211) / təchizatçıya ödəniş (531) sayılır
+  const QVO = { geden: new Set(), gelen: new Set() }; qm.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (v && QVO[x.istiqamet]) QVO[x.istiqamet].add(v); });
+  be.forEach(x => { if (MXB[x.id]) return;
+    if (x.nov === 'Mədaxil' && x.kateqoriya === 'Digər gəlir' && QVO.geden.has(bVoen(x))) x.kateqoriya = 'Alıcıdan daxilolma';
+    else if (x.nov === 'Məxaric' && x.kateqoriya === 'Digər xərc' && QVO.gelen.has(bVoen(x))) x.kateqoriya = 'Təchizatçıya ödəniş'; });
   const HOV0 = { gelen: 0, geden: 0 };   // VÖEN-i tapılmayan bank ödənişləri — qalan hesabsız ödənişləri ümumi məbləğlə örtür
   be.forEach(x => { if (MXB[x.id]) return; const v = bVoen(x);
     const n = x.nov === 'Məxaric' && x.kateqoriya === 'Təchizatçıya ödəniş' ? 'gelen' : x.nov === 'Mədaxil' && x.kateqoriya === 'Alıcıdan daxilolma' ? 'geden' : null;
