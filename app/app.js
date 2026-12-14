@@ -2950,7 +2950,7 @@ function gomrukForm(nov, r) {
 }
 
 /* ---------- Bank hesabları ---------- */
-const BANK_KAT = ['POS satışı', 'Alıcıdan daxilolma', 'Təchizatçıya ödəniş', 'Vergi ödənişi', 'Əmək haqqı', 'DSMF / sığorta', 'Kredit / borc', 'Təsisçi', 'Kassadan mədaxil', 'Bank xərci', 'Kredit faizi', 'Hesablar arası', 'Digər xərc', 'Digər gəlir'];
+const BANK_KAT = ['POS satışı', 'Kreditlə satış', 'Alıcıdan daxilolma', 'Təchizatçıya ödəniş', 'Vergi ödənişi', 'Əmək haqqı', 'DSMF / sığorta', 'Kredit / borc', 'Təsisçi', 'Kassadan mədaxil', 'Bank xərci', 'Kredit faizi', 'Hesablar arası', 'Digər xərc', 'Digər gəlir'];
 async function pageBank(params) {
   const w = canWrite(), dep = params.get('dep') === '1';
   shell(dep ? 'depozit' : 'bank', dep ? 'ƏDV depozit' : 'Bank və kassa', '', `${w ? `<button class="btn" id="bidx">${ico('up')}Import</button><button class="btn" id="bhyeni">${ico('plus')}Yeni hesab</button>${dep ? '' : '<button class="btn" id="bkassa">+ Kassa</button>'}<button class="btn primary" id="byeni">${ico('plus')}Əməliyyat</button>` : ''}`);
@@ -3427,7 +3427,8 @@ function bankIdxal(hesabId, bh) {
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
         let kat = nov === 'Mədaxil' ? 'Digər gəlir' : 'Digər xərc';
-        if (nov === 'Mədaxil' && posMi({ kontragent: kontr, teyinat: tey })) kat = 'POS satışı';
+        if (/POSK\d/i.test(tey)) kat = 'Kreditlə satış';
+        else if (nov === 'Mədaxil' && posMi({ kontragent: kontr, teyinat: tey })) kat = 'POS satışı';
         else if (nov === 'Mədaxil' && /KREDITIN\s*VERILM|KREDİTİN\s*VERİLM/i.test(T)) kat = 'Kredit / borc';
         else if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMI?SS?I?YA|KOMİSS?İYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
           || (nov === 'Məxaric' && sened && medSn.has(sened) && !tey) || /xidmət haqqı|komissiya/i.test(kontr || '')) kat = 'Bank xərci';
@@ -3603,7 +3604,7 @@ async function pageSahibkarMdss(params) {
   const kassaH = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), QS = {}, KS = {};
   Q.filter(x => !LEGV_RE.test(x.status || '')).forEach(x => { const k = String(x.tarix).slice(0, 7); QS[k] = r2((QS[k] || 0) + (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz))); });
   const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
-  const posX = x => x.kateqoriya === 'POS satışı' || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x));
+  const posX = x => x.kateqoriya === 'POS satışı' || x.kateqoriya === 'Kreditlə satış' || /POSK\d/i.test(x.teyinat || '') || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x));
   BE.filter(x => (kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi', 'POS satışı'].includes(x.kateqoriya)) || (!kassaH.has(x.hesab_id) && posX(x))).forEach(x => { const k = String(x.tarix).slice(0, 7), pk = posX(x) ? posKom(x, PKB) : { k: 0, c: false }; KS[k] = r2((KS[k] || 0) + num(x.mebleg) + (pk.c ? pk.k : 0)); });
   const setir = aylar.map(a => {
     const el = A['mdss_gelir_' + a.slice(0, 7)], gelir = num(el), ea = A['satis_azad_' + a.slice(0, 7)], azad = num(ea);
@@ -3613,7 +3614,7 @@ async function pageSahibkarMdss(params) {
   });
   const cem = f => r2(setir.reduce((s, x) => s + num(x[f]), 0));
   const kodu = (k, s) => `<div class="muted" style="font-weight:400;font-size:11px">kod ${k} · səviyyə ${s}</div>`;
-  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimələrdən</th><th class="n">Kassa + POS</th><th class="n">${sade ? 'Satış' : 'ƏDV-li satış'}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV (18%)</th>'}<th class="n">${sade ? 'Digər gəlir (satışdankənar)' : 'ƏDV-dən azad / cəlb edilməyən'}</th>
+  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimələrdən</th><th class="n">Kassa, POS, kredit</th><th class="n">${sade ? 'Satış' : 'ƏDV-li satış'}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV (18%)</th>'}<th class="n">${sade ? 'Digər gəlir (satışdankənar)' : 'ƏDV-dən azad / cəlb edilməyən'}</th>
       <th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>
       ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}<th class="n">Cəmi</th></tr></thead>
       <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n muted">${x.qs ? fmt(x.qs, 2) : ''}</td><td class="n muted">${x.ks ? fmt(x.ks, 2) : ''}</td>
@@ -7629,7 +7630,7 @@ function bankXidmet(x, BXB) {
   return v > 0 && v < num(x.mebleg) ? r2(v) : 0;
 }
 const BANK_KAT_HESAB = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
-  'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222' };
+  'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222', 'Kreditlə satış': '601' };
 const HP_ALT = { '545.1': 'Təsisçi (sahibkar) ilə hesablaşmalar', '521.1': 'ƏDV', '521.2': 'Ödəmə mənbəyində gəlir vergisi', '521.3': 'Gömrük ödənişləri', '721.1': 'Əmək haqqı və sosial ayırmalar', '721.2': 'Xidmət xərcləri', '721.3': 'Amortizasiya', '731.1': 'Bank xidmətləri', '731.2': 'Növü təyin olunmamış qaimələr' };
 let HP_IST = {};   // istifadəçinin yarımhesabları (ayarlar: hp_alt) — {kod: ad}
 const hpYukle = j => { try { HP_IST = JSON.parse(j || '{}') || {}; } catch (_) { HP_IST = {}; } };
@@ -7695,6 +7696,8 @@ async function defterQur(b) {
   // bank çıxarışı qaimələrdən əvvəl yüklənibsə, alıcı/təchizatçı ödənişləri "Digər gəlir/xərc" kimi düşmüş ola bilər:
   // VÖEN-i həmin istiqamətdə qaiməsi olan kontragentə aiddirsə — alıcıdan daxilolma (211) / təchizatçıya ödəniş (531) sayılır
   const QVO = { geden: new Set(), gelen: new Set() }; qm.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (v && QVO[x.istiqamet]) QVO[x.istiqamet].add(v); });
+  // POSK… müqavilələri — kreditlə satış: daxilolma satışdır (Kt 601), "geri" ödəniş satışın qaytarılmasıdır (Dt 601)
+  be.forEach(x => { if (!MXB[x.id] && /POSK\d/i.test(x.teyinat || '') && !['Hesablar arası', 'Bank xərci'].includes(x.kateqoriya)) x.kateqoriya = 'Kreditlə satış'; });
   be.forEach(x => { if (MXB[x.id]) return; const v = bVoen(x), T = String(`${x.kontragent || ''} ${x.teyinat || ''}`).replace(/[ƏəÜüÖöĞğıİŞşÇç]/g, c => ({ Ə: 'E', ə: 'e', Ü: 'U', ü: 'u', Ö: 'O', ö: 'o', Ğ: 'G', ğ: 'g', ı: 'i', İ: 'I', Ş: 'S', ş: 's', Ç: 'C', ç: 'c' })[c]).toUpperCase();
     const alici = QVO.geden.has(v) && !QVO.gelen.has(v), satici = QVO.gelen.has(v) && !QVO.geden.has(v);
     if (x.nov === 'Məxaric' && x.kateqoriya === 'Digər xərc') {
@@ -7721,7 +7724,7 @@ async function defterQur(b) {
     else y(o.tarix, pul, '211', m, `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : ''); });
   // bank əməliyyatları
   const KAT = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
-    'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222' };
+    'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222', 'Kreditlə satış': '601' };
   const BXB = (() => { try { return JSON.parse(A.bx_bank || '{}'); } catch (_) { return {}; } })();
   const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
   const gomOd = x => x.kateqoriya === 'Vergi ödənişi' && /VID=506|GÖMRÜ|GOMRU/i.test(`${x.teyinat || ''} ${x.kontragent || ''}`);   // gömrük ödənişi 521.3-ü bağlayır
