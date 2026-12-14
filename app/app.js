@@ -7739,12 +7739,23 @@ async function defterQur(b) {
     const n = x.nov === 'Məxaric' && x.kateqoriya === 'Təchizatçıya ödəniş' ? 'gelen' : x.nov === 'Mədaxil' && x.kateqoriya === 'Alıcıdan daxilolma' ? 'geden' : null;
     if (!n) return; if (v) HOV[n].set(v, r2((HOV[n].get(v) || 0) + num(x.mebleg))); else HOV0[n] = r2(HOV0[n] + num(x.mebleg)); });
   od.forEach(o => { const x = qI.get(o.qaime_id), ad = qisaAd((x && x.kontragent) || o.kontragent || ''), pul = o.hesab_id ? hk(o.hesab_id) : '222';
+    // bank çıxarışları yüklənibsə, bankı göstərilməmiş qaimə ödənişləri (məs. əvəzləşmə faylından) uçota yazılmır — pulun hərəkəti bankdan görünür, 222-də qalıq yaranmır
+    if (!o.hesab_id && be.length) return;
     let m = num(o.mebleg);
     if (!o.hesab_id && x && x.voen && HOV[o.istiqamet]) { const v = String(x.voen).replace(/\D/g, ''), hov = HOV[o.istiqamet].get(v) || 0, ort = Math.min(hov, m);
       if (ort > 0) { HOV[o.istiqamet].set(v, r2(hov - ort)); m = r2(m - ort); } }
     if (!o.hesab_id && m > 0 && HOV0[o.istiqamet] > 0) { const ort = Math.min(HOV0[o.istiqamet], m); HOV0[o.istiqamet] = r2(HOV0[o.istiqamet] - ort); m = r2(m - ort); }
     if (o.istiqamet === 'gelen') y(o.tarix, '531', pul, m, `Ödəniş: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : '');
     else y(o.tarix, pul, '211', m, `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : ''); });
+  // hesablar arası köçürmələr: bir hesabdan çıxan o biri hesaba daxil olanla tutuşdurulur (±1 gün, məbləğ ±0,5% — valyuta çevrilməsi)
+  { const HA = be.filter(x => !MXB[x.id] && x.kateqoriya === 'Hesablar arası'), used = new Set(), gun = (p_, q_) => Math.abs(new Date(p_) - new Date(q_)) / 864e5;
+    HA.filter(x => x.nov === 'Məxaric').sort((p_, q_) => num(q_.mebleg) - num(p_.mebleg)).forEach(o => {
+      const c = HA.find(z => !used.has(z.id) && z.nov === 'Mədaxil' && z.hesab_id !== o.hesab_id && gun(z.tarix, o.tarix) <= 1 && Math.abs(num(z.mebleg) - num(o.mebleg)) <= Math.max(0.01, num(o.mebleg) * 0.005));
+      if (!c) return; used.add(c.id); used.add(o.id); const f = r2(num(c.mebleg) - num(o.mebleg));
+      if (f < -0.004) y(c.tarix, '731', '222', -f, `Məzənnə fərqi: hesablar arası köçürmə (${fmt(num(o.mebleg), 2)} → ${fmt(num(c.mebleg), 2)})`, 'Bank');
+      else if (f > 0.004) y(c.tarix, '222', '611', f, `Məzənnə fərqi: hesablar arası köçürmə (${fmt(num(o.mebleg), 2)} → ${fmt(num(c.mebleg), 2)})`, 'Bank'); });
+    // qarşılığı tapılmayan "hesabın möhkəmləndirilməsi" — nağd pul kassadan banka (və ya bankdan kassaya)
+    HA.filter(x => !used.has(x.id) && /m[oö][hx]k[eəa]ml[eəa]nd[iı]r/i.test(x.teyinat || '')).forEach(x => { if (x.nov === 'Mədaxil') x.kateqoriya = 'Kassadan mədaxil'; else x._hesab = '221'; }); }
   // bank əməliyyatları
   const KAT = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
     'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222', 'Kreditlə satış': '601' };
