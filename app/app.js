@@ -3445,8 +3445,8 @@ function bankIdxal(hesabId, bh) {
         else if (nov === 'Məxaric' && /MUZDLA I?SLEYENLER|MUZDLA İŞLƏYƏNLƏR|SOSIAL SIGORTA|SOSİAL SIĞORTA|\bDSMF\b|TIBBI SIGORTA|TİBBİ SIĞORTA|MESGULLUQ AGENT|MƏŞĞULLUQ AGENT/.test(T)) kat = 'DSMF / sığorta';
         else if (nov === 'Məxaric' && /MALIYYE|MALİYYƏ/.test(T) && /ELAVE DEYER|ƏLAVƏ DƏYƏR|114117/.test(T)) kat = 'Vergi ödənişi';
         else if (nov === 'Mədaxil' && /SATIŞDAN MƏDAXİL|SATISDAN MEDAXIL/.test(T)) kat = 'Kassadan mədaxil';
+        else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';   // öz hesabımızdan — hesablar arası (möhkəmləndirmə yazılsa da)
         else if (nov === 'Mədaxil' && /HESABIN MO[HX]K[EƏA]ML[EƏA]NDIRILM|HESABIN MÖHKƏMLƏNDİRİLM/.test(T)) kat = 'Kassadan mədaxil';
-        else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
         else if (nov === 'Mədaxil' && /KAPITAL BANK/i.test(kontr || '')) kat = 'Kassadan mədaxil';
         else if (nov === 'Məxaric' && /büdcə/i.test(String(r.enov || ''))) kat = 'Vergi ödənişi';
         else if (edvOd || esasOd) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
@@ -7731,6 +7731,8 @@ async function defterQur(b) {
   const QVO = { geden: new Set(), gelen: new Set() }; qm.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (v && QVO[x.istiqamet]) QVO[x.istiqamet].add(v); });
   // POSK… müqavilələri — kreditlə satış: daxilolma satışdır (Kt 601), "geri" ödəniş satışın qaytarılmasıdır (Dt 601)
   be.forEach(x => { if (!MXB[x.id] && /POSK\d/i.test(x.teyinat || '') && !['Hesablar arası', 'Bank xərci'].includes(x.kateqoriya)) x.kateqoriya = 'Kreditlə satış'; });
+  const OZV = String(A.firma_voen || '').replace(/\D/g, '');
+  be.forEach(x => { if (!MXB[x.id] && OZV && String(x.voen || '').replace(/\D/g, '') === OZV && ['Kassadan mədaxil', 'Digər gəlir', 'Digər xərc'].includes(x.kateqoriya)) x.kateqoriya = 'Hesablar arası'; });   // öz VÖEN-imizlə — öz hesablarımız arasında
   be.forEach(x => { if (MXB[x.id]) return; const v = bVoen(x), T = String(`${x.kontragent || ''} ${x.teyinat || ''}`).replace(/[ƏəÜüÖöĞğıİŞşÇç]/g, c => ({ Ə: 'E', ə: 'e', Ü: 'U', ü: 'u', Ö: 'O', ö: 'o', Ğ: 'G', ğ: 'g', ı: 'i', İ: 'I', Ş: 'S', ş: 's', Ç: 'C', ç: 'c' })[c]).toUpperCase();
     const alici = QVO.geden.has(v) && !QVO.gelen.has(v), satici = QVO.gelen.has(v) && !QVO.geden.has(v);
     if (x.nov === 'Məxaric' && /AZ[ƏE]RTERM[İI]NAL/i.test(x.kontragent || '')) x._hesab = '521.3';                                   // gömrük terminalına ödəniş
