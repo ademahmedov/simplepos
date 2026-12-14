@@ -7673,7 +7673,7 @@ async function defterQur(b) {
   const kurH = new Map(bh.map(h => [h.id, KUR(h.valyuta)]));
   be.forEach(x => { const k_ = kurH.get(x.hesab_id) || 1; if (k_ !== 1) { x._val = num(x.mebleg); x.mebleg = r2(num(x.mebleg) * k_); } });
   // xarici kontragentin açarı (VÖEN əvəzinə): adın ilk iki sözü
-  const xAcar = t => { const w = String(t || '').toUpperCase().replace(/İ/g, 'I').replace(/[^A-Z0-9ƏÖÜĞÇŞ ]/g, ' ').split(/\s+/).filter(z => z.length > 1 && !/^(CO|LTD|LLC|THE|AND|MMC)$/.test(z)); return w.length ? 'X:' + w.slice(0, 2).join(' ') : ''; };
+  const xAcar = t => { const w = String(t || '').replace(/[ƏəÖöÜüĞğÇçŞşİıI]/g, c => ({ Ə: 'E', ə: 'E', Ö: 'O', ö: 'O', Ü: 'U', ü: 'U', Ğ: 'G', ğ: 'G', Ç: 'C', ç: 'C', Ş: 'S', ş: 'S', İ: 'I', ı: 'I', I: 'I' })[c]).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(z => z.length > 1 && !/^(CO|LTD|LLC|THE|AND|MMC)$/.test(z)); return w.length ? 'X:' + w.slice(0, 2).join(' ') : ''; };
   const qNo = x => [x.seriya, x.nomre].filter(Boolean).join(' ');
   const qI = new Map(qm.map(x => [x.id, x]));
   // ilkin qalıqlar
