@@ -2954,11 +2954,15 @@ async function pageBank(params) {
     return { l, qaliq: s };
   };
   if (!bh.length) { $('#page').innerHTML = `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Bank hesabı yoxdur</div><div class="muted">Şirkətin cari hesabını və ƏDV depozit hesabını əlavə edin.</div></div>`; return; }
-  const H = bh.filter(h => !dep || h.edv_depozit).map(h => ({ h, ...hereket(h) })), cari = H.find(x => x.h.id === sec) || H[0];
+  // gizlədilmiş hesablar (boş və ya nadir istifadə olunan) kartlarda görünmür, amma uçotda qalır
+  const AG = await ayarlar(), GZ = (() => { try { return JSON.parse(AG.bank_gizli || '[]'); } catch (_) { return []; } })(), gGoster = params.get('g') === '1';
+  const H0 = bh.filter(h => !dep || h.edv_depozit).map(h => ({ h, ...hereket(h) })), H = H0.filter(x => gGoster || !GZ.includes(x.h.id) || x.h.id === sec), cari = H.find(x => x.h.id === sec) || H[0];
+  const gzSay = H0.filter(x => GZ.includes(x.h.id)).length;
   $('.topbar .sub').textContent = `Cəmi qalıq: ${man(H.reduce((a, x) => a + (x.h.valyuta === 'AZN' ? x.qaliq : 0), 0))}`;
   $('#page').innerHTML = `<div class="bank-kartlar">${H.map(x => `<a class="bank-kart ${x === cari ? 'on' : ''} ${/^Kassa/.test(x.h.bank) ? 'kassa' : ''}" href="#/${dep ? 'depozit' : 'bank'}?h=${x.h.id}"><small>${/^Kassa/.test(x.h.bank) ? '💵 ' : ''}${esc(x.h.bank)}${x.h.edv_depozit ? ' · ƏDV depozit' : ''}${muhFirma() ? ` · ${/^Kassa/.test(x.h.bank) ? '221' : x.h.edv_depozit ? '226' : BANK_KOD[x.h.id] || ''}` : ''}</small>
-      <b>${fmt(x.qaliq, 2)} ${esc(x.h.valyuta)}</b><span class="muted">${esc(x.h.hesab_no || '')}</span></a>`).join('')}</div>
-    <div class="card" style="padding:0;margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0"><h3 style="margin:0">${esc(cari.h.bank)} — çıxarış</h3><span style="display:flex;gap:6px">${/^Kassa/.test(cari.h.bank) ? '' : '<button class="btn sm" id="bhrk">Rekvizitlər</button>'}${w ? '<button class="btn sm" id="bhed">Hesabı düzəlt</button>' : ''}</span></div>
+      <b>${fmt(x.qaliq, 2)} ${esc(x.h.valyuta)}</b><span class="muted">${esc(x.h.hesab_no || '')}${GZ.includes(x.h.id) ? ' · gizli' : ''}</span></a>`).join('')}</div>
+    ${gzSay ? `<div style="margin-top:6px"><a href="#/${dep ? 'depozit' : 'bank'}?h=${cari.h.id}${gGoster ? '' : '&g=1'}" class="muted" style="font-size:13px">${gGoster ? 'Gizli hesabları gizlət' : `Gizli hesablar (${gzSay}) — göstər`}</a></div>` : ''}
+    <div class="card" style="padding:0;margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0"><h3 style="margin:0">${esc(cari.h.bank)} — çıxarış</h3><span style="display:flex;gap:6px">${/^Kassa/.test(cari.h.bank) ? '' : '<button class="btn sm" id="bhrk">Rekvizitlər</button>'}${w ? `<button class="btn sm" id="bhgz">${GZ.includes(cari.h.id) ? 'Göstər' : 'Gizlət'}</button>` : ''}${w ? '<button class="btn sm" id="bhed">Hesabı düzəlt</button>' : ''}</span></div>
     ${cari.l.length ? `<table class="t"><thead><tr><th>Tarix</th><th>Kateqoriya</th><th>Kontragent</th><th>Təyinat</th><th class="n">Mədaxil</th><th class="n">Məxaric</th><th class="n">Qalıq</th></tr></thead><tbody>
       <tr><td></td><td colspan="5" class="muted">İlkin qalıq${cari.h.ilkin_tarix ? ' — ' + fd(cari.h.ilkin_tarix) : ''}</td><td class="n">${fmt(cari.h.ilkin_qaliq, 2)}</td></tr>
       ${cari.l.map((x, i) => `<tr class="${x.em && w ? 'click' : ''}" data-bi="${i}"><td>${fd(x.t)}</td><td>${esc(x.kat || '')}</td><td>${esc(x.kontr || '')}</td><td>${esc(x.tey || '')}</td>
@@ -2967,6 +2971,8 @@ async function pageBank(params) {
       : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>
     <p class="muted" style="font-size:12.5px">Bank hesabı göstərilmiş qaimə-faktura ödənişləri çıxarışda avtomatik əks olunur.</p>`;
   if ($('#bhed')) $('#bhed').onclick = () => bankHesabForm(cari.h);
+  if ($('#bhgz')) $('#bhgz').onclick = async () => { const L = GZ.includes(cari.h.id) ? GZ.filter(i => i !== cari.h.id) : [...GZ, cari.h.id];
+    try { await ayarYaz(AG, 'bank_gizli', JSON.stringify(L)); S.cache.ayar = null; toast(L.includes(cari.h.id) ? 'Hesab gizlədildi — uçotda qalır' : 'Hesab göstərilir'); location.hash = `#/${dep ? 'depozit' : 'bank'}`; } catch (er) { fail(er); } };
   if ($('#bhrk')) $('#bhrk').onclick = async () => { const A = await ayarlar(), R = bhRekv(A, cari.h.id), h = cari.h;
     const L = [['Hesab sahibi', A.firma_adi || S.magaza.ad], ['VÖEN', A.firma_voen], ['Hesab (IBAN)', h.hesab_no], ['Valyuta', h.valyuta], ['Bank', h.bank], ['Bank kodu', R.kod], ['Bankın VÖEN-i', R.voen], ['SWIFT', R.swift], ['Müxbir hesab', R.mh]].filter(x => x[1]);
     const m = modal('Bank rekvizitləri', `<table class="t"><tbody>${L.map(([k, v]) => `<tr><td class="muted" style="width:150px">${k}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table>
@@ -7622,7 +7628,8 @@ function posKom(x, PKB) {
   const e = PKB && PKB[x.id]; if (e) return { k: r2(num(e.k)), c: !!e.c };
   const k = posKomTeyinat(x.teyinat); return k > 0 && k < num(x.mebleg) ? { k: r2(k), c: true } : { k: 0, c: true };
 }
-const posMi = x => /POS[- ]?TERMINAL|\bPOS\b|EKVAYR|ACQUIR/i.test(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`);
+const posMi = x => { const k = String((x && x.kontragent) || ''), t = String((x && x.teyinat) || '');
+  return /POS[- ]?TERMINAL|\bPOS\b|EKVAYR|ACQUIR|ANI\s?PAY/i.test(`${k} ${t}`) || /MILLION SYSTEM/i.test(k) || /^MILLION\s+MAL/i.test(t.trim()); };
 // bank əməliyyatının kontragent VÖEN-i: sahə boşdursa, kontragent adının və ya təyinatın içindəki 10 rəqəmli VÖEN
 const bankVoen = x => { const v = String((x && x.voen) || '').replace(/\D/g, ''); if (v) return v;
   const m = /(?<!\d)(\d{10})(?!\d)/.exec(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`); return m ? m[1] : ''; };
@@ -7662,7 +7669,10 @@ async function defterQur(b) {
     bankHesablari(), all(() => sb.from('emek_haqqi').select('ay,hesablanan,gelir_vergisi,dsmf_isci,issizlik_isci,tibbi_isci,dsmf_isveren,issizlik_isveren,tibbi_isveren').lte('ay', b).order('id')),
     all(() => sb.from('gomruk').select('nov,tarix,beyanname,edv,rusum,diger').lte('tarix', b).order('id')),
     all(() => sb.from('kontragentler').select('voen,nov,ad,hesab').order('id')).then(l => { const m = new Map(l.map(k => [k.voen, k.nov])); m.L = l; return m; }), EVDB.hamisi().catch(() => []), MXDB.hamisi().catch(() => [])]);
-  const Y = []; const y = (t, dt, kt, m, mz, mn, v) => { m = r2(m); if (Math.abs(m) < 0.005 || !t || t > b) return; if (m < 0) { [dt, kt] = [kt, dt]; m = -m; } Y.push({ t, dt, kt, m, mz, mn, v: v ? String(v).replace(/\D/g, '') : '' }); };
+  // uçotun başlanğıc tarixi: ondan əvvəlki əməliyyatlar uçota düşmür, ilkin qalıqlar həmin tarixə keçir
+  const BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? A.ucot_basla : '';
+  const Y = []; const y = (t, dt, kt, m, mz, mn, v) => { m = r2(m); if (Math.abs(m) < 0.005 || !t || t > b) return;
+    if (BAS && t < BAS) { if (mn === 'İlkin qalıqlar' || /ilkin qalıq/i.test(mz || '')) t = BAS; else return; } if (m < 0) { [dt, kt] = [kt, dt]; m = -m; } Y.push({ t, dt, kt, m, mz, mn, v: v ? String(v).replace(/\D/g, '') : '' }); };
   hpBankYukle(bh); const hk = bankHk;
   const qNo = x => [x.seriya, x.nomre].filter(Boolean).join(' ');
   const qI = new Map(qm.map(x => [x.id, x]));
@@ -7723,7 +7733,7 @@ async function defterQur(b) {
     y(t, '533', '521.2', num(x.gelir_vergisi), `Gəlir vergisi tutulub — ${ay}`, 'Əmək haqqı');
     y(t, '533', '522', num(x.dsmf_isci) + num(x.issizlik_isci) + num(x.tibbi_isci), `İşçidən tutulan sosial ayırmalar — ${ay}`, 'Əmək haqqı'); });
   // gömrük (idxal)
-  gm.filter(x => x.nov === 'idxal').forEach(x => { y(x.tarix, '241', '521.3', num(x.edv), `İdxal ƏDV-si, bəyannamə ${x.beyanname || ''}`, 'Gömrük'); y(x.tarix, '731', '521.3', num(x.rusum) + num(x.diger), `Gömrük rüsumu və yığımlar, bəyannamə ${x.beyanname || ''}`, 'Gömrük'); });
+  gm.filter(x => x.nov === 'idxal').forEach(x => { y(x.tarix, '241', '521.3', num(x.edv), `İdxal ƏDV-si, bəyannamə ${x.beyanname || ''}`, 'Gömrük'); y(x.tarix, '201', '521.3', num(x.rusum) + num(x.diger), `Gömrük rüsumu və yığımlar (malın maya dəyərinə), bəyannamə ${x.beyanname || ''}`, 'Gömrük'); });
   // aylıq (pərakəndə) satış və satılmış malın maya dəyəri — Mənfəət/Zərər qaydası ilə
   const il1 = +((qm[0] && qm[0].tarix) || today()).slice(0, 4), il2 = +b.slice(0, 4);
   // illərin hesablaması bir-birini gözləmədən paralel
@@ -7760,8 +7770,10 @@ async function pageMuhuc(params) {
   shell('muhuc', 'Mühasibat uçotu', 'Hesablar planı üzrə avtomatik müxabirləşmələr və maliyyə hesabatları',
     `<div class="seg" id="mut">${[['dsc', 'Dövriyyə-saldo'], ['jur', 'Müxabirləşmələr'], ['hy', 'Hesab yoxla'], ['bal', 'Balans'], ['mz', 'Mənfəət və zərər'], ['el', 'Əl ilə yazılışlar'], ['hp', 'Hesablar planı']].map(([k, x]) => `<button data-t="${k}" class="${t === k ? 'on' : ''}">${x}</button>`).join('')}</div>`);
   { const pg = $('#page'), d = document.createElement('div'); d.className = 'ust-filtr no-print';
-    d.innerHTML = `<span class="dovr" style="margin:0"><input class="in" type="date" id="mua" value="${a}"><span>—</span><input class="in" type="date" id="mub" value="${b}"></span><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`;
-    pg.parentElement.insertBefore(d, pg); }
+    d.innerHTML = `<span class="dovr" style="margin:0"><input class="in" type="date" id="mua" value="${a}"><span>—</span><input class="in" type="date" id="mub" value="${b}"></span><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>
+      ${canWrite() ? '<span data-temiz style="display:inline-flex;gap:6px;align-items:center;margin-left:auto" title="Bu tarixdən əvvəlki əməliyyatlar uçota düşmür; köhnə dövrlər ilkin qalıqlarla bağlanır"><span class="muted" style="font-size:13px">Uçot başlanğıcı</span><input class="in" type="date" id="mubas" style="width:150px"></span>' : ''}`;
+    pg.parentElement.insertBefore(d, pg);
+    if ($('#mubas')) { ayarlar().then(A_ => { $('#mubas').value = A_.ucot_basla || ''; $('#mubas').onchange = async e => { try { await ayarYaz(A_, 'ucot_basla', e.target.value || ''); S.cache.ayar = null; toast(e.target.value ? `Uçot ${fd(e.target.value)} tarixindən başlayır` : 'Uçot başlanğıcı götürüldü'); refresh(); } catch (er) { fail(er); } }; }); } }
   const go = o => { const p = new URLSearchParams(params); Object.entries(o).forEach(([k, v]) => p.set(k, v)); location.hash = '#/muhuc?' + p; };
   $$('#mut button').forEach(x => x.onclick = () => go({ t: x.dataset.t }));
   $('#mua').onchange = $('#mub').onchange = () => { if ($('#mua').value && $('#mub').value >= $('#mua').value) go({ a: $('#mua').value, b: $('#mub').value }); };
