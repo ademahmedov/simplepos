@@ -5525,6 +5525,16 @@ function ktBar(on) {
   pg.parentElement.insertBefore(d, pg);
   $$('button', d).forEach(b => b.onclick = () => { location.hash = '#/kontragent' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
 }
+// Xarici kontragentlərin kodları (X0001, X0002, …): ilk görünmə tarixinə görə bir dəfə verilir və Ayarlarda saxlanılır — sonradan dəyişmir
+async function xKodlar(Y) {
+  const A = await ayarlar(); let M = {}; try { M = JSON.parse(A.xkodlar || '{}') || {}; } catch (_) {}
+  const ilk = new Map(); (Y || []).forEach(e => { if (e.v && String(e.v).startsWith('X:') && (!ilk.has(e.v) || e.t < ilk.get(e.v))) ilk.set(e.v, e.t); });
+  const yeni = [...ilk.keys()].filter(k => !M[k]).sort((a, b) => ilk.get(a) < ilk.get(b) ? -1 : ilk.get(a) > ilk.get(b) ? 1 : a.localeCompare(b));
+  if (yeni.length) { let n = Math.max(0, ...Object.values(M).map(k => +String(k).slice(1) || 0));
+    yeni.forEach(k => { M[k] = 'X' + String(++n).padStart(4, '0'); });
+    if (canWrite()) await ayarYaz(A, 'xkodlar', JSON.stringify(M)).then(() => { S.cache.ayar = null; }).catch(() => {}); }
+  return new Map(Object.entries(M));
+}
 async function pageKontragent(params) {
   params = params || new URLSearchParams();
   if (params.get('t') === 'nov') {
@@ -5579,7 +5589,9 @@ async function pageKontragent(params) {
       const vOk = o => /^\d{7,}$/.test(o.voen || ''), yox = L.filter(o => vOk(o) && !kv.has(o.voen)), kodsuz = L.some(o => vOk(o) && kv.has(o.voen) && !(M.get(kv.get(o.voen).id) || {})[kh]);
       if (yox.length) { await kontragentSaxla(yox.map(o => ({ voen: o.voen, ad: o.ad })), ist).catch(() => 0); [kl, M] = await yukle(); }
       else if (kodsuz) { M = await KK.kodla().catch(() => M); } }
-    return new Map(kl.filter(x => x.voen && M.get(x.id)).map(x => [x.voen, M.get(x.id)[ist === 'gelen' ? 'kod_s' : 'kod_a']])); })();
+    const R_ = new Map(kl.filter(x => x.voen && M.get(x.id)).map(x => [x.voen, M.get(x.id)[ist === 'gelen' ? 'kod_s' : 'kod_a']]));
+    if (xar) (await xKodlar(Y)).forEach((kod, k) => R_.set(k, kod)); return R_; })();
+  if (xar) L.sort((a, b) => String(KOD.get(a.voen) || 'X9999').localeCompare(String(KOD.get(b.voen) || 'X9999')));
   $('#page').innerHTML = `<div class="print-only" style="margin-bottom:10px"><div style="font-size:17px;font-weight:700">${esc(A.firma_adi || S.magaza.ad)}</div>
       <div style="font-size:14px;font-weight:600;margin-top:4px">${hesab} — ${dovrYazi}</div></div>
     <div class="ced-ust no-print"><div class="seg" id="kf">${[['hamisi', 'Hamısı'], ['borc', 'Yalnız borcu qalanlar']].map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -7845,7 +7857,8 @@ async function pageMuhuc(params) {
     const kvGoster = KL.length > 1 || (KL[0] && KL[0].v !== '—');
     // kontragent kodları (A… — alıcı, 211; S… — satıcı, 531)
     const KOD = new Map(); if (kvGoster) { const [kl, kk] = await Promise.all([all(() => sb.from('kontragentler').select('id,voen,ad').order('id')).catch(() => []), KK.hamisi().catch(() => new Map())]);
-      kl.forEach(k => { const e = kk.get(k.id) || {}, v = String(k.voen || '').replace(/\D/g, ''); KOD.set(v, hq.startsWith('531') ? e.kod_s || KK.kodlar(e) : hq.startsWith('211') ? e.kod_a || KK.kodlar(e) : KK.kodlar(e)); if (k.ad) ad.set(v, k.ad); }); }
+      kl.forEach(k => { const e = kk.get(k.id) || {}, v = String(k.voen || '').replace(/\D/g, ''); KOD.set(v, hq.startsWith('531') ? e.kod_s || KK.kodlar(e) : hq.startsWith('211') ? e.kod_a || KK.kodlar(e) : KK.kodlar(e)); if (k.ad) ad.set(v, k.ad); });
+      if (KL.some(o => String(o.v).startsWith('X:'))) (await xKodlar(Y)).forEach((kod, k) => KOD.set(k, kod)); }
     $('#page').innerHTML = `${firma}<div class="card" style="padding:12px 16px;margin-bottom:12px" data-temiz><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input class="in" id="muh" type="search" placeholder="Hesab kodu, məs. 531" value="${esc(hq)}" style="width:180px"><button class="btn primary" id="muhb">${ico('search')}Yoxla</button>
         <select class="in" id="muq" style="width:auto;min-width:240px;max-width:380px" title="Qruplaşma: alt hesab və ya kontragent"></select>
