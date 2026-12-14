@@ -3432,6 +3432,8 @@ function bankIdxal(hesabId, bh) {
         else if (nov === 'Mədaxil' && /KREDITIN\s*VERILM|KREDİTİN\s*VERİLM/i.test(T)) kat = 'Kredit / borc';
         else if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMI?SS?I?YA|KOMİSS?İYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
           || (nov === 'Məxaric' && sened && medSn.has(sened) && !tey) || /xidmət haqqı|komissiya/i.test(kontr || '')) kat = 'Bank xərci';
+        else if (nov === 'Məxaric' && /müqavilə üzrə.*[`'"]?Faiz[`'"]?\s*borc/i.test(tey)) kat = 'Kredit faizi';
+        else if (nov === 'Məxaric' && /müqavilə üzrə.*[`'"]?Əsas[`'"]?\s*borc/i.test(tey)) kat = 'Kredit / borc';
         else if (nov === 'Məxaric' && /KREDIT\s*ODENI|KREDİT\s*ÖDƏNİ/i.test(T)) kat = /%|faiz/i.test(kontr || '') ? 'Kredit faizi' : 'Kredit / borc';   // Azər-Türk: kredit ödənişi əsas borc / faiz sətirlərinə bölünür
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if (nov === 'Məxaric' && /MUZDLA I?SLEYENLER|MUZDLA İŞLƏYƏNLƏR|SOSIAL SIGORTA|SOSİAL SIĞORTA|\bDSMF\b|TIBBI SIGORTA|TİBBİ SIĞORTA|MESGULLUQ AGENT|MƏŞĞULLUQ AGENT/.test(T)) kat = 'DSMF / sığorta';
@@ -7747,6 +7749,9 @@ async function defterQur(b) {
     if (!o.hesab_id && m > 0 && HOV0[o.istiqamet] > 0) { const ort = Math.min(HOV0[o.istiqamet], m); HOV0[o.istiqamet] = r2(HOV0[o.istiqamet] - ort); m = r2(m - ort); }
     if (o.istiqamet === 'gelen') y(o.tarix, '531', pul, m, `Ödəniş: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : '');
     else y(o.tarix, pul, '211', m, `Daxilolma: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Qaimə ödənişi', x ? x.voen : ''); });
+  // kredit müqaviləsi üzrə ödənişlər ("… saylı müqavilə üzrə `Əsas` / `Faiz` borcun ödənilməsi"): əsas — 501, faiz — 751
+  be.forEach(x => { if (MXB[x.id] || x.nov !== 'Məxaric') return; const t = String(x.teyinat || '');
+    if (/müqavilə üzrə.*[`'"]?Faiz[`'"]?\s*borc/i.test(t)) x.kateqoriya = 'Kredit faizi'; else if (/müqavilə üzrə.*[`'"]?Əsas[`'"]?\s*borc/i.test(t)) x.kateqoriya = 'Kredit / borc'; });
   // hesablar arası köçürmələr: bir hesabdan çıxan o biri hesaba daxil olanla tutuşdurulur (±1 gün, məbləğ ±0,5% — valyuta çevrilməsi)
   { const HA = be.filter(x => !MXB[x.id] && x.kateqoriya === 'Hesablar arası'), used = new Set(), gun = (p_, q_) => Math.abs(new Date(p_) - new Date(q_)) / 864e5;
     HA.filter(x => x.nov === 'Məxaric').sort((p_, q_) => num(q_.mebleg) - num(p_.mebleg)).forEach(o => {
