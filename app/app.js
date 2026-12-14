@@ -2492,7 +2492,7 @@ async function pageQaimeler(ist, params) {
   const yol = () => { const p = new URLSearchParams(); if ($('#qay').value) p.set('ay', $('#qay').value); if ($('#qyal').checked) p.set('q', '1'); location.hash = `#/${ist}?${p}`; };
   $('#qay').onchange = yol; $('#qyal').onchange = yol;
   if ($('#qidx')) $('#qidx').onclick = () => qaimeIdxal(ist);
-  if ($('#qvg')) $('#qvg').onclick = () => vergidenAl(() => refresh());
+  if ($('#qvg')) $('#qvg').onclick = () => vergidenAl(() => refresh(), typeof ist !== 'undefined' ? ist : '');
   if ($('#qyeni')) $('#qyeni').onclick = () => qaimeForm(ist, null);
   const rows = await all(() => { let s = sb.from('v_qaimeler').select('*').eq('istiqamet', ist); if (ay) s = s.gte('tarix', ay).lte('tarix', ayinSonu(ay)); return s.order('tarix', { ascending: false }).order('id', { ascending: false }); });
   const list = yalniz ? rows.filter(r => num(r.qaliq) > 0.005) : rows;
@@ -6428,6 +6428,7 @@ async function artiqKecmisDovr(il, sonra) {
 /* ---------- FACTS Köməkçi: FACTS ↔ Windows köməkçisi (Asan İmza təsdiqi istifadəçinin telefonunda) ---------- */
 const VK_ENDIR = 'https://github.com/ademahmedov/simplepos/releases/latest/download/FACTS-Komekci.exe';
 const VK_STATUS = { gozleyir: ['Köməkçini gözləyir', 'b-gray'], isleyir: ['İşlənir', 'b-blue'], asan: ['Telefonda təsdiq gözlənir', 'b-amber'], bitdi: ['Hazırdır', 'b-green'], xeta: ['Xəta', 'b-red'], legv: ['Ləğv edildi', 'b-gray'] };
+const vkIst = n => n && n.istiqamet === 'gonderilen' ? 'geden' : 'gelen';
 function vkSetirler(n) {
   return (n && n.qaimeler || []).map(x => ({ voen: x.voen, kontragent: x.ad, seriya: x.seriya, nomre: x.nomre, tarix: x.tarix,
     esas: x.esas, edv: x.edv, yekun: x.yekun, status: x.status, qeyd: x.qeyd || null,
@@ -6447,7 +6448,7 @@ async function vergidenBanner(yer) {
   d.innerHTML = `<span style="flex:1">Vergidən alınmış <b>${T.reduce((a, t) => a + t.netice.say, 0)}</b> qaimə hələ FACTS-a yazılmayıb.</span><button class="btn primary sm">İndi yaz</button>`;
   $(yer).appendChild(d);
   d.querySelector('button').onclick = async e => { e.target.disabled = true; const r = [];
-    try { for (const t of T) { r.push(await qaimeYaz('gelen', vkSetirler(t.netice))); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); }
+    try { for (const t of T) { r.push(await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice))); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); }
       S.cache = {}; toast(r.join(' · '), 7000); refresh(); } catch (er) { e.target.disabled = false; fail(er); } };
 }
 // Qaimələr səhifəsindən birbaşa: köməkçi vergi kabinetindən gələn qaimələri oxuyur, bitəndə FACTS-a özü yazılır
@@ -6545,7 +6546,7 @@ async function kmNisan() {
     if (t.nov === 'qaime_mallari') return vergidenMallar(null, t.id);
     if (t.nov === 'gomruk_gb') return gomrukIdxal(t.id);
     if (t.nov === 'qaime_paket') { await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {}); return kmNisan(); }
-    b.disabled = true; try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
+    b.disabled = true; try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) kmNisan(); });
 // bəyannamənin mal sətirləri: invoys, gömrük dəyəri, rüsum, ƏDV, yığım, maya
@@ -6712,16 +6713,17 @@ async function gomrukIdxal(tid) {
   };
 }
 const vgGozl = () => { try { return localStorage.getItem('vgGozl') === '1'; } catch (_) { return false; } };
-async function vergidenAl(sonra) {
+async function vergidenAl(sonra, ist0) {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
   if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
-  const m = modal('Vergidən al: gələn qaimələr', `<form id="vgf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 8)}01" required></div>
+  const m = modal('Vergidən al: qaimələr', `<form id="vgf"><div class="seg" id="vgist" style="margin-bottom:12px"><button type="button" data-i="gelen" class="on">Gələn qaimələr</button><button type="button" data-i="gonderilen">Göndərilən qaimələr</button></div><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 8)}01" required></div>
       <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
     <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
     <p class="muted" style="font-size:12.5px;margin:0">Kompüterinizdə <b>FACTS Köməkçi</b> açıq olmalıdır. Lazım olsa telefonunuza Asan İmza sorğusu gələcək.  Qaimələr oxunan kimi FACTS-a avtomatik yazılır.</p>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="gz" ${vgGozl() ? 'checked' : ''}> Vergidə <b>təsdiq gözləyən</b> qaimələri də gətir</label>
     <div class="cell-sub" style="margin-left:24px">Seçilməsə, yalnız təsdiqlənmiş qaimələr gətirilir. Təsdiq gözləyənlər sonra dəyişə bilər.</div>
     <div id="vgh" style="margin-top:12px"></div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="vgok">Vergidən al</button>`);
+  let vgIst = ist0 === 'geden' ? 'gonderilen' : 'gelen'; $$('#vgist button', m).forEach(z => z.classList.toggle('on', z.dataset.i === vgIst)); $$('#vgist button', m).forEach(b => b.onclick = () => { vgIst = b.dataset.i; $$('#vgist button', m).forEach(z => z.classList.toggle('on', z === b)); });
   $('[name=gz]', m).onchange = e => { try { localStorage.setItem('vgGozl', e.target.checked ? '1' : ''); } catch (_) {} };
   const f = $('#vgf', m), h = $('#vgh', m); let tid = null, dur = false;
   const izle = async () => {
@@ -6733,7 +6735,7 @@ async function vergidenAl(sonra) {
       ${['bitdi', 'xeta', 'legv'].includes(t.status) ? '' : '<div class="muted" style="font-size:12.5px;margin-top:8px">Pəncərəni bağlaya bilərsiniz — iş arxa planda davam edir, bitəndə aşağı sol küncdə xəbər çıxacaq.</div>'}`;
     if (t.status === 'bitdi') {
       if (t.idxal) { h.innerHTML += '<div class="muted" style="margin-top:6px">Artıq FACTS-a yazılıb.</div>'; return; }
-      try { const n = t.netice || {}, r = n.say ? await qaimeYaz('gelen', vkSetirler(n)) : 'Bu dövrdə gələn qaimə yoxdur';
+      try { const n = t.netice || {}, r = n.say ? await qaimeYaz(vkIst(n), vkSetirler(n)) : `Bu dövrdə ${vkIst(n) === 'geden' ? 'göndərilən' : 'gələn'} qaimə yoxdur`;
         await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {};
         h.innerHTML = `<div class="banner b-green-bg" style="display:block">${esc(r)}</div>`; $('#vgok', m).textContent = 'Hazırdır'; $('#vgok', m).onclick = () => { closeModal(); sonra && sonra(); }; $('#vgok', m).disabled = false;
       } catch (er) { fail(er); }
@@ -6745,7 +6747,7 @@ async function vergidenAl(sonra) {
   $('#vgok', m).onclick = async () => {
     if (tid) return; if (!f.reportValidity()) return; if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
     const x = asanlar.find(z => z.id === f.asan.value); $('#vgok', m).disabled = true;
-    try { const r = await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gelen_qaimeler', parametr: { a: f.a.value, b: f.b.value, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }).select('id').single());
+    try { const r = await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'gelen_qaimeler', parametr: { a: f.a.value, b: f.b.value, istiqamet: vgIst, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }).select('id').single());
       tid = r.id; h.innerHTML = '<div class="banner">Köməkçi gözlənilir…</div>'; setTimeout(izle, 1500); } catch (er) { $('#vgok', m).disabled = false; fail(er); }
   };
 }
@@ -6964,7 +6966,7 @@ async function pageVkomek(params) {
     $('#vkhal').innerHTML = aktiv && !L.some(t => t.status !== 'gozleyir' && ['isleyir', 'asan'].includes(t.status)) && L.some(t => t.status === 'gozleyir' && Date.now() - new Date(t.yaradilib) > 20000)
       ? `<div class="banner b-amber-bg">Tapşırıq köməkçini gözləyir. Kompüterinizdə <b>FACTS Köməkçi</b> açıqdırmı? Açıq deyilsə, işə salın — tapşırığı özü götürəcək.</div>` : '';
     $$('[data-vi]').forEach(b => b.onclick = async () => { const t = L.find(x => x.id === +b.dataset.vi); b.disabled = true; b.textContent = 'Yazılır…';
-      try { const r = await qaimeYaz('gelen', vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
+      try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
     $$('[data-vd]').forEach(b => b.onclick = () => vkDepYaz(L.find(x => x.id === +b.dataset.vd), ciz));
     $$('[data-vl]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'İstifadəçi ləğv etdi', parametr: {} }).eq('id', +b.dataset.vl)); ciz(); });
     $$('[data-vs]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').delete().eq('id', +b.dataset.vs)); ciz(); });

@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.8.7'
+VERSIYA = '1.8.8'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -501,7 +501,7 @@ class Vergi:
             if irəli: irəli(len(L))
             if len(p) < 50: break
             time.sleep(0.4)
-        return L if xam else [qisa(x) for x in L]
+        return L if xam else [qisa(x, 'outbox' in yol) for x in L]
 
     def qaime_mallari(self, eid, menbe='avis'):
         """Bir qaimənin mal sətirləri (sayt qaiməni açanda istifadə etdiyi sorğu)."""
@@ -619,11 +619,11 @@ def _mal_setirleri(j):
     return out, (L[0] if L else (list(j.keys()) if isinstance(j, dict) else None))
 
 
-def qisa(x):
+def qisa(x, gonderilen=False):
     """e-taxes qaiməsini FACTS-ın idxal formatına çevirir. ƏDV dəqiq (4 rəqəm) saxlanır."""
     sn = str(x.get('serialNumber') or ''); m = re.match(r'^([A-Za-z]+\d{4})(\d+)$', sn)
     ser, no = (m.group(1), m.group(2)) if m else ('', sn)
-    s = x.get('sender') or {}
+    s = (x.get('receiver') or x.get('buyer') or {'tin': x.get('receiverTin'), 'name': x.get('receiverName')}) if gonderilen else (x.get('sender') or {})   # göndərilən qaimədə qarşı tərəf alıcıdır
     n = lambda k: float(x.get(k) or 0)
     return {
         'eid': x.get('id'), 'seriya': ser, 'nomre': no, 'voen': s.get('tin') or '', 'ad': (s.get('name') or '').strip(),
@@ -886,10 +886,11 @@ class Icraci:
         self.log(f"Tapşırıq #{t['id']}: paket {n.get('status')} ({ok})")
 
     def _gelen(self, t, p, v):
-        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Gələn qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
-        L = v.gelen_qaimeler(p['a'], p['b'], irəli=lambda k: self.f.yaz(t['id'], {'mesaj': f'Oxunur… {k} qaimə'}))
-        self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'qaimeler': L, 'say': len(L), 'voen': t['voen'], 'a': p['a'], 'b': p['b']},
-                             'mesaj': f'{len(L)} gələn qaimə oxundu', 'kod': None})
+        gon = p.get('istiqamet') == 'gonderilen'; ad = 'Göndərilən' if gon else 'Gələn'
+        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"{ad} qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
+        L = (v.gonderilen_qaimeler if gon else v.gelen_qaimeler)(p['a'], p['b'], irəli=lambda k: self.f.yaz(t['id'], {'mesaj': f'Oxunur… {k} qaimə'}))
+        self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'qaimeler': L, 'say': len(L), 'voen': t['voen'], 'a': p['a'], 'b': p['b'], 'istiqamet': 'gonderilen' if gon else 'gelen'},
+                             'mesaj': f'{len(L)} {ad.lower()} qaimə oxundu', 'kod': None})
         self.log(f"Tapşırıq #{t['id']}: {len(L)} qaimə")
 
     def _depozit(self, t, p, v):
