@@ -5490,6 +5490,40 @@ function ktBar(on) {
   pg.parentElement.insertBefore(d, pg);
   $$('button', d).forEach(b => b.onclick = () => { location.hash = '#/kontragent' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
 }
+// Eyni adlı, fərqli VÖEN-li kontragentlər (adətən VÖEN-də bir rəqəm səhv yazılıb) — tapılır və birləşdirilir
+const kAdN = t => String(t || '').toLocaleUpperCase('az').replace(/MƏHDUD MƏSULİYYƏTLİ CƏMİYYƏTİ|MƏHDUD MƏSULIYYƏTLI CƏMIYYƏTI|\b(MMC|ASC|QSC|LTD|LLC)\b/g, ' ').replace(/[^0-9A-ZƏÖÜĞÇŞİI]/g, '');
+async function kontrDublikat() {
+  const K = await all(() => sb.from('kontragentler').select('id,voen,ad').order('id')).catch(() => []);
+  const G = new Map(); K.forEach(k => { const n = kAdN(k.ad), v = String(k.voen || '').replace(/\D/g, ''); if (n.length < 4 || !v) return; const g = G.get(n) || []; if (!g.some(x => x.voen === v)) g.push({ ...k, voen: v }); G.set(n, g); });
+  const D = [...G.values()].filter(g => g.length > 1); if (!D.length || !$('#page')) return;
+  const b = document.createElement('div'); b.className = 'banner b-amber-bg no-print'; b.style.marginBottom = '12px';
+  b.innerHTML = `<b>Eyni adlı, fərqli VÖEN-li kontragentlər var</b> — VÖEN-də səhv ola bilər və hesablaşmalar ikiyə bölünür:
+    ${D.map((g, i) => `<div style="margin-top:6px">${esc(qisaAd(g[0].ad))}: ${g.map(x => `<code>${esc(x.voen)}</code>`).join(' / ')} <button class="btn sm" data-kdb="${i}">Birləşdir</button></div>`).join('')}`;
+  $('#page').parentElement.insertBefore(b, $('#page'));
+  $$('[data-kdb]', b).forEach(bt => bt.onclick = () => kontrBirlesdir(D[+bt.dataset.kdb]));
+}
+async function kontrBirlesdir(g) {
+  const say = await Promise.all(g.map(async x => { const [q_, b_] = await Promise.all([q(sb.from('qaimeler').select('id', { count: 'exact', head: true }).eq('voen', x.voen)).catch(() => null), q(sb.from('bank_emeliyyatlari').select('id', { count: 'exact', head: true }).eq('voen', x.voen)).catch(() => null)]); return { q: q_, b: b_ }; }));
+  const m = modal(`Kontragentləri birləşdir`, `<form id="kbf"><p>${esc(g[0].ad)}</p><p class="muted">Düzgün VÖEN-i seçin. Digər VÖEN ilə yazılmış qaimələr, bank əməliyyatları və vergi tapşırıqları düzgün VÖEN-ə keçiriləcək, səhv kart silinəcək.</p>
+    ${g.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="radio" name="v" value="${esc(x.voen)}" ${i === 0 ? 'checked' : ''}> <b>${esc(x.voen)}</b> <span class="muted">${esc(x.ad)}</span></label>`).join('')}
+    <p class="cell-sub">Düzgün VÖEN-i e-taxes.gov.az-da yoxlaya bilərsiniz.</p></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="kbok">Birləşdir</button>`);
+  $$('#kbf label', m).forEach((l, i) => l.insertAdjacentHTML('beforeend', `<span class="muted" style="margin-left:auto">${say[i].q || 0} qaimə · ${say[i].b || 0} bank</span>`));
+  $('#kbok', m).onclick = async () => {
+    const duz = $('#kbf', m).v.value, sehv = g.filter(x => x.voen !== duz); if (!await tesdiq(`${sehv.map(x => x.voen).join(', ')} → ${duz} birləşdirilsin? Bu geri qaytarılmır.`)) return;
+    try {
+      for (const x of sehv) {
+        await q(sb.from('qaimeler').update({ voen: duz }).eq('voen', x.voen));
+        await q(sb.from('yazilan_qaimeler').update({ voen: duz }).eq('voen', x.voen)).catch(() => {});
+        await q(sb.from('bank_emeliyyatlari').update({ voen: duz }).eq('voen', x.voen));
+        { const L = await q(sb.from('bank_emeliyyatlari').select('id,voen').or(`kontragent.ilike.%${x.voen}%,teyinat.ilike.%${x.voen}%`)).catch(() => []);
+          const ids = L.filter(z => !z.voen).map(z => z.id); if (ids.length) await q(sb.from('bank_emeliyyatlari').update({ voen: duz }).in('id', ids)); }
+        await q(sb.from('vergi_tapsiriqlar').update({ voen: duz }).eq('voen', x.voen)).catch(() => {});
+        await q(sb.from('kontragentler').delete().eq('id', x.id));
+      }
+      S.cache = {}; closeModal(); toast('Birləşdirildi'); refresh();
+    } catch (er) { fail(er); }
+  };
+}
 async function pageKontragent(params) {
   params = params || new URLSearchParams();
   if (params.get('t') === 'nov') {
@@ -5511,6 +5545,7 @@ async function pageKontragent(params) {
     ${canWrite() ? '<button class="btn" id="kilkin">İlkin qalıqlar</button>' : ''}<button class="btn" id="kuzla">${ico('doc')}Üzləşmə aktı</button><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`;
     pg.parentElement.insertBefore(d, pg); }
   if ($('#kilkin')) $('#kilkin').onclick = () => ilkinQaliqlar(ist);
+  if (canWrite()) kontrDublikat();
   $('#kuzla').onclick = () => uzlesmeAkti('', '');
   const go = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); location.hash = '#/kontragent?' + p; };
   const dovr = (x, y, hansi) => { if (!x || !y) return; if (y < x) { if (hansi === 'b') x = ayBasi(y); else y = ayinSonu(ayBasi(x)); } const p = new URLSearchParams(params); p.delete('ay'); p.set('a', x); p.set('b', y); location.hash = '#/kontragent?' + p; };
@@ -7159,6 +7194,14 @@ function hesAxtar() { const i = $('#hax'); if (i) i.oninput = () => { const t = 
    (bayram günləri nəzərə alınmır). Şirkətin profili Ayarlardan götürülür: ƏDV ödəyicisi, vergi rejimi, hüquqi forma, işçilər, icarə. */
 const gunFerq = t => Math.round((new Date(t + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
 const vtAcar = o => `vtq:${o.kod}:${o.dovr}`;
+// öhdəliyin dövrünün son günü: dövr bitmədən bəyannamə verilə bilməz (cari ödənişlər istisna — onlar dövr içində də ödənir)
+function vtDovrSonu(o) {
+  if (/^(cari|emlak_c|torpaq_o)$/.test(o.kod)) return '0000-00-00';
+  let m = /^(\d{4})-R(\d)$/.exec(o.dovr); if (m) return iso(new Date(+m[1], +m[2] * 3, 0));
+  m = /^(\d{4})-(\d{1,2})$/.exec(o.dovr); if (m) return iso(new Date(+m[1], +m[2], 0));
+  m = /^(\d{4})$/.exec(o.dovr); if (m) return `${m[1]}-12-31`;
+  return '0000-00-00';
+}
 const VT_BASLA = '2026-12-07';   // təqvim bu tarixdən başlayır: əvvəlki son tarixlər (məs. 3-cü rüb) təqdim edilməmiş kimi göstərilmir
 function vtIsGunu(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); while ([0, 6].includes(t.getUTCDay())) t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); }
 function vtOhdelikler(A, isciSay, merkez) {
@@ -7219,7 +7262,7 @@ async function pageVteqvim(params) {
       ${yox.length ? `<div class="banner b-amber-bg" style="margin-bottom:12px">${yox.length} şirkətin məlumatı hələ oxunmayıb: ${yox.map(f => esc(f.ad)).join(', ')}. "Yenilə" düyməsini seçin.</div>` : ''}
       ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Son tarix</th><th>Vəziyyət</th>${hamisi ? '<th>Şirkət</th>' : ''}<th>Öhdəlik</th><th>Dövr</th><th></th></tr></thead><tbody>
         ${L.map((o, i) => `<tr><td class="nw"><b>${fd(o.son)}</b></td><td class="nw">${vez(o)}</td>${hamisi ? `<td>${esc(o.f.ad)}</td>` : ''}<td>${esc(o.ad)}</td><td class="nw">${esc(o.dovrAd)}</td>
-          <td class="nw">${canWrite() ? (o.qeyd ? `<button class="btn sm" data-vtx="${i}">Ləğv et</button>` : `<button class="btn sm primary" data-vtq="${i}">Təqdim edildi</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>`
+          <td class="nw">${canWrite() ? (o.qeyd ? `<button class="btn sm" data-vtx="${i}">Ləğv et</button>` : today() <= vtDovrSonu(o) ? `<span class="muted" title="Dövr ${fd(vtDovrSonu(o))} tarixində bitir — bəyannamə ondan sonra verilir">Dövr bitməyib</span>` : `<button class="btn sm primary" data-vtq="${i}">Təqdim edildi</button>`) : ''}</td></tr>`).join('')}</tbody></table></div>`
         : `<div class="card empty">${g === 'gec' ? 'Gecikmiş öhdəlik yoxdur.' : 'Göstəriləcək öhdəlik yoxdur.'}</div>`}
       <p class="muted" style="font-size:12.5px;margin-top:10px">Son tarixlər Vergi Məcəlləsinin ümumi müddətlərinə əsasən hesablanır; istirahət gününə düşən tarix növbəti iş gününə keçirilir, bayram günləri nəzərə alınmır.
         Öhdəliklərin siyahısı hər şirkətin Ayarlarındakı profilə görə müəyyən edilir (ƏDV ödəyicisi, vergi rejimi, hüquqi forma, işçilər, icarə, əmlak və torpaq vergisi).</p>`;
