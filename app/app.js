@@ -3351,20 +3351,20 @@ function bankIdxal(hesabId, bh) {
     atla: r => { const t = r.map(x => String(x == null ? '' : x)).join(' ');
       if (/Günün\s+sonuna\s+qalıq/i.test(t)) { const q_ = idxalEded((t.match(/Günün\s+sonuna\s+qalıq:?\s*(-?[\d.,]+)/i) || [])[1]), e = r.map(x => idxalEded(String(x == null ? '' : x).trim())).filter(x => x != null && !isNaN(x));
         gunler.push({ qaliq: q_, dk: e.length >= 2 ? [e[e.length - 2], e[e.length - 1]] : null }); }
-      return /Günün\s+sonuna\s+qalıq|Gündəlik\s+dövriyyə|^\s*Valyutalaşma\s+tarixi\s*:/i.test(t); },
+      return /Günün\s+sonuna\s+qalıq|Gündəlik\s+dövriyyə|^\s*Valyutalaşma\s+tarixi\s*:|^\s*(Cəmi\s*:|Çıxış\s+qalıq|Giriş\s+qalıq|Kredit\s+təşkilatı)/i.test(t); },
     basliq: 'Import: bank çıxarışı',
     izah: '',
     ust: r => { ust = r; gunler = []; },
-    saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'əməliyyatıntarixi', 'date', 'valyutalaşmatarixi'] },
+    saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'əməliyyatıntarixi', 'date', 'valyutalaşmatarixi', 'icratarixi'] },
       { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'nömrə', 'referans', 'əməliyyatınreferensi', 'referens', 'istinadno', 'istinad'] },
-      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent', 'benefisiar'] },
+      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent', 'benefisiar', 'alıcınınadı'] },
       { k: 'mebleg', ad: 'Məbləğ (±)', tip: 'eded', ox: ['azndəyəri', 'məbləğ', 'mebleg', 'amount'] },
       { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'kreditməbləğ', 'daxilolma', 'credit'] },
       { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'debitməbləğ', 'silinmə'] },
       { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen', 'qarşıtərəfinvöeni'] },
-      { k: 'eiban', ad: 'Əks tərəfin IBAN-ı (ayrıca sütundursa)', ox: ['əkshesabınnömrəsi', 'qarşıtərəfinhesabı', 'qarşıtərəfiniban', 'benefisiarınhesabı', 'alanınhesabı', 'ödəyəninhesabı', 'korrespondenthesab'] },
+      { k: 'eiban', ad: 'Əks tərəfin IBAN-ı (ayrıca sütundursa)', ox: ['əkshesabınnömrəsi', 'qarşıtərəfinhesabı', 'qarşıtərəfiniban', 'benefisiarınhesabı', 'alanınhesabı', 'ödəyəninhesabı', 'korrespondenthesab', 'alıcınınhesabı'] },
       { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description', 'əməliyyatıntəsviri', 'təsvir'] },
-      { k: 'balans', ad: 'Balans (qalıq sütunu)', tip: 'eded', ox: ['balans', 'balance'] }],
+      { k: 'balans', ad: 'Balans (qalıq sütunu)', tip: 'eded', ox: ['balans', 'balance', 'araqalıq'] }],
     numune: [['05.01.2026', '27225598585', 'AZ27IBAZ40060019445923365262 / CAHAN TICARAT MMC / 0200680041', -622.92, '', '', '', 'MT2601 10071114 EQ ESAS ODEN']],
     yaz: async (rows, ir) => {
       // --- başlıqdan: hesab nömrəsi, ilkin/son qalıq, VÖEN, dövr
