@@ -3357,13 +3357,15 @@ function bankIdxal(hesabId, bh) {
     ust: r => { ust = r; gunler = []; },
     saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'əməliyyattarixi', 'əməliyyatıntarixi', 'date', 'valyutalaşmatarixi', 'icratarixi'] },
       { k: 'sened', ad: 'Sənədin nömrəsi', ox: ['sənədinnömrəsi', 'sənəd', 'sənədnömrəsi', 'nömrə', 'referans', 'əməliyyatınreferensi', 'referens', 'istinadno', 'istinad'] },
-      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent', 'benefisiar', 'alıcınınadı'] },
+      { k: 'eks', ad: 'Əks hesab (hesab / ad / VÖEN)', ox: ['əkshesabınnömrəsiadıvəvöeni', 'əkshesab', 'əkshesabüzrəməlumatlar', 'ödəyənbenefisiar', 'qarşıtərəf', 'kontragent', 'benefisiar', 'alıcınınadı', 'vergiödəyicisininadı'] },
       { k: 'mebleg', ad: 'Məbləğ (±)', tip: 'eded', ox: ['azndəyəri', 'məbləğ', 'mebleg', 'amount'] },
       { k: 'medaxil', ad: 'Mədaxil (kredit)', tip: 'eded', ox: ['mədaxil', 'medaxil', 'kredit', 'kreditməbləğ', 'daxilolma', 'credit'] },
       { k: 'mexaric', ad: 'Məxaric (debet)', tip: 'eded', ox: ['məxaric', 'mexaric', 'debet', 'debit', 'debitməbləğ', 'silinmə'] },
       { k: 'voen', ad: 'VÖEN (ayrıca sütundursa)', ox: ['vöen', 'voen', 'qarşıtərəfinvöeni'] },
       { k: 'eiban', ad: 'Əks tərəfin IBAN-ı (ayrıca sütundursa)', ox: ['əkshesabınnömrəsi', 'qarşıtərəfinhesabı', 'qarşıtərəfiniban', 'benefisiarınhesabı', 'alanınhesabı', 'ödəyəninhesabı', 'korrespondenthesab', 'alıcınınhesabı'] },
-      { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description', 'əməliyyatıntəsviri', 'təsvir'] },
+      { k: 'teyinat', ad: 'Təyinat', ox: ['təyinat', 'teyinat', 'ödənişintəyinatı', 'açıqlama', 'description', 'əməliyyatıntəsviri', 'təsvir', 'əməliyyatıntəyinatı'] },
+      { k: 'hnov', ad: 'Hesabın növü (ƏDV depozit çıxarışı)', ox: ['hesabınnövü'] },
+      { k: 'enov', ad: 'Əməliyyatın növü (ƏDV depozit çıxarışı)', ox: ['əməliyyatınnövü'] },
       { k: 'balans', ad: 'Balans (qalıq sütunu)', tip: 'eded', ox: ['balans', 'balance', 'araqalıq'] }],
     numune: [['05.01.2026', '27225598585', 'AZ27IBAZ40060019445923365262 / CAHAN TICARAT MMC / 0200680041', -622.92, '', '', '', 'MT2601 10071114 EQ ESAS ODEN']],
     yaz: async (rows, ir) => {
@@ -3396,17 +3398,19 @@ function bankIdxal(hesabId, bh) {
       }
       S.cache.bh = null;
       // --- mövcud məlumat: təkrar sənədlər, qaimələr və onların qalıqları
-      const [kb, ko, qm, od] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('sened,tarix,nov,mebleg').eq('hesab_id', h.id).not('sened', 'is', null).order('id')), all(() => sb.from('qaime_odenisleri').select('sened').eq('hesab_id', h.id).not('sened', 'is', null).order('id')),
+      const [kb, ko, qm, od] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('sened,tarix,nov,mebleg,teyinat').eq('hesab_id', h.id).order('id')), all(() => sb.from('qaime_odenisleri').select('sened').eq('hesab_id', h.id).not('sened', 'is', null).order('id')),
         all(() => sb.from('qaimeler').select('id,istiqamet,voen,seriya,nomre,tarix,esas,edv,edvsiz').order('tarix').order('id')), all(() => sb.from('qaime_odenisleri').select('qaime_id,mebleg,edv').order('id'))]);
       // təkrar yoxlaması: eyni istinad nömrəli bir neçə sətir ola bilər (məs. ABB-də ödəniş və onun komissiyası) — ona görə istinad + tarix + istiqamət + məbləğ birlikdə yoxlanılır.
       // Qaiməyə bağlanmış (qaime_odenisleri-ə keçmiş) istinadlar isə tam yüklənmiş sayılır.
-      const tAcar = (sn, t, nov, m) => `${sn}|${t}|${nov}|${r2(num(m)).toFixed(2)}`;
-      const kohne = new Set(kb.map(x => tAcar(x.sened, x.tarix, x.nov, x.mebleg))), bagliSn = new Set(ko.map(x => x.sened));
+      // istinad nömrəsi ümumi olanda (məs. ƏDV depozit çıxarışında hər sətirdə "nb") — təyinat da açara daxil edilir, yoxsa eyni gün eyni məbləğli ödənişlər itər
+      const snOk = sn => !!sn && String(sn).trim().length >= 4 && !/^nb$/i.test(String(sn).trim());
+      const tAcar = (sn, t, nov, m, tey) => snOk(sn) ? `${String(sn).trim()}|${t}|${nov}|${r2(num(m)).toFixed(2)}` : `~|${t}|${nov}|${r2(num(m)).toFixed(2)}|${String(tey || '').replace(/\s+/g, ' ').trim()}`;
+      const kohne = new Set(kb.filter(x => x.sened || x.teyinat).map(x => tAcar(x.sened, x.tarix, x.nov, x.mebleg, x.teyinat))), bagliSn = new Set(ko.map(x => x.sened).filter(snOk));
       const Q = new Map(qm.map(x => [x.id, { ...x, cem: num(x.esas) + num(x.edv) + num(x.edvsiz), pb: 0, pe: 0 }]));
       od.forEach(o => { const x = Q.get(o.qaime_id); if (x) { x.pe += num(o.edv); x.pb += num(o.mebleg) - num(o.edv); } });
       const bazaQal = x => r2(x.cem - num(x.edv) - x.pb), edvQal = x => r2(num(x.edv) - x.pe);
       const qaimeTap = (ist, voen, ser, no) => qm.find(x => x.istiqamet === ist && x.voen === voen && String(x.seriya || '').toUpperCase() === ser && String(x.nomre || '').replace(/^0+/, '') === no);
-      const emel = [], oden = []; let bagli = 0, fifo = 0, tekrar = 0, qalan = 0;
+      const emel = [], oden = []; let bagli = 0, fifo = 0, tekrar = 0, qalan = 0, cariAtla = 0;
       // eyni istinadla həm mədaxil, həm məxaric varsa, məxaric həmin daxilolmanın bank komissiyasıdır (məs. ABB AniPay)
       const medSn = new Set(rows.filter(r => r.sened && (r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric)) > 0).map(r => String(r.sened).trim()));
       // kontragentlərin IBAN-ları çıxarışdan (təkrar sətirlər də daxil — köhnə çıxarışı yenidən yükləmək IBAN-ları doldurur); təchizatçıya ödəniş üstündür
@@ -3422,7 +3426,9 @@ function bankIdxal(hesabId, bh) {
         const sened = r.sened ? String(r.sened).trim() : null;
         let m = r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric); if (!m) return;
         const nov = m > 0 ? 'Mədaxil' : 'Məxaric'; m = r2(Math.abs(m));
-        if (sened) { const k_ = tAcar(sened, r.tarix, nov, m); if (kohne.has(k_) || bagliSn.has(sened)) { tekrar++; return; } kohne.add(k_); }
+        // ƏDV depozit çıxarışı: "Cari hesabı" növlü məxaric bizim bank hesabımızdan qarşı tərəfin depozitinə gedib — o, bank çıxarışındadır, depozitə yazılmır
+        if (h.edv_depozit && nov === 'Məxaric' && /cari/i.test(String(r.hnov || ''))) { cariAtla++; return; }
+        if (sened || r.teyinat) { const k_ = tAcar(sened, r.tarix, nov, m, r.teyinat); if (kohne.has(k_) || (snOk(sened) && bagliSn.has(sened))) { tekrar++; return; } kohne.add(k_); }
         const p = String(r.eks || '').split('/').map(x => x.trim());
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
@@ -3442,6 +3448,7 @@ function bankIdxal(hesabId, bh) {
         else if (nov === 'Mədaxil' && /HESABIN MO[HX]K[EƏA]ML[EƏA]NDIRILM|HESABIN MÖHKƏMLƏNDİRİLM/.test(T)) kat = 'Kassadan mədaxil';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
         else if (nov === 'Mədaxil' && /KAPITAL BANK/i.test(kontr || '')) kat = 'Kassadan mədaxil';
+        else if (nov === 'Məxaric' && /büdcə/i.test(String(r.enov || ''))) kat = 'Vergi ödənişi';
         else if (edvOd || esasOd) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         else if (voen && voen !== voenOz && qm.some(x => x.voen === voen && x.istiqamet === (nov === 'Məxaric' ? 'gelen' : 'geden'))) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         // --- qaiməyə bağlama
@@ -3487,7 +3494,7 @@ function bankIdxal(hesabId, bh) {
         yoxla = Math.abs(hes - son) < 0.01 ? ` Son qalıq bankla eynidir: ${fmt(son, 2)} ₼ ✓` : ` Diqqət: hesablanan qalıq ${fmt(hes, 2)} ₼, bankda ${fmt(son, 2)} ₼.`;
       }
       try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-      return `${h.bank}: ${rows.length - tekrar} əməliyyat yükləndi${oden.length ? ` — ${oden.length} ödəniş qaimələrə bağlandı` : ''}${tekrar ? `, ${tekrar} təkrar buraxıldı` : ''}.${ibYaz ? ` ${ibYaz} kontragentin IBAN-ı yazıldı.` : ''}${yoxla}`;
+      return `${h.bank}: ${rows.length - tekrar - cariAtla} əməliyyat yükləndi${oden.length ? ` — ${oden.length} ödəniş qaimələrə bağlandı` : ''}${tekrar ? `, ${tekrar} təkrar buraxıldı` : ''}${cariAtla ? `, ${cariAtla} "Cari hesab" sətri buraxıldı (o ödənişlər bank çıxarışındadır)` : ''}.${ibYaz ? ` ${ibYaz} kontragentin IBAN-ı yazıldı.` : ''}${yoxla}`;
     },
   });
 }
