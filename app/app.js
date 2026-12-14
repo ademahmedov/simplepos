@@ -3435,6 +3435,7 @@ function bankIdxal(hesabId, bh) {
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if (nov === 'Məxaric' && /MUZDLA I?SLEYENLER|MUZDLA İŞLƏYƏNLƏR|SOSIAL SIGORTA|SOSİAL SIĞORTA|\bDSMF\b|TIBBI SIGORTA|TİBBİ SIĞORTA|MESGULLUQ AGENT|MƏŞĞULLUQ AGENT/.test(T)) kat = 'DSMF / sığorta';
         else if (nov === 'Məxaric' && /MALIYYE|MALİYYƏ/.test(T) && /ELAVE DEYER|ƏLAVƏ DƏYƏR|114117/.test(T)) kat = 'Vergi ödənişi';
+        else if (nov === 'Mədaxil' && /SATIŞDAN MƏDAXİL|SATISDAN MEDAXIL/.test(T)) kat = 'Kassadan mədaxil';
         else if (nov === 'Mədaxil' && /HESABIN MO[HX]K[EƏA]ML[EƏA]NDIRILM|HESABIN MÖHKƏMLƏNDİRİLM/.test(T)) kat = 'Kassadan mədaxil';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
         else if (nov === 'Mədaxil' && /KAPITAL BANK/i.test(kontr || '')) kat = 'Kassadan mədaxil';
@@ -7703,7 +7704,8 @@ async function defterQur(b) {
       else if (QVO.gelen.has(v)) x.kateqoriya = 'Təchizatçıya ödəniş';
       else if (alici) x._hesab = '211'; }                                                                                                  // alıcıya artıq ödənişin qaytarılması
     else if (x.nov === 'Mədaxil' && ['Digər gəlir', 'Alıcıdan daxilolma'].includes(x.kateqoriya)) {
-      if (satici) x._hesab = '531';                                                                                                        // təchizatçının geri qaytardığı vəsait
+      if (/SATISDAN MEDAXIL/.test(T) && !QVO.geden.has(v)) x.kateqoriya = 'Kassadan mədaxil';                                             // nağd satışın pulu kassadan banka: Dt 223 — Kt 221
+      else if (satici) x._hesab = '531';                                                                                                        // təchizatçının geri qaytardığı vəsait
       else if (x.kateqoriya === 'Digər gəlir' && QVO.geden.has(v)) x.kateqoriya = 'Alıcıdan daxilolma';
       else if (x.kateqoriya === 'Digər gəlir' && /HESABIN MO[HX]K[EA]ML[EA]NDIRILM/.test(T)) x.kateqoriya = 'Kassadan mədaxil'; } });
   const HOV0 = { gelen: 0, geden: 0 };   // VÖEN-i tapılmayan bank ödənişləri — qalan hesabsız ödənişləri ümumi məbləğlə örtür
