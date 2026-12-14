@@ -7759,6 +7759,11 @@ async function defterQur(b) {
       if (!c) return; used.add(c.id); used.add(o.id); const f = r2(num(c.mebleg) - num(o.mebleg));
       if (f < -0.004) y(c.tarix, '731', '222', -f, `Məzənnə fərqi: hesablar arası köçürmə (${fmt(num(o.mebleg), 2)} → ${fmt(num(c.mebleg), 2)})`, 'Bank');
       else if (f > 0.004) y(c.tarix, '222', '611', f, `Məzənnə fərqi: hesablar arası köçürmə (${fmt(num(o.mebleg), 2)} → ${fmt(num(c.mebleg), 2)})`, 'Bank'); });
+    // bir köçürmə bir neçə hissədə daxil olubsa (və ya əksinə): 7 gün içində cəmi sıfıra bərabər olan ardıcıl qrup
+    { const R = HA.filter(x => !used.has(x.id)).sort((p_, q_) => p_.tarix < q_.tarix ? -1 : p_.tarix > q_.tarix ? 1 : 0);
+      for (let i = 0; i < R.length; i++) { if (used.has(R[i].id)) continue; let c = 0;
+        for (let j = i; j < R.length && gun(R[j].tarix, R[i].tarix) <= 7; j++) { if (used.has(R[j].id)) continue; c = r2(c + (R[j].nov === 'Mədaxil' ? 1 : -1) * num(R[j].mebleg));
+          if (j > i && Math.abs(c) < 0.01) { for (let k = i; k <= j; k++) used.add(R[k].id); break; } } } }
     // qarşılığı tapılmayan "hesabın möhkəmləndirilməsi" — nağd pul kassadan banka (və ya bankdan kassaya)
     HA.filter(x => !used.has(x.id) && /m[oö][hx]k[eəa]ml[eəa]nd[iı]r/i.test(x.teyinat || '')).forEach(x => { if (x.nov === 'Mədaxil') x.kateqoriya = 'Kassadan mədaxil'; else x._hesab = '221'; }); }
   // bank əməliyyatları
