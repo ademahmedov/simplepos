@@ -5498,45 +5498,6 @@ function ktBar(on) {
   pg.parentElement.insertBefore(d, pg);
   $$('button', d).forEach(b => b.onclick = () => { location.hash = '#/kontragent' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
 }
-// Eyni adlı, fərqli VÖEN-li kontragentlər (adətən VÖEN-də bir rəqəm səhv yazılıb) — tapılır və birləşdirilir
-const kAdN = t => String(t || '').toLocaleUpperCase('az').replace(/MƏHDUD MƏSULİYYƏTLİ CƏMİYYƏTİ|MƏHDUD MƏSULIYYƏTLI CƏMIYYƏTI|\b(MMC|ASC|QSC|LTD|LLC)\b/g, ' ').replace(/[^0-9A-ZƏÖÜĞÇŞİI]/g, '');
-async function kontrDublikat() {
-  const K = await all(() => sb.from('kontragentler').select('id,voen,ad').order('id')).catch(() => []);
-  const G = new Map(); K.forEach(k => { const n = kAdN(k.ad), v = String(k.voen || '').replace(/\D/g, ''); if (n.length < 4 || !v) return; const g = G.get(n) || []; if (!g.some(x => x.voen === v)) g.push({ ...k, voen: v }); G.set(n, g); });
-  const D = [...G.values()].filter(g => g.length > 1); if (!D.length || !$('#page')) return;
-  const b = document.createElement('div'); b.className = 'banner b-amber-bg no-print'; b.style.marginBottom = '12px';
-  b.innerHTML = `<b>Eyni adlı, fərqli VÖEN-li kontragentlər var</b> — VÖEN-də səhv ola bilər və hesablaşmalar ikiyə bölünür:
-    ${D.map((g, i) => `<div style="margin-top:6px">${esc(qisaAd(g[0].ad))}: ${g.map(x => `<code>${esc(x.voen)}</code>`).join(' / ')} <button class="btn sm" data-kdb="${i}">Birləşdir</button></div>`).join('')}`;
-  $('#page').parentElement.insertBefore(b, $('#page'));
-  $$('[data-kdb]', b).forEach(bt => bt.onclick = () => kontrBirlesdir(D[+bt.dataset.kdb]));
-}
-async function kontrBirlesdir(g) {
-  const say = await Promise.all(g.map(async x => { const [q_, b_] = await Promise.all([q(sb.from('qaimeler').select('id', { count: 'exact', head: true }).eq('voen', x.voen)).catch(() => null), q(sb.from('bank_emeliyyatlari').select('id', { count: 'exact', head: true }).eq('voen', x.voen)).catch(() => null)]); return { q: q_, b: b_ }; }));
-  const m = modal(`Kontragentləri birləşdir`, `<form id="kbf"><p>${esc(g[0].ad)}</p><p class="muted">Düzgün VÖEN-i seçin. Digər VÖEN ilə yazılmış qaimələr, bank əməliyyatları və vergi tapşırıqları düzgün VÖEN-ə keçiriləcək, səhv kart silinəcək.</p>
-    ${g.map((x, i) => `<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="radio" name="v" value="${esc(x.voen)}" ${i === 0 ? 'checked' : ''}> <b>${esc(x.voen)}</b> <span class="muted">${esc(x.ad)}</span></label>`).join('')}
-    <p class="cell-sub">Düzgün VÖEN-i e-taxes.gov.az-da yoxlaya bilərsiniz.</p></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="kbok">Birləşdir</button>`);
-  $$('#kbf label', m).forEach((l, i) => l.insertAdjacentHTML('beforeend', `<span class="muted" style="margin-left:auto">${say[i].q || 0} qaimə · ${say[i].b || 0} bank</span>`));
-  $('#kbok', m).onclick = async () => {
-    const duz = $('#kbf', m).v.value, sehv = g.filter(x => x.voen !== duz); if (!await tesdiq(`${sehv.map(x => x.voen).join(', ')} → ${duz} birləşdirilsin? Bu geri qaytarılmır.`)) return;
-    try {
-      for (const x of sehv) {
-        await q(sb.from('qaimeler').update({ voen: duz }).eq('voen', x.voen));
-        await q(sb.from('yazilan_qaimeler').update({ voen: duz }).eq('voen', x.voen)).catch(() => {});
-        await q(sb.from('bank_emeliyyatlari').update({ voen: duz }).eq('voen', x.voen));
-        { const L = await q(sb.from('bank_emeliyyatlari').select('id,voen').or(`kontragent.ilike.%${x.voen}%,teyinat.ilike.%${x.voen}%`)).catch(() => []);
-          const ids = L.filter(z => !z.voen).map(z => z.id); if (ids.length) await q(sb.from('bank_emeliyyatlari').update({ voen: duz }).in('id', ids)); }
-        await q(sb.from('vergi_tapsiriqlar').update({ voen: duz }).eq('voen', x.voen)).catch(() => {});
-        await q(sb.from('kontragentler').delete().eq('id', x.id));
-      }
-      // birləşmədən sonra eyni seriya + nömrəli təkrar qaimələr: ödənişlər əsas qaiməyə keçir, təkrar (əvəzləşmə faylından yaranan) silinir
-      const QL = await all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,status').eq('voen', duz).order('id'));
-      const GQ = new Map(); QL.forEach(z => { if (!z.nomre) return; const k = `${z.istiqamet}|${String(z.seriya || '').toUpperCase()}|${String(z.nomre).replace(/^0+/, '')}`; (GQ.get(k) || GQ.set(k, []).get(k)).push(z); });
-      for (const g_ of GQ.values()) { if (g_.length < 2) continue; const esas = g_.find(z => !/Əvəzləşmə faylından/.test(z.status || '')) || g_[0];
-        for (const z of g_) { if (z.id === esas.id) continue; await q(sb.from('qaime_odenisleri').update({ qaime_id: esas.id }).eq('qaime_id', z.id)); await q(sb.from('qaimeler').delete().eq('id', z.id)); } }
-      S.cache = {}; closeModal(); toast('Birləşdirildi'); refresh();
-    } catch (er) { fail(er); }
-  };
-}
 async function pageKontragent(params) {
   params = params || new URLSearchParams();
   if (params.get('t') === 'nov') {
@@ -5558,7 +5519,6 @@ async function pageKontragent(params) {
     ${canWrite() ? '<button class="btn" id="kilkin">İlkin qalıqlar</button>' : ''}<button class="btn" id="kuzla">${ico('doc')}Üzləşmə aktı</button><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`;
     pg.parentElement.insertBefore(d, pg); }
   if ($('#kilkin')) $('#kilkin').onclick = () => ilkinQaliqlar(ist);
-  if (canWrite()) kontrDublikat();
   $('#kuzla').onclick = () => uzlesmeAkti('', '');
   const go = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); location.hash = '#/kontragent?' + p; };
   const dovr = (x, y, hansi) => { if (!x || !y) return; if (y < x) { if (hansi === 'b') x = ayBasi(y); else y = ayinSonu(ayBasi(x)); } const p = new URLSearchParams(params); p.delete('ay'); p.set('a', x); p.set('b', y); location.hash = '#/kontragent?' + p; };
