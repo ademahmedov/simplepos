@@ -5553,20 +5553,21 @@ async function pageKontragent(params) {
   $('#kda').onchange = () => dovr($('#kda').value, $('#kdb').value, 'a'); $('#kdb').onchange = () => dovr($('#kda').value, $('#kdb').value, 'b');
   $$('#kist button').forEach(b => b.onclick = () => go('ist', b.dataset.i));
   const qarsi = ist === 'gelen' ? 'geden' : 'gelen';
-  const [qm0, od, qq] = await Promise.all([all(() => sb.from('qaimeler').select('id,voen,kontragent,tarix,esas,edv,edvsiz,qaytarma').eq('istiqamet', ist).lte('tarix', son).order('tarix').order('id')),
-    all(() => sb.from('v_qaime_odenisleri').select('qaime_id,tarix,mebleg,voen').eq('istiqamet', ist).lte('tarix', son).order('id')),
-    all(() => sb.from('qaimeler').select('id,voen,kontragent,tarix,esas,edv,edvsiz').eq('istiqamet', qarsi).eq('qaytarma', true).lte('tarix', son).order('id'))]);
-  // qaytarma qaimələri: əks istiqamətdəki qaytarma bu hesabın borcunu azaldır, bu istiqamətdəki qaytarma isə burada sayılmır
-  const qm = qm0.filter(x => !x.qaytarma);
+  // qalıqlar mühasibat uçotunun özündən (531 / 211 kontragentlər üzrə) götürülür — bank çıxarışındakı ödənişlər, qaytarmalar və ilkin qalıqlar daxil
+  $('#page').innerHTML = '<div class="card empty">Hesablanır…</div>';
+  const hk_ = ist === 'gelen' ? '531' : '211', isr = ist === 'gelen' ? -1 : 1, hU = k => String(k) === hk_ || String(k).startsWith(hk_ + '.');
+  const [Y, qad] = await Promise.all([defterQur(son), all(() => sb.from('qaimeler').select('voen,kontragent').eq('istiqamet', ist).order('id')).catch(() => [])]);
   const K = new Map(), al = v => { let o = K.get(v); if (!o) K.set(v, o = { voen: v, ad: '', ilk: 0, gel: 0, qay: 0, od: 0 }); return o; };
-  const qV = new Map();
-  qm.forEach(x => { const v = x.voen || '—', o = al(v), c = num(x.esas) + num(x.edv) + num(x.edvsiz); o.ad = x.kontragent || o.ad; qV.set(x.id, v);
-    if (x.tarix < ay) o.ilk += c; else o.gel += c; });
-  qq.forEach(x => { const o = al(x.voen || '—'), c = num(x.esas) + num(x.edv) + num(x.edvsiz); o.ad = o.ad || x.kontragent; if (x.tarix < ay) o.ilk -= c; else o.qay += c; });
-  const varQay = qq.some(x => x.tarix >= ay);
-  od.forEach(p => { const o = al(qV.get(p.qaime_id) || p.voen || '—'), m = num(p.mebleg); if (p.tarix < ay) o.ilk -= m; else o.od += m; });
-  let L = [...K.values()].map(o => ({ ...o, ilk: r2(o.ilk), gel: r2(o.gel), qay: r2(o.qay), od: r2(o.od), son: r2(o.ilk + o.gel - o.qay - o.od) }))
-    .filter(o => Math.abs(o.ilk) > 0.004 || o.gel > 0.004 || o.qay > 0.004 || o.od > 0.004 || Math.abs(o.son) > 0.004);
+  const adM = new Map(); qad.forEach(x => { if (x.voen && x.kontragent) adM.set(String(x.voen).replace(/\D/g, ''), x.kontragent); });
+  Y.forEach(e => { const d = hU(e.dt), k = hU(e.kt); if (!d && !k) return; const v = e.v || '—', o = al(v), m = e.m;
+    const art = (ist === 'gelen' ? k : d);   // borcu artıran tərəf: 531-də kredit, 211-də debet
+    if (e.t < ay || e.mn === 'İlkin qalıqlar') o.ilk += art ? m : -m; else if (art) o.gel += m; else o.od += m;
+    if (!o.ad) { const mm = /:\s*([^,—]+)/.exec(e.mz || ''); o.ad = adM.get(v) || (mm ? mm[1].trim() : ''); } });
+  K.forEach(o => { o.ad = adM.get(o.voen) || o.ad || (o.voen === '—' ? 'VÖEN-siz yazılışlar' : ''); });
+  const varQay = false;
+  let L = [...K.values()].map(o => ({ ...o, ilk: r2(o.ilk), gel: r2(o.gel), qay: 0, od: r2(o.od), son: r2(o.ilk + o.gel - o.od) }))
+    .filter(o => Math.abs(o.ilk) > 0.004 || o.gel > 0.004 || o.od > 0.004 || Math.abs(o.son) > 0.004);
+  void isr;
   if (f === 'borc') L = L.filter(o => o.son > 0.004);
   L.sort((a, b) => b.son - a.son || a.ad.localeCompare(b.ad));
   const S_ = k => r2(L.reduce((s, o) => s + o[k], 0)), v = n => Math.abs(n) < 0.005 ? '—' : fmt(n, 2);
@@ -5588,7 +5589,8 @@ async function pageKontragent(params) {
       <p class="muted no-print" style="font-size:12.5px">Yekun borc = əvvələ qalıq + dövrdə ${ist === 'gelen' ? 'gələn' : 'göndərilən'} qaimələr${varQay ? ' − qaytarılan' : ''} − dövrdə ${ist === 'gelen' ? 'ödənilən' : 'alınan'}. ${ist === 'gelen' ? 'Ödənişlər "Əvəzləşmə" bölməsindən götürülür.' : ''} Mənfi rəqəm artıq ödənişi (avansı) göstərir.</p>`
       : `<div class="card empty">${ist === 'gelen' ? 'Gələn qaimə yoxdur — Qaimələr bölməsində "Import: gələn" ilə yükləyin.' : 'Göndərilən qaimə yoxdur.'}</div>`}`;
   $$('#kf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
-  $$('[data-kv]').forEach(tr => tr.onclick = () => { const o = L.find(z => z.voen === tr.dataset.kv); kontragentAyAy(ist, o.voen, o.ad, ayBasi(ay)); });
+  // sətrə klik: həmin kontragentin uçotdakı bütün yazılışları (Mühasibat uçotu → Hesab yoxla)
+  $$('[data-kv]').forEach(tr => tr.onclick = () => { location.hash = `#/muhuc?t=hy&h=${hk_}&kv=${encodeURIComponent(tr.dataset.kv)}&a=${ay}&b=${son}`; });
 }
 /* ---------- Qarşılıqlı hesablaşmaların üzləşdirilməsi aktı ----------
    Bizim tərəfdən: Debet — kontragentin bizə borcunu artırır (göndərilən qaimə, ona etdiyimiz ödəniş),
@@ -7790,7 +7792,7 @@ async function pageMuhuc(params) {
   $('#mua').onchange = $('#mub').onchange = () => { if ($('#mua').value && $('#mub').value >= $('#mua').value) go({ a: $('#mua').value, b: $('#mub').value }); };
   $('#page').innerHTML = '<div class="card empty">Yazılışlar qurulur…</div>';
   const A = await ayarlar(), Y = await defterQur(b), D0 = dsc(Y, a, b), f = n => Math.abs(n) < 0.005 ? '' : fmt(n, 2);
-  const hUy = k => !!hq && (String(k) === hq || String(k).startsWith(hq + '.')), D = D0;   // seçilmiş hesab (və alt hesabları)
+  let hUy = k => !!hq && (String(k) === hq || String(k).startsWith(hq + '.')), D = D0;   // seçilmiş hesab (və alt hesabları)
   const firma = `<div class="print-only" style="margin-bottom:10px"><div style="font-size:17px;font-weight:700">${esc(A.firma_adi || S.magaza.ad)}</div><div>VÖEN ${esc(A.firma_voen || '')}</div></div>`;
   const qal = k => { const o = D.filter(x => hpAna(x.k) === k || x.k === k); return r2(o.reduce((s_, x) => s_ + x.son, 0)); };
   if (t === 'dsc') {
@@ -7805,9 +7807,14 @@ async function pageMuhuc(params) {
     $$('[data-hk]').forEach(tr => tr.onclick = () => hesabKart(tr.dataset.hk, Y, a, b));
   } else if (t === 'hy') {
     // bir hesabın (və alt hesablarının) yoxlanması: dövriyyə, kontragentlər üzrə qalıq, bütün yazılışlar
-    const L = hq ? Y.filter(e => e.t >= a && e.t <= b && (hUy(e.dt) || hUy(e.kt))) : [];
+    // sağdakı seçimlər: alt hesab (ah) və kontragent (kv)
+    const ah = params.get('ah') || '', kvq = params.get('kv') || '';
+    const altlar = hq ? [...new Set(Y.filter(e => e.t <= b).flatMap(e => [e.dt, e.kt]).filter(k => hUy(k) && String(k) !== hq))].sort((p_, q_) => String(p_).localeCompare(String(q_), 'en', { numeric: true })) : [];
+    const hUy0 = hUy; { const z = k => hUy0(k) && (!ah || String(k) === ah || String(k).startsWith(ah + '.')); hUy = z; }
+    const kvU = e => !kvq || (e.v || '—') === kvq;
+    const L = hq ? Y.filter(e => e.t >= a && e.t <= b && (hUy(e.dt) || hUy(e.kt)) && kvU(e)) : [];
     const hD = r2(L.filter(e => hUy(e.dt)).reduce((s_, e) => s_ + e.m, 0)), hK = r2(L.filter(e => hUy(e.kt)).reduce((s_, e) => s_ + e.m, 0));
-    const hIlk = r2(D0.filter(x => hUy(x.k)).reduce((s_, x) => s_ + x.ilk, 0)), son = r2(hIlk + hD - hK);
+    const hIlk = r2(Y.filter(e => e.t < a && kvU(e)).reduce((s_, e) => s_ + (hUy(e.dt) ? e.m : 0) - (hUy(e.kt) ? e.m : 0), 0)), son = r2(hIlk + hD - hK);
     // kontragent (VÖEN) üzrə: dövrün əvvəlinə qalıq, debet, kredit, son qalıq
     const KV = new Map(), ad = new Map();
     Y.filter(e => e.t <= b && (hUy(e.dt) || hUy(e.kt))).forEach(e => { const v = e.v || '—', o = KV.get(v) || { ilk: 0, d: 0, k: 0 }; const isr = hUy(e.dt) ? 1 : -1;
@@ -7820,15 +7827,19 @@ async function pageMuhuc(params) {
       kl.forEach(k => { const e = kk.get(k.id) || {}, v = String(k.voen || '').replace(/\D/g, ''); KOD.set(v, hq.startsWith('531') ? e.kod_s || KK.kodlar(e) : hq.startsWith('211') ? e.kod_a || KK.kodlar(e) : KK.kodlar(e)); if (k.ad) ad.set(v, k.ad); }); }
     $('#page').innerHTML = `${firma}<div class="card" style="padding:12px 16px;margin-bottom:12px" data-temiz><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input class="in" id="muh" type="search" placeholder="Hesab kodu, məs. 531" value="${esc(hq)}" style="width:180px"><button class="btn primary" id="muhb">${ico('search')}Yoxla</button>
+        ${hq && altlar.length ? `<select class="in" id="muah" style="width:auto;max-width:260px" title="Alt hesab"><option value="">Bütün alt hesablar</option>${altlar.map(k => `<option value="${esc(k)}" ${k === ah ? 'selected' : ''}>${esc(k)} — ${esc(hpAd(k) || '')}</option>`).join('')}</select>` : ''}
+        ${hq && kvGoster ? `<select class="in" id="mukv" style="width:auto;max-width:340px" title="Kontragent"><option value="">Bütün kontragentlər</option>${[...KL].sort((p_, q_) => String(KOD.get(p_.v) || 'ZZ' + (ad.get(p_.v) || '')).localeCompare(String(KOD.get(q_.v) || 'ZZ' + (ad.get(q_.v) || '')), 'az', { numeric: true })).map(o => `<option value="${esc(o.v)}" ${o.v === kvq ? 'selected' : ''}>${esc([KOD.get(o.v), qisaAd(ad.get(o.v) || (o.v === '—' ? 'VÖEN-siz' : o.v))].filter(Boolean).join(' · '))}</option>`).join('')}</select>` : ''}
         ${hq ? `<span style="margin-left:8px"><b>${esc(hq)}</b> — ${esc(hpAd(hq) || '')}</span>` : '<span class="muted">Hesab kodunu yazın — həmin hesabın (və alt hesablarının) bütün yazılışları çıxacaq</span>'}</div>
       ${hq ? `<div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px"><div>Dövrün əvvəlinə qalıq: <b>${fmt(hIlk, 2)}</b></div><div>Debet: <b>${fmt(hD, 2)}</b></div><div>Kredit: <b>${fmt(hK, 2)}</b></div><div>Son qalıq: <b>${fmt(son, 2)}</b> <span class="muted">${son > 0.004 ? '(debet)' : son < -0.004 ? '(kredit)' : ''}</span></div></div>` : ''}</div>
       ${hq && kvGoster ? `<h3 style="margin:14px 0 8px">Kontragentlər üzrə</h3><div class="tbl-wrap"><table class="t"><thead><tr><th>Kod</th><th>Kontragent</th><th>VÖEN</th><th class="n">Əvvələ qalıq</th><th class="n">Debet</th><th class="n">Kredit</th><th class="n">Son qalıq</th></tr></thead>
-        <tbody>${KL.map(o => `<tr class="click" data-kv="${esc(o.v)}"><td class="nw"><b>${esc(KOD.get(o.v) || '')}</b></td><td>${esc(ad.get(o.v) || (o.v === '—' ? 'VÖEN-siz yazılışlar' : ''))}</td><td class="muted">${esc(o.v)}</td><td class="n">${fmt(o.ilk, 2)}</td><td class="n">${fmt(o.d, 2)}</td><td class="n">${fmt(o.k, 2)}</td><td class="n"><b>${fmt(o.son, 2)}</b></td></tr>`).join('')}</tbody>
+        <tbody>${KL.filter(o => !kvq || o.v === kvq).map(o => `<tr class="click" data-kv="${esc(o.v)}"><td class="nw"><b>${esc(KOD.get(o.v) || '')}</b></td><td>${esc(ad.get(o.v) || (o.v === '—' ? 'VÖEN-siz yazılışlar' : ''))}</td><td class="muted">${esc(o.v)}</td><td class="n">${fmt(o.ilk, 2)}</td><td class="n">${fmt(o.d, 2)}</td><td class="n">${fmt(o.k, 2)}</td><td class="n"><b>${fmt(o.son, 2)}</b></td></tr>`).join('')}</tbody>
         <tfoot><tr><td></td><td>${KL.length}</td><td></td><td class="n">${fmt(KL.reduce((s_, o) => s_ + o.ilk, 0), 2)}</td><td class="n">${fmt(hD, 2)}</td><td class="n">${fmt(hK, 2)}</td><td class="n">${fmt(son, 2)}</td></tr></tfoot></table></div>` : ''}
       ${hq ? `<h3 style="margin:14px 0 8px" id="hyb">Yazılışlar</h3><div class="tbl-wrap"><table class="t" id="hyt"><thead><tr><th>Tarix</th><th>Debet</th><th>Kredit</th><th class="n">Məbləğ</th><th>Məzmun</th><th>Mənbə</th></tr></thead>
         <tbody>${L.map(e => `<tr data-v="${esc(e.v || '—')}"><td class="nw">${fd(e.t)}</td><td class="nw" title="${esc(hpAd(e.dt))}">${hUy(e.dt) ? `<b>${esc(e.dt)}</b>` : esc(e.dt)}</td><td class="nw" title="${esc(hpAd(e.kt))}">${hUy(e.kt) ? `<b>${esc(e.kt)}</b>` : esc(e.kt)}</td><td class="n">${fmt(e.m, 2)}</td><td>${esc(e.mz)}</td><td class="muted">${esc(e.mn)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
-    const hGo = () => { const v = $('#muh').value.trim(); const p = new URLSearchParams(params); if (v) p.set('h', v); else p.delete('h'); location.hash = '#/muhuc?' + p; };
+    const hGo = () => { const v = $('#muh').value.trim(); const p = new URLSearchParams(params); p.delete('ah'); p.delete('kv'); if (v) p.set('h', v); else p.delete('h'); location.hash = '#/muhuc?' + p; };
     $('#muhb').onclick = hGo; $('#muh').onkeydown = e => { if (e.key === 'Enter') hGo(); }; if (!hq) $('#muh').focus();
+    const sec_ = (k, val) => { const p = new URLSearchParams(params); if (val) p.set(k, val); else p.delete(k); location.hash = '#/muhuc?' + p; };
+    if ($('#muah')) $('#muah').onchange = e => sec_('ah', e.target.value); if ($('#mukv')) $('#mukv').onchange = e => sec_('kv', e.target.value);
     $$('[data-kv]').forEach(tr => tr.onclick = () => { const v = tr.dataset.kv, sec = tr.classList.toggle('on');
       $$('[data-kv]').forEach(z => { if (z !== tr) z.classList.remove('on'); });
       $$('#hyt tbody tr').forEach(z => { z.style.display = !sec || z.dataset.v === v ? '' : 'none'; });
