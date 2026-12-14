@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.0'
+VERSIYA = '1.9.1'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -23,6 +23,11 @@ STATUS_AD = {
     'cancelRequestedBySender': 'Ləğvin təsdiqi üçün göndərildi', 'cancelRequestedByReceiver': 'Ləğv edilməsi təklif edilmişdir',
     'canceled': 'Ləğv edildi', 'cancelled': 'Ləğv edildi', 'returned': 'Tam qaytarıldı', 'corrected': 'Düzəliş edildi',
 }
+def status_ad(k):
+    if not k: return ''
+    if k in STATUS_AD: return STATUS_AD[k]
+    if 'system' in k.lower() or 'auto' in k.lower(): return 'Sistem tərəfindən təsdiqləndi'
+    return k
 STATUS_HAMISI = ['approved', 'onApproval', 'updateApproval', 'partiallyReturned', 'updateRequested', 'cancelRequested',
                  'cancelRequestedBySender', 'cancelRequestedByReceiver', 'canceled', 'returned', 'corrected']
 STATUS_SAYT = ['approved', 'onApproval']   # saytın susmaya görə süzgəci (geniş siyahı qəbul olunmasa)
@@ -482,7 +487,8 @@ class Vergi:
     def _qaime_siyahi(self, yol, a, b, irəli=None, xam=False):
         f = lambda s: datetime.date.fromisoformat(s)
         A = f(a).strftime('%d-%m-%Y 00:00'); B = (f(b) + datetime.timedelta(days=1)).strftime('%d-%m-%Y 00:00')
-        statuslar = STATUS_HAMISI; L = []; off = 0; novler = None; tipler = None   # None — bütün növlər və tiplər (avans, ixrac, düzəliş və s.)
+        # status süzgəci boş (None) — bütün statuslar, o cümlədən "Sistem tərəfindən təsdiqləndi"; qəbul olunmasa siyahıya keçilir
+        statuslar = None; L = []; off = 0; novler = None; tipler = None   # None — bütün növlər və tiplər (avans, ixrac, düzəliş və s.)
         while True:
             self.yenile()
             body = {'sortBy': 'creationDate', 'sortAsc': True, 'statuses': statuslar, 'types': tipler,
@@ -497,13 +503,16 @@ class Vergi:
             if kod == 400 and novler is None and off == 0:
                 self.log('Bütün qaimə növləri süzgəci qəbul olunmadı, standart növlərlə davam edilir')
                 novler = ['defaultInvoice', 'agent']; continue
+            if kod == 400 and statuslar is None and off == 0:
+                self.log('Boş status süzgəci qəbul olunmadı, statuslar siyahısı ilə davam edilir')
+                statuslar = STATUS_HAMISI; continue
             if kod == 400 and statuslar is STATUS_HAMISI and off == 0:
                 self.log('Geniş status süzgəci qəbul olunmadı, saytın standart süzgəci ilə davam edilir')
                 statuslar = STATUS_SAYT; continue
             if kod in (401, 403): raise Xeta('Vergi sessiyası bitib — yenidən Asan İmza ilə giriş lazımdır')
             if kod >= 400 or not isinstance(j, dict): raise Xeta(('Gələn' if 'inbox' in yol else 'Göndərilən') + ' qaimələr alınmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
             p = j.get('invoices') or []
-            if off == 0: self.log(f"{'Gələn' if 'inbox' in yol else 'Göndərilən'} qaimələr: cavabdakı sahələr {sorted(k for k in j.keys() if k != 'invoices')} · növlər={novler} tiplər={tipler} statuslar={len(statuslar)}")
+            if off == 0: self.log(f"{'Gələn' if 'inbox' in yol else 'Göndərilən'} qaimələr: cavabdakı sahələr {sorted(k for k in j.keys() if k != 'invoices')} · növlər={novler} tiplər={tipler} statuslar={'hamısı' if statuslar is None else len(statuslar)}")
             L.extend(p); off += len(p)
             if irəli: irəli(len(L))
             if len(p) < 50: break
@@ -637,7 +646,7 @@ def qisa(x, gonderilen=False):
         'tarix': str(x.get('createdAt') or '')[:10], 'vaxt': str(x.get('createdAt') or '')[:19],
         'esas': n('vat18'), 'edv': n('vat'), 'azad': round(n('vatFree') + n('zeroVat') + n('withoutVat'), 4),
         'aksiz': n('excise'), 'yol': n('roadTax'), 'yekun': n('amount'),
-        'odenmis_edv': n('payedVat'), 'status_kod': x.get('status') or '', 'status': STATUS_AD.get(x.get('status'), x.get('status') or ''),
+        'odenmis_edv': n('payedVat'), 'status_kod': x.get('status') or '', 'status': status_ad(x.get('status')),
         'tip': x.get('type') or '', 'nov': x.get('kind') or '', 'qeyd': x.get('invoiceComment') or '', 'qeyd2': x.get('invoiceComment2') or '',
     }
 
