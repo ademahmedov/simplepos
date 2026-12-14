@@ -3399,12 +3399,14 @@ function bankIdxal(hesabId, bh) {
         const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
         let kat = nov === 'Mədaxil' ? 'Digər gəlir' : 'Digər xərc';
-        if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMI?SS?I?YA|KOMİSS?İYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
+        if (nov === 'Mədaxil' && posMi({ kontragent: kontr, teyinat: tey })) kat = 'POS satışı';
+        else if (nov === 'Mədaxil' && /KREDITIN\s*VERILM|KREDİTİN\s*VERİLM/i.test(T)) kat = 'Kredit / borc';
+        else if (/XİDMƏT HAQQI|XIDMET HAQQI|KOMI?SS?I?YA|KOMİSS?İYA|ÜZ\.HAQQ|UZ\.HAQQ/.test(T) || /xidmət haqqı/i.test(tey) || String(r.eks || '').trim() === '66404'
           || (nov === 'Məxaric' && sened && medSn.has(sened) && !tey) || /xidmət haqqı|komissiya/i.test(kontr || '')) kat = 'Bank xərci';
         else if (nov === 'Məxaric' && /KREDIT\s*ODENI|KREDİT\s*ÖDƏNİ/i.test(T)) kat = /%|faiz/i.test(kontr || '') ? 'Kredit faizi' : 'Kredit / borc';   // Azər-Türk: kredit ödənişi əsas borc / faiz sətirlərinə bölünür
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';
-        else if (nov === 'Mədaxil' && posMi({ kontragent: kontr, teyinat: tey })) kat = 'POS satışı';
+        else if (nov === 'Mədaxil' && /KAPITAL BANK/i.test(kontr || '')) kat = 'Kassadan mədaxil';
         else if (edvOd || esasOd) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         else if (voen && voen !== voenOz && qm.some(x => x.voen === voen && x.istiqamet === (nov === 'Məxaric' ? 'gelen' : 'geden'))) kat = nov === 'Məxaric' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma';
         // --- qaiməyə bağlama
@@ -3569,7 +3571,7 @@ async function pageSahibkarMdss(params) {
   const kassaH = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), QS = {}, KS = {};
   Q.filter(x => !LEGV_RE.test(x.status || '')).forEach(x => { const k = String(x.tarix).slice(0, 7); QS[k] = r2((QS[k] || 0) + (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz))); });
   const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
-  const posX = x => x.kateqoriya === 'POS satışı' || (x.kateqoriya === 'Kassadan mədaxil' && !/^koc:/.test(x.sened || '') && posMi(x));
+  const posX = x => x.kateqoriya === 'POS satışı' || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x));
   BE.filter(x => (kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi', 'POS satışı'].includes(x.kateqoriya)) || (!kassaH.has(x.hesab_id) && posX(x))).forEach(x => { const k = String(x.tarix).slice(0, 7), pk = posX(x) ? posKom(x, PKB) : { k: 0, c: false }; KS[k] = r2((KS[k] || 0) + num(x.mebleg) + (pk.c ? pk.k : 0)); });
   const setir = aylar.map(a => {
     const el = A['mdss_gelir_' + a.slice(0, 7)], gelir = num(el), ea = A['satis_azad_' + a.slice(0, 7)], azad = num(ea);
@@ -5520,6 +5522,11 @@ async function kontrBirlesdir(g) {
         await q(sb.from('vergi_tapsiriqlar').update({ voen: duz }).eq('voen', x.voen)).catch(() => {});
         await q(sb.from('kontragentler').delete().eq('id', x.id));
       }
+      // birləşmədən sonra eyni seriya + nömrəli təkrar qaimələr: ödənişlər əsas qaiməyə keçir, təkrar (əvəzləşmə faylından yaranan) silinir
+      const QL = await all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,status').eq('voen', duz).order('id'));
+      const GQ = new Map(); QL.forEach(z => { if (!z.nomre) return; const k = `${z.istiqamet}|${String(z.seriya || '').toUpperCase()}|${String(z.nomre).replace(/^0+/, '')}`; (GQ.get(k) || GQ.set(k, []).get(k)).push(z); });
+      for (const g_ of GQ.values()) { if (g_.length < 2) continue; const esas = g_.find(z => !/Əvəzləşmə faylından/.test(z.status || '')) || g_[0];
+        for (const z of g_) { if (z.id === esas.id) continue; await q(sb.from('qaime_odenisleri').update({ qaime_id: esas.id }).eq('qaime_id', z.id)); await q(sb.from('qaimeler').delete().eq('id', z.id)); } }
       S.cache = {}; closeModal(); toast('Birləşdirildi'); refresh();
     } catch (er) { fail(er); }
   };
@@ -6086,7 +6093,9 @@ function evezIdxal() {
       if (!fq.length) throw new Error('Faylda qaimə tapılmadı');
       const qm = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,esas,edv,edvsiz').eq('istiqamet', 'gelen').order('id'));
       const K = new Map(qm.map(x => [`${x.voen}|${String(x.seriya || '').toUpperCase()}|${String(x.nomre || '').replace(/^0+/, '')}`, x]));
-      fq.forEach(x => { x.q = K.get(`${x.voen}|${x.ser}|${x.no}`) || null; });
+      // VÖEN-də səhv ola bilər: tapılmasa, seriya + nömrə ilə (tək uyğunluq olduqda) axtarılır — eyni qaimə ikinci dəfə yaranmasın
+      const SN = new Map(); qm.forEach(x => { const k = `${String(x.seriya || '').toUpperCase()}|${String(x.nomre || '').replace(/^0+/, '')}`; SN.set(k, SN.has(k) ? null : x); });
+      fq.forEach(x => { x.q = K.get(`${x.voen}|${x.ser}|${x.no}`) || (x.no ? SN.get(`${x.ser}|${x.no}`) : null) || null; });
       const tam = fq.filter(x => x.qe != null && x.qe <= 0.004 && x.qd <= 0.004).length, yeni = fq.filter(x => !x.q).length;
       const qalE = fq.reduce((s, x) => s + num(x.qe), 0), qalD = fq.reduce((s, x) => s + num(x.qd), 0);
       S_ = fq;
@@ -7608,12 +7617,12 @@ const BX_MIN = 0.40;
 // POS terminal satışlarının bankdan gələn məbləği (ekvayer bank — məs. Kapital Bank, ya da təyinatda POS/terminal)
 // POS daxilolmasında bankın komissiyası: əl ilə yazılıbsa (pk_bank) — o, yoxsa təyinatdan oxunur.
 // c = true: banka komissiya çıxılmış (xalis) məbləğ gəlib → satış = məbləğ + komissiya; c = false: tam məbləğ gəlib (komissiya ayrıca sətirdə tutulur)
-const posKomTeyinat = t => { const m = /(KOM[Iİ]SS?[IİY]+A|KOM\.|COMMISS?ION|FEE|XİDMƏT HAQQI|XIDMET HAQQI)\D{0,20}?(\d+(?:[.,]\d{1,2})?)/i.exec(String(t || '')); return m ? num(m[2].replace(',', '.')) : 0; };
+const posKomTeyinat = t => { const m = /(KOM[IİıiI]SS?[IİıiYy]+A|KOM\.|COMMISS?ION|FEE|X[İIıi]DM[ƏEəe]T\s+HAQQ[IıiİU])\D{0,20}?(\d+(?:[.,]\d{1,2})?)/i.exec(String(t || '')); return m ? num(m[2].replace(',', '.')) : 0; };
 function posKom(x, PKB) {
   const e = PKB && PKB[x.id]; if (e) return { k: r2(num(e.k)), c: !!e.c };
   const k = posKomTeyinat(x.teyinat); return k > 0 && k < num(x.mebleg) ? { k: r2(k), c: true } : { k: 0, c: true };
 }
-const posMi = x => /KAPITAL BANK|\bPOS\b|TERMINAL|EKVAYR|ACQUIR/i.test(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`);
+const posMi = x => /POS[- ]?TERMINAL|\bPOS\b|EKVAYR|ACQUIR/i.test(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`);
 // bank əməliyyatının kontragent VÖEN-i: sahə boşdursa, kontragent adının və ya təyinatın içindəki 10 rəqəmli VÖEN
 const bankVoen = x => { const v = String((x && x.voen) || '').replace(/\D/g, ''); if (v) return v;
   const m = /(?<!\d)(\d{10})(?!\d)/.exec(`${(x && x.kontragent) || ''} ${(x && x.teyinat) || ''}`); return m ? m[1] : ''; };
@@ -7647,7 +7656,7 @@ const MXDB = {
 async function defterQur(b) {
   const A = await ayarlar();
   const [qm, od, be, bh, eh, gm, KN, EV, MX] = await Promise.all([
-    all(() => sb.from('qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,nov,qeyd,qaytarma,ilkin').lte('tarix', b).order('tarix').order('id')),
+    all(() => sb.from('qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,nov,qeyd,qaytarma,ilkin,status').lte('tarix', b).order('tarix').order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),   // ləğv edilmiş qaimələr uçota düşmür
     all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,hesab_id,kontragent').lte('tarix', b).order('id')),
     all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,voen,kontragent,teyinat,sened').lte('tarix', b).order('id')),
     bankHesablari(), all(() => sb.from('emek_haqqi').select('ay,hesablanan,gelir_vergisi,dsmf_isci,issizlik_isci,tibbi_isci,dsmf_isveren,issizlik_isveren,tibbi_isveren').lte('ay', b).order('id')),
@@ -7697,9 +7706,10 @@ async function defterQur(b) {
     'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222' };
   const BXB = (() => { try { return JSON.parse(A.bx_bank || '{}'); } catch (_) { return {}; } })();
   const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
-  be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
+  const gomOd = x => x.kateqoriya === 'Vergi ödənişi' && /VID=506|GÖMRÜ|GOMRU/i.test(`${x.teyinat || ''} ${x.kontragent || ''}`);   // gömrük ödənişi 521.3-ü bağlayır
+  be.forEach(x => { const pul = hk(x.hesab_id), k = MXB[x.id] || (gomOd(x) ? '521.3' : '') || KAT[x.kateqoriya] || (x.nov === 'Mədaxil' ? '611' : '731'), mz = `${x.kateqoriya || x.nov}${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`;
     const bx = bankXidmet(x, BXB);
-    if (!MXB[x.id] && x.nov === 'Mədaxil' && (x.kateqoriya === 'POS satışı' || (x.kateqoriya === 'Kassadan mədaxil' && !/^koc:/.test(x.sened || '') && posMi(x)))) {
+    if (!MXB[x.id] && x.nov === 'Mədaxil' && (x.kateqoriya === 'POS satışı' || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x)))) {
       const pk = posKom(x, PKB), sat = pk.c ? r2(num(x.mebleg) + pk.k) : num(x.mebleg);
       y(x.tarix, '222', '601', sat, `POS terminal satışı${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`, 'Bank');
       if (pk.c && pk.k) y(x.tarix, '731.1', '222', pk.k, `POS komissiyası (bank tutub)${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank');
