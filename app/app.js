@@ -7693,7 +7693,8 @@ async function defterQur(b) {
   // ilkin qalıqlar
   bh.forEach(h => y(h.ilkin_tarix || '2000-01-01', hk(h.id), '343', r2(num(h.ilkin_qaliq) * (kurH.get(h.id) || 1)), `${h.bank} — ilkin qalıq`, 'Bank və kassa'));
   // qaimələr
-  qm.forEach(x => { const dey = num(x.esas) + num(x.edvsiz), edv = num(x.edv), tam = dey + edv, sgn = x.qaytarma ? -1 : 1, ad = qisaAd(x.kontragent || x.voen || '');
+  // qaimənin ƏDV-si vergidə 4 rəqəmlə gəlir: ödəniş yekunun 2 rəqəmə yuvarlanmış məbləğidir — əsas hissə yekundan ƏDV çıxılmaqla tapılır ki, qəpik fərqi qalmasın
+  qm.forEach(x => { const edv = r2(num(x.edv)), tam = r2(num(x.esas) + num(x.edvsiz) + num(x.edv)), dey = r2(tam - edv), sgn = x.qaytarma ? -1 : 1, ad = qisaAd(x.kontragent || x.voen || '');
     if (x.ilkin) { if (x.istiqamet === 'gelen') y(x.tarix, '343', '531', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); else y(x.tarix, '211', '343', num(x.esas), `İlkin qalıq: ${ad}`, 'İlkin qalıqlar', x.voen); return; }
     if (x.istiqamet === 'gelen') { const k = KN.get(x.voen), nv = x.nov || (k && k !== 'qarisiq' ? k : novAvto(x.kontragent, x.qeyd));
       const dt = nv === 'xidmet' ? '721.2' : nv === 'mal' ? '205' : '731.2';
