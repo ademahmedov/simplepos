@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.9'
+VERSIYA = '1.9.10'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -850,24 +850,21 @@ class Icraci:
         var = {str(tid(y)) for y in L}
         tap = []
         for x in K:
-            if x.get('id') and str(x['id']) in var: continue
             v = re.sub(r'\D', '', str(x.get('voen') or '')); ib = str(x.get('iban') or '').replace(' ', '').upper()
             cem, edv = round(float(x.get('mebleg') or 0), 2), round(float(x.get('edv') or 0), 2); esas = round(cem - edv, 2)
             ad = x.get('ad') or v
+            for k in ('id', 'edv_id'):   # əl ilə yazılmış bank nömrəsi — imza gözləyənlər arasında olmalıdır
+                if x.get(k) and str(x[k]) not in var: raise Xeta(f"{ad}: № {x[k]} imza gözləyən köçürmələr arasında yoxdur")
             # bankda əsas və ƏDV ayrı köçürmələrdir: əsas — alanın cari hesabına, ƏDV — ƏDV depozitinə (alanın VÖEN-i ilə)
-            E = [y for y in L if BirbankWeb._uygun(y, v, ib, esas)] if edv > 0 else []
-            V = [y for y in L if edv > 0 and BirbankWeb._uygun(y, v, '', edv) and y not in E]
-            T = [y for y in L if BirbankWeb._uygun(y, v, ib, cem)] if not E else []
-            if len(E) == 1:
-                x['id'] = tid(E[0]); x['edv_id'] = tid(V[0]) if len(V) == 1 else None
-                tap.append(f"{ad}: əsas {esas:.2f}" + (f" + ƏDV {edv:.2f}" if x['edv_id'] else f" (ƏDV {edv:.2f} tapılmadı)"))
-            elif not E and len(T) == 1:
-                x['id'] = tid(T[0]); x['edv_id'] = None; tap.append(f"{ad}: {cem:.2f}")
-            elif not E and not T and len(V) == 1:
-                x['id'] = tid(V[0]); x['edv_id'] = None; tap.append(f"{ad}: yalnız ƏDV {edv:.2f} (əsas {esas:.2f} tapılmadı)")
-            else:
-                cox = len(E) > 1 or len(T) > 1
-                raise Xeta(f"{ad}: imza gözləyənlər arasında {'bir neçə uyğun köçürmə var' if cox else 'uyğun köçürmə yoxdur'} — əsas {esas:.2f}, ƏDV {edv:.2f} ({len(L)} köçürmə yoxlandı)")
+            if not x.get('id'):
+                E = [y for y in L if BirbankWeb._uygun(y, v, ib, esas if edv > 0 else cem)]
+                if len(E) != 1: raise Xeta(f"{ad}: əsas {esas if edv > 0 else cem:.2f} — imza gözləyənlər arasında {'bir neçə uyğun köçürmə var — bank nömrəsini yazın' if E else 'uyğun köçürmə yoxdur'}")
+                x['id'] = tid(E[0])
+            if edv > 0 and not x.get('edv_id'):
+                V = [y for y in L if BirbankWeb._uygun(y, v, '', edv) and str(tid(y)) != str(x['id'])]
+                if len(V) != 1: raise Xeta(f"{ad}: ƏDV {edv:.2f} — imza gözləyənlər arasında {'bir neçə uyğun köçürmə var — bank nömrəsini yazın' if V else 'uyğun köçürmə yoxdur'}")
+                x['edv_id'] = tid(V[0])
+            tap.append(f"{ad}: № {x['id']}" + (f" + ƏDV № {x['edv_id']}" if x.get('edv_id') else ''))
         if tap: self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': 'Tapıldı: ' + '; '.join(tap)})
         ids = [i for x in K for i in (x.get('id'), x.get('edv_id')) if i]
         r_ = w.imzaya_gonder(ids)

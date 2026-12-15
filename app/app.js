@@ -6517,32 +6517,39 @@ async function pageOdenis(params) {
     // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
     const mob = window.innerWidth <= 760;
     const bOk = g => (g.ist || 'gelen') === 'gelen' && (!g.bank || bankHal(g.bank.status) === 'gozle');
-    const dym = i => `<td style="white-space:nowrap">${bOk(L[i]) ? `<button class="btn sm primary" data-gzb="${i}">Bankda təsdiqlə</button> ` : ''}<button class="btn sm" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
+    const edvG = g => r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0));
+    const bnInp = (i, k, v) => w ? `<input class="in" data-gbn="${i}" data-k="${k}" value="${esc(v || '')}" placeholder="bank №" style="width:110px;padding:3px 6px;font-size:12px;text-align:right;margin-top:4px">` : (v ? `<div class="cell-sub">№ ${esc(v)}</div>` : '');
+    const dym = i => `<td style="white-space:nowrap"><button class="btn sm" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
     $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq əlavə etmək üçün <b>Yeni gözləyən ödəniş</b> düyməsini seçin.</p>${w ? `<button class="btn primary" id="gzyeni" style="margin-bottom:12px">${ico('plus')}Yeni gözləyən ödəniş</button>` : ''}
-      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəmi</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
-        <tbody>${L.map((g, i) => `<tr>${w && mob ? dym(i) : ''}<td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
+      ${L.length && w ? `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button></div>` : ''}
+      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w ? '<th style="width:28px"></th>' : ''}${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəmi</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
+        <tbody>${L.map((g, i) => `<tr>${w ? `<td>${bOk(g) ? `<input type="checkbox" data-gzc="${i}">` : ''}</td>` : ''}${w && mob ? dym(i) : ''}<td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
           <td>${esc(qisaAd(g.kontragent || ''))}<div class="cell-sub">${esc(g.voen || '')}</div></td><td style="font-size:12.5px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
-          <td class="n">${fmt(r2(cem(g) - (g.setir || []).reduce((t, x) => t + num(x.edv), 0)), 2)}</td><td class="n">${fmt((g.setir || []).reduce((t, x) => t + num(x.edv), 0), 2)}</td><td class="n"><b>${fmt(cem(g), 2)}</b></td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}${g.bank ? `${bankStatusNisan(g.bank)}` : ''}</td><td>${esc(g.qeyd || '')}</td>
+          <td class="n">${fmt(r2(cem(g) - edvG(g)), 2)}${bOk(g) ? bnInp(i, 'id', g.bank && g.bank.id) : ''}</td><td class="n">${fmt(edvG(g), 2)}${bOk(g) && edvG(g) > 0 ? bnInp(i, 'edv_id', g.bank && g.bank.edv_id) : ''}</td><td class="n"><b>${fmt(cem(g), 2)}</b></td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}${g.bank ? `${bankStatusNisan(g.bank)}` : ''}</td><td>${esc(g.qeyd || '')}</td>
           ${w && !mob ? dym(i) : ''}</tr>`).join('')}</tbody>
-        <tfoot><tr>${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+        <tfoot><tr>${w ? '<td></td>' : ''}${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
-    $$('[data-gzb]').forEach(b => b.onclick = async () => { const g = L[+b.dataset.gzb];
+    // bankdakı köçürmə nömrələri (əsas / ƏDV) — əl ilə yazılır
+    $$('[data-gbn]').forEach(inp => inp.onchange = async () => { const g = L[+inp.dataset.gbn], v = inp.value.replace(/\D/g, '');
+      try { const bank = { ...(g.bank || {}) }; if (v) bank[inp.dataset.k] = v; else delete bank[inp.dataset.k]; g.bank = bank; await GOZL.deyis(g.id, { bank }); inp.value = v; } catch (er) { fail(er); } });
+    const sec = () => $$('[data-gzc]:checked').map(c => L[+c.dataset.gzc]);
+    $$('[data-gzc]').forEach(c => c.onchange = () => { const n = sec().length, b = $('#gzbank'); b.disabled = !n; b.textContent = n ? `Bankda təsdiqlə (${n})` : 'Bankda təsdiqlə'; });
+    if ($('#gzbank')) $('#gzbank').onclick = async () => { const G_ = sec(); if (!G_.length) return; const b = $('#gzbank');
       const AS = await vkAsanlar().catch(() => []); if (!AS.length) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
       const so = AS.find(x => x.id === localStorage.getItem('bimza_asan')) || AS[0];
-      const asn = await new Promise(ok => { const m = modal('Bankda təsdiqlə', `<p style="margin:0 0 12px">${esc(qisaAd(g.kontragent || ''))} — <b>${man(cem(g))}</b></p>
-        <div class="field"><label class="f">İmzalayan</label><select class="in" id="bias">${AS.map(x => `<option value="${esc(x.id)}"${x === so ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>`,
-        '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="biok">İmzaya göndər</button>');
-        $('#biok', m).onclick = () => { const x = AS.find(z => z.id === $('#bias', m).value); try { localStorage.setItem('bimza_asan', x.id); } catch (_) {} closeModal(); ok(x); };
+      const asn = await new Promise(ok => { const m = modal('Bankda təsdiqlə', `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Təchizatçı</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəmi</th></tr></thead><tbody>${G_.map(g => `<tr><td>${esc(qisaAd(g.kontragent || ''))}</td><td class="n">${fmt(r2(cem(g) - edvG(g)), 2)}${g.bank && g.bank.id ? `<div class="cell-sub">№ ${esc(g.bank.id)}</div>` : ''}</td><td class="n">${fmt(edvG(g), 2)}${g.bank && g.bank.edv_id ? `<div class="cell-sub">№ ${esc(g.bank.edv_id)}</div>` : ''}</td><td class="n"><b>${fmt(cem(g), 2)}</b></td></tr>`).join('')}</tbody><tfoot><tr><td></td><td></td><td></td><td class="n">${fmt(G_.reduce((t, g) => t + cem(g), 0), 2)}</td></tr></tfoot></table></div>
+        ${AS.length > 1 ? `<div class="field" style="margin-top:12px"><label class="f">İmzalayan</label><select class="in" id="bias">${AS.map(x => `<option value="${esc(x.id)}"${x === so ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>` : ''}`,
+        '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="biok">İmzaya göndər</button>', true);
+        $('#biok', m).onclick = () => { const x = $('#bias', m) ? AS.find(z => z.id === $('#bias', m).value) : AS[0]; try { localStorage.setItem('bimza_asan', x.id); } catch (_) {} closeModal(); ok(x); };
         $$('[data-close]', m).forEach(c => c.addEventListener('click', () => ok(null))); });
       if (!asn) return;
-      try { b.disabled = true; const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
-        const kn = g.bank && g.bank.id ? null : await q(sb.from('kontragentler').select('hesab').eq('voen', g.voen).maybeSingle()).catch(() => null);
-        const k = g.bank && g.bank.id ? { gid: g.id, id: g.bank.id, edv_id: g.bank.edv_id || null, muhit: g.bank.test ? 'test' : 'real' }
-          : { gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || ''), mebleg: cem(g), edv: r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0)), iban: (kn && kn.hesab) || '', muhit: 'real' };   // bankda əl ilə yaradılıb — köməkçi alan və məbləğə görə tapır
-        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [k], tel: asn.tel, uid: asn.uid } }));
-        toast('İmzaya göndərildi'); } catch (er) { b.disabled = false; fail(er); } });
+      try { b.disabled = true; const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, ''), K = [];
+        for (const g of G_) { const kn = g.bank && g.bank.id ? null : await q(sb.from('kontragentler').select('hesab').eq('voen', g.voen).maybeSingle()).catch(() => null);
+          K.push({ gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || ''), mebleg: cem(g), edv: edvG(g), iban: (kn && kn.hesab) || '', id: (g.bank && g.bank.id) || null, edv_id: (g.bank && g.bank.edv_id) || null, muhit: g.bank && g.bank.test ? 'test' : 'real' }); }
+        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: K, tel: asn.tel, uid: asn.uid } }));
+        toast('İmzaya göndərildi'); } catch (er) { fail(er); } finally { b.disabled = false; } };
     $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
     return;
