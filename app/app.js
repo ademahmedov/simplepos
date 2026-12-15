@@ -6516,7 +6516,8 @@ async function pageOdenis(params) {
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
     // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
     const mob = window.innerWidth <= 760;
-    const dym = i => `<td style="white-space:nowrap">${L[i].bank && L[i].bank.id && bankHal(L[i].bank.status) === 'gozle' ? `<button class="btn sm primary" data-gzb="${i}" title="Telefonunuza Asan İmza sorğusu gedir — PIN2 ilə təsdiqləsəniz ödəniş gedir">Bankda təsdiqlə</button> ` : ''}<button class="btn sm${L[i].bank && L[i].bank.id && bankHal(L[i].bank.status) === 'gozle' ? '' : ' primary'}" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
+    const bOk = g => (g.ist || 'gelen') === 'gelen' && (!g.bank || bankHal(g.bank.status) === 'gozle');
+    const dym = i => `<td style="white-space:nowrap">${bOk(L[i]) ? `<button class="btn sm primary" data-gzb="${i}" title="Telefonunuza Asan İmza sorğusu gedir — PIN2 ilə təsdiqləsəniz ödəniş gedir">Bankda təsdiqlə</button> ` : ''}<button class="btn sm" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
     $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq əlavə etmək üçün <b>Yeni gözləyən ödəniş</b> düyməsini seçin.</p>${w ? `<button class="btn primary" id="gzyeni" style="margin-bottom:12px">${ico('plus')}Yeni gözləyən ödəniş</button>` : ''}
       ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
@@ -6530,7 +6531,10 @@ async function pageOdenis(params) {
     $$('[data-gzb]').forEach(b => b.onclick = async () => { const g = L[+b.dataset.gzb];
       if (!await tesdiq(`${qisaAd(g.kontragent || '')} — ${man(cem(g))} bankda imzaya göndərilsin? Telefonunuza Asan İmza sorğusu gələcək: PIN2 ilə təsdiqləsəniz ödəniş gedəcək, təsdiqləməsəniz getməyəcək.`)) return;
       try { b.disabled = true; const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
-        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [{ gid: g.id, id: g.bank.id, edv_id: g.bank.edv_id || null, muhit: g.bank.test ? 'test' : 'real' }] } }));
+        const kn = g.bank && g.bank.id ? null : await q(sb.from('kontragentler').select('hesab').eq('voen', g.voen).maybeSingle()).catch(() => null);
+        const k = g.bank && g.bank.id ? { gid: g.id, id: g.bank.id, edv_id: g.bank.edv_id || null, muhit: g.bank.test ? 'test' : 'real' }
+          : { gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || ''), mebleg: cem(g), edv: r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0)), iban: (kn && kn.hesab) || '', muhit: 'real' };   // bankda əl ilə yaradılıb — köməkçi alan və məbləğə görə tapır
+        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [k] } }));
         toast('Köməkçiyə göndərildi — bir azdan telefonunuza Asan İmza sorğusu gələcək', 6000); } catch (er) { b.disabled = false; fail(er); } });
     $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
@@ -7102,7 +7106,7 @@ async function vkBankBagla(L) {
     const n = t.netice || {};
     if (t.nov === 'bank_kocurme') for (const k of (n.kocurmeler || []).filter(k => k.ok && k.gid)) await GOZL.deyis(k.gid, { bank: { id: k.id, no: k.no, edv_id: k.edv_id || null, test: !!n.test, payer_iban: k.payer_iban, vaxt: new Date().toISOString() } });
     if (t.nov === 'bank_status' || t.nov === 'bank_imza') { const G = new Map((await GOZL.hamisi()).map(g => [g.id, g]));
-      for (const x of (n.statuslar || []).filter(x => x.ok && G.has(x.gid))) await GOZL.deyis(x.gid, { bank: { ...G.get(x.gid).bank, status: vkBankStatus(x.cavab) || null } }); }
+      for (const x of (n.statuslar || []).filter(x => x.ok && G.has(x.gid))) await GOZL.deyis(x.gid, { bank: { ...(G.get(x.gid).bank || {}), id: x.id, ...(x.edv_id ? { edv_id: x.edv_id } : {}), status: vkBankStatus(x.cavab) || null } }); }
     await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id));
   }
 }

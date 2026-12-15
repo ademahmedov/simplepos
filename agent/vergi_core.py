@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.3'
+VERSIYA = '1.9.4'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -188,6 +188,28 @@ class Birbank:
 
     def status(self, tid):
         return self._s('GET', f'/b2b/transfers/portal/v1/{tid}', ne='köçürmə statusu')
+
+    def gozleyenler(self):
+        """Birbank Biznesdə imza gözləyən köçürmələr (əl ilə yaradılanlar da)."""
+        L = []
+        for sehife in range(5):
+            j = self._s('GET', f'/w/transfers/waiting-for-sign?size=50&page={sehife}&sort=createdDate%2Cdesc', ne='imza gözləyən köçürmələr')
+            l = _ilk_siyahi(j)
+            L += [x for x in l if isinstance(x, dict)]
+            if len(l) < 50: break
+        return L
+
+    @staticmethod
+    def _uygun(x, voen, iban, mebleg):
+        """Köçürmə qeydində alanın VÖEN-i / IBAN-ı və məbləğ var?"""
+        t = json.dumps(x, ensure_ascii=False).upper()
+        if not ((voen and voen in t) or (iban and iban in t.replace(' ', ''))): return False
+        def say(o):
+            if isinstance(o, dict): return [z for v in o.values() for z in say(v)]
+            if isinstance(o, list): return [z for v in o for z in say(v)]
+            try: return [float(str(o).replace(',', '.'))] if isinstance(o, (int, float, str)) and str(o).replace('.', '', 1).replace(',', '', 1).isdigit() else []
+            except Exception: return []
+        return any(abs(v - mebleg) < 0.015 for v in say(x))
 
     def imzaya_gonder(self, ids):
         """Köçürmələri Asan İmza ilə imzaya göndərir: sahibkarın telefonuna PIN2 sorğusu gedir.
@@ -774,6 +796,22 @@ class Icraci:
             return
         if t['nov'] == 'bank_imza':
             B = {b.muhit: b for b in self._bank_girisleri(voen=t['voen'])}; K = p.get('kocurmeler') or []
+            # bankda əl ilə yaradılmış köçürmə: nömrəsi FACTS-da yoxdur — imza gözləyənlər arasında alan (VÖEN/IBAN) və məbləğə görə tapılır
+            for x in [x for x in K if not x.get('id')]:
+                b = B.get(x.get('muhit') or 'real') or next(iter(B.values()))
+                self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda köçürmə axtarılır: {x.get('ad') or x.get('voen')}", 'kod': None})
+                L = b.gozleyenler(); v = re.sub(r'\D', '', str(x.get('voen') or '')); ib = str(x.get('iban') or '').replace(' ', '').upper()
+                cem, edv = float(x.get('mebleg') or 0), float(x.get('edv') or 0)
+                tam = [y for y in L if Birbank._uygun(y, v, ib, cem)]
+                esas = [y for y in L if edv > 0 and Birbank._uygun(y, v, ib, cem - edv)]
+                vat = [y for y in L if edv > 0 and Birbank._uygun(y, v, '', edv) and y not in esas]
+                tid = lambda y: y.get('id') or y.get('transferId')
+                if len(tam) == 1: x['id'] = tid(tam[0])
+                elif not tam and len(esas) == 1: x['id'] = tid(esas[0]); x['edv_id'] = tid(vat[0]) if len(vat) == 1 else None
+                else:
+                    tap = len(tam) or len(esas)
+                    raise Xeta(f"{x.get('ad') or x.get('voen')}: bankda imza gözləyən köçürmələr arasında {'bir neçə uyğun köçürmə var' if tap else 'uyğun köçürmə tapılmadı'} ({cem:.2f} ₼) — Birbank Biznesdə imzalayın")
+                if not x.get('id'): raise Xeta(f"{x.get('ad') or x.get('voen')}: bankdakı köçürmənin nömrəsi oxunmadı")
             qrup = {}
             for x in K: qrup.setdefault(x.get('muhit') or 'real', []).extend([i for i in (x.get('id'), x.get('edv_id')) if i])
             N = {}
