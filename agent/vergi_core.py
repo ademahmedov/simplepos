@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.2'
+VERSIYA = '1.9.3'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -188,6 +188,11 @@ class Birbank:
 
     def status(self, tid):
         return self._s('GET', f'/b2b/transfers/portal/v1/{tid}', ne='köçürmə statusu')
+
+    def imzaya_gonder(self, ids):
+        """Köçürmələri Asan İmza ilə imzaya göndərir: sahibkarın telefonuna PIN2 sorğusu gedir.
+        Köməkçi imzalamır — ödəniş yalnız sahibkar telefonda PIN2-ni təsdiqləyəndə gedir, təsdiqləməsə getmir."""
+        return self._s('POST', '/w/bpmn/transfers/sign', {'signType': 'ASAN', 'transferIds': [int(i) for i in ids]}, ne='imzaya göndərmə') or {}
 
 
 # ---------------------------------------------------------------- e-taxes
@@ -766,6 +771,27 @@ class Icraci:
                 try: S.append({**x, 'cavab': _sade(b.status(x['id'])), 'ok': True})
                 except Xeta as e: S.append({**x, 'ok': False, 'xeta': str(e)})
             self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} köçürmənin statusu oxundu', 'kod': None})
+            return
+        if t['nov'] == 'bank_imza':
+            B = {b.muhit: b for b in self._bank_girisleri(voen=t['voen'])}; K = p.get('kocurmeler') or []
+            qrup = {}
+            for x in K: qrup.setdefault(x.get('muhit') or 'real', []).extend([i for i in (x.get('id'), x.get('edv_id')) if i])
+            N = {}
+            for muhit, ids in qrup.items():
+                b = B.get(muhit) or next(iter(B.values()))
+                self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f'{len(ids)} köçürmə imzaya göndərilir — telefonunuzda Asan İmza sorğusunu PIN2 ilə təsdiqləyin', 'kod': None})
+                r = b.imzaya_gonder(ids); N[muhit] = {'ids': ids, 'cavab': _sade(r)}
+            # sahibkarın cavabını gözlə (təxminən 3 dəqiqə): statuslar dəyişənədək
+            S, son = [], time.time() + 180
+            while time.time() < son:
+                time.sleep(6); S = []
+                for x in K:
+                    b = B.get(x.get('muhit') or 'real') or next(iter(B.values()))
+                    try: S.append({**x, 'cavab': _sade(b.status(x['id'])), 'ok': True})
+                    except Xeta as e: S.append({**x, 'ok': False, 'xeta': str(e)})
+                st = ' '.join(json.dumps(z.get('cavab'), ensure_ascii=False) for z in S)
+                if not re.search(r'WAIT|PENDING|SIGN|CREATED|NEW|STARTED', st.upper().replace('SIGNED', '')): break
+            self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'imza': N, 'statuslar': S}, 'mesaj': 'İmza sorğusu göndərildi — statuslar yeniləndi', 'kod': None})
             return
         if t['nov'] != 'bank_kocurme': raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
         test = bool(p.get('test')); B = self._bank_girisleri('test' if test else 'real', t['voen'])

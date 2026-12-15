@@ -6516,7 +6516,7 @@ async function pageOdenis(params) {
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
     // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
     const mob = window.innerWidth <= 760;
-    const dym = i => `<td style="white-space:nowrap"><button class="btn sm primary" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
+    const dym = i => `<td style="white-space:nowrap">${L[i].bank && L[i].bank.id && bankHal(L[i].bank.status) === 'gozle' ? `<button class="btn sm primary" data-gzb="${i}" title="Telefonunuza Asan İmza sorğusu gedir — PIN2 ilə təsdiqləsəniz ödəniş gedir">Bankda təsdiqlə</button> ` : ''}<button class="btn sm${L[i].bank && L[i].bank.id && bankHal(L[i].bank.status) === 'gozle' ? '' : ' primary'}" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
     $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq əlavə etmək üçün <b>Yeni gözləyən ödəniş</b> düyməsini seçin.</p>${w ? `<button class="btn primary" id="gzyeni" style="margin-bottom:12px">${ico('plus')}Yeni gözləyən ödəniş</button>` : ''}
       ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
@@ -6527,6 +6527,11 @@ async function pageOdenis(params) {
         <tfoot><tr>${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
+    $$('[data-gzb]').forEach(b => b.onclick = async () => { const g = L[+b.dataset.gzb];
+      if (!await tesdiq(`${qisaAd(g.kontragent || '')} — ${man(cem(g))} bankda imzaya göndərilsin? Telefonunuza Asan İmza sorğusu gələcək: PIN2 ilə təsdiqləsəniz ödəniş gedəcək, təsdiqləməsəniz getməyəcək.`)) return;
+      try { b.disabled = true; const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
+        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [{ gid: g.id, id: g.bank.id, edv_id: g.bank.edv_id || null, muhit: g.bank.test ? 'test' : 'real' }] } }));
+        toast('Köməkçiyə göndərildi — bir azdan telefonunuza Asan İmza sorğusu gələcək', 6000); } catch (er) { b.disabled = false; fail(er); } });
     $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
     return;
@@ -6695,7 +6700,7 @@ async function vergidenMallar(var_, tidVar) {
   };
 }
 // FACTS Köməkçinin arxa plandakı işləri: aşağı sol küncdə kiçik nişan (pəncərə bağlansa da iş görünür, bitəndə nəticə bir kliklə açılır)
-const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
+const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
 async function kmNisan() {
   clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
   let el = document.getElementById('km-nisan');
@@ -7085,7 +7090,7 @@ function vkBankSetir(t, w) {
   let net = '';
   if (t.nov === 'bank_yoxla') net = (n.girisler || []).map(g => `<div><b>${esc(g.ad || 'Birbank')}</b> ${g.muhit === 'test' ? '(test)' : ''}: ${g.ok ? (g.hesablar || []).map(h => `<div class="cell-sub">${esc(h.iban)} ${esc(h.valyuta || '')}${h.qaliq != null ? ' · ' + fmt(h.qaliq, 2) : ''}</div>`).join('') || '<span class="cell-sub">hesab yoxdur</span>' : `<span style="color:#b42318">${esc(g.xeta || '')}</span>`}</div>`).join('');
   if (t.nov === 'bank_kocurme') net = (n.kocurmeler || []).map(k => `<div style="white-space:normal">${esc(qisaAd(k.alan && k.alan.ad || ''))} · ${fmt(k.mebleg, 2)} ₼${num(k.edv) ? ` + ƏDV ${fmt(k.edv, 2)}` : ''}${k.ok ? ` <span class="cell-sub">№ ${esc(k.no || '')}${k.id ? ' · id ' + esc(k.id) : ''}</span>${k.edv_xeta ? `<div class="cell-sub" style="color:#b42318">ƏDV: ${esc(k.edv_xeta)}</div>` : ''}` : `<div class="cell-sub" style="color:#b42318">${esc(k.xeta || '')}</div>`}${k.payer_iban ? `<div class="cell-sub">ödəyən: ${esc(k.payer_iban)}</div>` : ''}</div>`).join('') + (n.test ? '<div class="cell-sub">test mühiti</div>' : '') + (n.versiya ? `<div class="cell-sub">köməkçi ${esc(n.versiya)}</div>` : '<div class="cell-sub">köməkçi köhnə versiyadır</div>');
-  if (t.nov === 'bank_status') net = (n.statuslar || []).map(x => `<div class="cell-sub">id ${esc(x.id)}: ${x.ok ? esc(vkBankStatus(x.cavab) || JSON.stringify(x.cavab).slice(0, 120)) : `<span style="color:#b42318">${esc(x.xeta || '')}</span>`}</div>`).join('');
+  if (t.nov === 'bank_status' || t.nov === 'bank_imza') net = (n.statuslar || []).map(x => `<div class="cell-sub">id ${esc(x.id)}: ${x.ok ? esc(vkBankStatus(x.cavab) || JSON.stringify(x.cavab).slice(0, 120)) : `<span style="color:#b42318">${esc(x.xeta || '')}</span>`}</div>`).join('');
   const sayi = t.nov === 'bank_kocurme' ? `${(p.odenisler || n.kocurmeler || []).length} ödəniş${p.test || n.test ? ' · test' : ''}` : '';
   return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>${ad}</td><td>${sayi}</td>
     <td><span class="badge ${sk}">${sa}</span><div class="cell-sub" style="max-width:320px;white-space:normal">${esc(t.mesaj || '')}</div></td><td style="max-width:380px">${net}</td>
@@ -7093,10 +7098,10 @@ function vkBankSetir(t, w) {
 }
 // bankda yaradılmış köçürmələri gözləyən ödəniş qeydlərinə bağla (bir dəfə); statusları qeydə yaz
 async function vkBankBagla(L) {
-  for (const t of L.filter(t => t.status === 'bitdi' && !t.idxal && ['bank_kocurme', 'bank_status'].includes(t.nov))) {
+  for (const t of L.filter(t => t.status === 'bitdi' && !t.idxal && ['bank_kocurme', 'bank_status', 'bank_imza'].includes(t.nov))) {
     const n = t.netice || {};
     if (t.nov === 'bank_kocurme') for (const k of (n.kocurmeler || []).filter(k => k.ok && k.gid)) await GOZL.deyis(k.gid, { bank: { id: k.id, no: k.no, edv_id: k.edv_id || null, test: !!n.test, payer_iban: k.payer_iban, vaxt: new Date().toISOString() } });
-    if (t.nov === 'bank_status') { const G = new Map((await GOZL.hamisi()).map(g => [g.id, g]));
+    if (t.nov === 'bank_status' || t.nov === 'bank_imza') { const G = new Map((await GOZL.hamisi()).map(g => [g.id, g]));
       for (const x of (n.statuslar || []).filter(x => x.ok && G.has(x.gid))) await GOZL.deyis(x.gid, { bank: { ...G.get(x.gid).bank, status: vkBankStatus(x.cavab) || null } }); }
     await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id));
   }
