@@ -3819,7 +3819,7 @@ function budceBankKart(L, dovrYazi, A) {
 }
 async function pageEmekOdenis(params) {
   const A = await ayarlar(), fs = fsMi(A), sahe = A.fs_sahe || 'Ticarət', rej = ['rub', 'ara'].includes(params.get('r')) ? params.get('r') : 'ay';
-  const ay = params.get('ay') || ayBasi(today()), il = +ay.slice(0, 4);
+  const ay = params.get('ay') || kecenAy(), il = +ay.slice(0, 4);
   // dövrün ayları
   const ayArt = (a, n) => { const d = new Date(a + 'T00:00:00'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 8) + '01'; };
   const rubBas = a => `${a.slice(0, 4)}-${String(Math.floor((+a.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
