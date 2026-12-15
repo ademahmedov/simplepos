@@ -11222,7 +11222,10 @@ function cedveliExcel(tb) {
 // şirkət, VÖEN, səhifə və cədvəl adı, seçilmiş dövr / tarix aralığı / ay, axtarış və süzgəclər, hazırlanma vaxtı və hazırlayan
 function pdfDovrMetni() {
   const T = $('.topbar .tools'); if (!T) return [];
-  const L = [], D = $$('input[type=date]', T).filter(x => x.value), M = $$('input[type=month]', T).filter(x => x.value);
+  const da = $('[data-da]'), db = $('[data-db]'), L = [];
+  if (da && db && (da.value || db.value)) L.push(da.value && db.value ? `Dövr: ${fd(da.value)} – ${fd(db.value)}` : da.value ? `Dövr: ${fd(da.value)}-dən` : `Dövr: ${fd(db.value)}-dək`);
+  else if (da && db) L.push('Dövr: bütün dövr');
+  const D = L.length ? [] : $$('input[type=date]', T).filter(x => x.value), M = L.length ? [] : $$('input[type=month]', T).filter(x => x.value);
   if (D.length >= 2) L.push(`Dövr: ${fd(D[0].value)} – ${fd(D[1].value)}`); else if (D.length === 1) L.push(`Tarix: ${fd(D[0].value)}`);
   M.forEach(x => { const [y, m] = x.value.split('-'); L.push(`Ay: ${ayAdi(`${y}-${m}-01`)}`); });
   $$('select', T).forEach(x => { const o = x.options[x.selectedIndex]; const t = o && o.text.trim(); if (t && !/^—|seçilməyib|hamısı$/i.test(t)) L.push(t); });
