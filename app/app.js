@@ -6547,7 +6547,7 @@ async function pageOdenis(params) {
     const hSel = (g, i) => w ? `<select class="in" data-gzh="${i}" style="padding:3px 6px;font-size:12px;max-width:190px"><option value="">—</option>${BH.filter(h => h.aktiv !== false || h.id === g.hesab_id).map(h => `<option value="${h.id}"${h.id === g.hesab_id ? ' selected' : ''}>${esc(hAd(h.id))}</option>`).join('')}</select>` : esc(g.hesab_id ? hAd(g.hesab_id) : '—');
     const sat = (g, i) => { const b_ = g.bank || {};
       return `<tr${g.hisse === 'edv' ? ' class="gz-edv"' : ''}>${w ? `<td>${bOk(g) ? `<input type="checkbox" data-gzc="${i}">` : ''}</td>` : ''}
-        <td class="muted">${esc(b_.id || '')}</td>
+        <td class="muted">${/^\d{6,}$/.test(String(b_.id || '')) ? esc(b_.id) : ''}</td>
         <td>${bOk(g) ? bnInp(i, 'ref', b_.ref) : esc(b_.ref || '')}</td>
         <td>${fd(g.tarix)}</td><td>${nov(g)}</td>
         <td>${esc(qisaAd(g.kontragent || ''))}</td><td>${esc(g.voen || '')}</td>
@@ -6564,7 +6564,7 @@ async function pageOdenis(params) {
     // bankdakı köçürmə nömrələri (əsas / ƏDV) — əl ilə yazılır
     $$('[data-gzh]').forEach(sl => sl.onchange = async () => { const g = L[+sl.dataset.gzh]; try { g.hesab_id = sl.value ? +sl.value : null; await GOZL.deyis(g.id, { hesab_id: g.hesab_id }); } catch (er) { fail(er); } });
     $$('[data-gbn]').forEach(inp => inp.onchange = async () => { const g = L[+inp.dataset.gbn], v = inp.value.replace(/[^0-9A-Za-z]/g, '');
-      try { const bank = { ...(g.bank || {}) }; if (v) bank[inp.dataset.k] = v; else delete bank[inp.dataset.k]; g.bank = bank; await GOZL.deyis(g.id, { bank }); route(); } catch (er) { fail(er); } });
+      try { const bank = { ...(g.bank || {}) }; if (v) bank[inp.dataset.k] = v; else delete bank[inp.dataset.k]; if (inp.dataset.k === 'ref' && v !== (g.bank || {}).ref) { delete bank.id; delete bank.edv_id; delete bank.status; } g.bank = bank; await GOZL.deyis(g.id, { bank }); route(); } catch (er) { fail(er); } });
     const sec = () => $$('[data-gzc]:checked').map(c => L[+c.dataset.gzc]);
     $$('[data-gzc]').forEach(c => c.onchange = () => { const n = sec().length, b = $('#gzbank'); b.disabled = !n; b.textContent = n ? `Bankda təsdiqlə (${n})` : 'Bankda təsdiqlə'; });
     if ($('#gzbank')) $('#gzbank').onclick = async () => { const G_ = sec(); if (!G_.length) return; const b = $('#gzbank');
@@ -6578,7 +6578,7 @@ async function pageOdenis(params) {
       if (!asn) return;
       try { b.disabled = true; const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, ''), K = [];
         for (const g of G_) { const kn = g.bank && g.bank.id ? null : await q(sb.from('kontragentler').select('hesab').eq('voen', g.voen).maybeSingle()).catch(() => null);
-          K.push({ gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || '') + (g.hisse === 'edv' ? ' (ƏDV)' : ''), mebleg: cem(g), edv: g.hisse === 'edv' ? 0 : edvG(g), iban: g.hisse === 'edv' ? '' : (kn && kn.hesab) || '', ref: (g.bank && g.bank.ref) || null, id: (g.bank && g.bank.id) || null, edv_id: (g.bank && g.bank.edv_id) || null, muhit: g.bank && g.bank.test ? 'test' : 'real' }); }
+          K.push({ gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || '') + (g.hisse === 'edv' ? ' (ƏDV)' : ''), mebleg: cem(g), edv: g.hisse === 'edv' ? 0 : edvG(g), iban: g.hisse === 'edv' ? '' : (kn && kn.hesab) || '', ref: (g.bank && g.bank.ref) || null, id: (g.bank && !g.bank.ref && /^\d{6,}$/.test(String(g.bank.id || '')) && g.bank.id) || null, edv_id: (g.bank && g.bank.edv_id) || null, muhit: g.bank && g.bank.test ? 'test' : 'real' }); }
         await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: K, tel: asn.tel, uid: asn.uid } }));
         toast('İmzaya göndərildi'); } catch (er) { fail(er); } finally { b.disabled = false; } };
     $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }
