@@ -3850,13 +3850,10 @@ async function pageEmekOdenis(params) {
   const isci = await all(() => sb.from('emekdaslar').select('*').order('ad'));
   const KEYS = ['gelir_vergisi', 'dsmf_isci', 'issizlik_isci', 'tibbi_isci', 'dsmf_isveren', 'issizlik_isveren', 'tibbi_isveren'];
   const M = {}; let iscSay = 0, avto = false, saxli = false; const ayliq = [];
-  // ƏDV: göndərilən qaimələrin ƏDV-si + kassa satışının ƏDV-si − əvəzləşən (ödənilmiş gələn qaimələrin və idxalın ƏDV-si)
+  // ödəniləcək ƏDV: (göndərilən qaimələrin ƏDV-si + kassa satışının ƏDV-si) × təyin edilmiş faiz
   const eA = aylar[0], eB = sonT || ayinSonu(aylar[aylar.length - 1]);
-  const [EG, EO, EM, EH] = sadeMi(A) ? [[], [], [], []] : await Promise.all([
-    all(() => sb.from('qaimeler').select('tarix,edv,status,qaytarma').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', eA).lte('tarix', eB).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),
-    all(() => sb.from('v_qaime_odenisleri').select('tarix,edv,hesab_id').eq('istiqamet', 'gelen').gte('tarix', eA).lte('tarix', eB).order('id')),
-    all(() => sb.from('gomruk').select('tarix,edv').eq('nov', 'idxal').gte('tarix', eA).lte('tarix', eB).order('id')), bankHesablari()]);
-  const eKas = new Set(EH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), eAy = (L, a, f) => r2(L.filter(x => String(x.tarix).slice(0, 7) === a.slice(0, 7)).reduce((t, x) => t + f(x), 0));
+  const EG = sadeMi(A) ? [] : await all(() => sb.from('qaimeler').select('tarix,edv,status,qaytarma').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', eA).lte('tarix', eB).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || '')));
+  const eAy = (L, a, f) => r2(L.filter(x => String(x.tarix).slice(0, 7) === a.slice(0, 7)).reduce((t, x) => t + f(x), 0));
   for (const a of aylar) {
     const ilA = +a.slice(0, 4), son = ayinSonu(a);
     let eh = sonT ? [] : await all(() => sb.from('emek_haqqi').select('*').eq('ay', a).order('id'));
@@ -3872,8 +3869,7 @@ async function pageEmekOdenis(params) {
     const tG = sonT ? +sonT.slice(8, 10) / +son.slice(8, 10) : 1;
     m.icare_vergi = r2(num(A.icare_aylik) * tG * 0.14);
     if (sadeMi(A)) { m.sade = r2((satis + azad) * sadeDerece(A) / 100); m.edv = 0; }
-    else { const hes = r2(eAy(EG, a, x => (x.qaytarma ? -1 : 1) * num(x.edv)) + r2(satis * 18 / 118) * rent / 100), evz = r2(eAy(EO.filter(o => !eKas.has(o.hesab_id)), a, o => num(o.edv)) + eAy(EM, a, x => num(x.edv)));
-      m.edv = Math.max(0, r2(hes - evz)); }
+    else m.edv = Math.max(0, r2((eAy(EG, a, x => (x.qaytarma ? -1 : 1) * num(x.edv)) + r2(satis * 18 / 118)) * rent / 100));   // (qaimələrin ƏDV-si + kassanın ƏDV-si) × təyin edilmiş faiz
     Object.keys(m).forEach(k => { M[k] = r2((M[k] || 0) + num(m[k])); });
     iscSay = Math.max(iscSay, eh.length); ayliq.push([a, m]);
   }
