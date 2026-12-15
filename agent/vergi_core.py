@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.11'
+VERSIYA = '1.9.12'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -191,6 +191,81 @@ class Birbank:
 
 
 
+class StompSockJS:
+    """Birbank veb-kabinetinin bildiriş kanalı (SockJS + STOMP, /user/queue/message).
+    İmza prosesi balans çatmayanda "davam edilsin?" sualını, nəticəni (COMPLETED / ERROR) bu kanalla göndərir."""
+
+    def __init__(self, host, yol, token, cihaz, log=print):
+        import socket, ssl, base64, os as _os, random, string, threading, queue
+        self.log = log; self.q = queue.Queue(); self.acik = True
+        srv = '%03d' % random.randint(0, 999); ses = ''.join(random.choice(string.ascii_lowercase + string.digits) for _ in range(8))
+        kok = socket.create_connection((host, 443), timeout=20)
+        self.s = ssl.create_default_context().wrap_socket(kok, server_hostname=host)
+        key = base64.b64encode(_os.urandom(16)).decode()
+        req = (f'GET {yol}/{srv}/{ses}/websocket HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+               f'Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: https://{host}\r\nUser-Agent: {UA}\r\n'
+               f'Cookie: Authorization=Bearer%20{token}\r\nAuthorization: Bearer {token}\r\nX-Device-ID: {cihaz}\r\n\r\n')
+        self.s.sendall(req.encode())
+        bas = b''
+        while b'\r\n\r\n' not in bas:
+            c = self.s.recv(4096)
+            if not c: raise Xeta('Birbank bildiriş kanalı açılmadı')
+            bas += c
+        h, self.buf = bas.split(b'\r\n\r\n', 1)
+        if b' 101 ' not in h.split(b'\r\n')[0]: raise Xeta('Birbank bildiriş kanalı açılmadı: ' + h.split(b'\r\n')[0].decode(errors='ignore'))
+        self.s.settimeout(None)
+        threading.Thread(target=self._oxu, daemon=True).start()
+        self.bagli = threading.Event()
+        self._stomp('CONNECT', {'accept-version': '1.2,1.1,1.0', 'heart-beat': '0,0'})
+
+    def _cerceve(self, op, data):
+        import os as _os, struct
+        m = _os.urandom(4); n = len(data)
+        h = bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else (bytes([0x80 | 126]) + struct.pack('>H', n) if n < 65536 else bytes([0x80 | 127]) + struct.pack('>Q', n)))
+        self.s.sendall(h + m + bytes(b ^ m[i % 4] for i, b in enumerate(data)))
+
+    def _stomp(self, emr, bas, body=''):
+        fr = emr + '\n' + ''.join(f'{k}:{v}\n' for k, v in bas.items()) + '\n' + body + '\x00'
+        self._cerceve(1, json.dumps([fr]).encode())
+
+    def _al(self, n):
+        while len(self.buf) < n:
+            c = self.s.recv(65536)
+            if not c: raise EOFError
+            self.buf += c
+        d, self.buf = self.buf[:n], self.buf[n:]; return d
+
+    def _oxu(self):
+        import struct
+        try:
+            while self.acik:
+                b1, b2 = self._al(2); op = b1 & 0x0F; n = b2 & 0x7F
+                if n == 126: n = struct.unpack('>H', self._al(2))[0]
+                elif n == 127: n = struct.unpack('>Q', self._al(8))[0]
+                if b2 & 0x80: mk = self._al(4)
+                d = self._al(n)
+                if op == 8: break
+                if op == 9: self._cerceve(10, d); continue
+                if op != 1: continue
+                t = d.decode('utf-8', 'ignore')
+                if t[:1] == 'a':   # SockJS: a["STOMP frame", ...]
+                    for fr in json.loads(t[1:]):
+                        emr, _, qalan = fr.partition('\n'); bas, _, body = qalan.partition('\n\n')
+                        if emr == 'CONNECTED':
+                            self._stomp('SUBSCRIBE', {'id': 'sub-0', 'destination': '/user/queue/message'}); self.bagli.set()
+                        elif emr == 'MESSAGE':
+                            try: self.q.put(json.loads(body.rstrip('\x00')))
+                            except Exception: pass
+                        elif emr == 'ERROR': self.q.put({'status': 'ERROR', 'message': body.rstrip('\x00')[:200], 'stomp': True})
+        except Exception: pass
+        self.acik = False
+
+    def bagla(self):
+        self.acik = False
+        try: self._cerceve(8, b''); self.s.close()
+        except Exception: pass
+
+
 class BirbankWeb:
     """Birbank Biznes veb-kabineti (Asan İmza ilə giriş). İmza gözləyən köçürmələri oxuyur və imzaya göndərir.
     Köməkçi imzalamır: girişi sahibkar telefonda PIN1 ilə, ödənişi PIN2 ilə özü təsdiqləyir."""
@@ -270,6 +345,17 @@ class BirbankWeb:
         """Köçürmələri Asan İmza ilə imzaya göndərir: sahibkarın telefonuna PIN2 sorğusu gedir.
         Köməkçi imzalamır — ödəniş yalnız sahibkar telefonda PIN2-ni təsdiqləyəndə gedir, təsdiqləməsə getmir."""
         return self._s('POST', '/w/bpmn/transfers/sign', {'signType': 'ASAN', 'transferIds': [int(i) for i in ids]}, ne='imzaya göndərmə') or {}
+
+    def davam(self, uuid, davam=True):
+        return self._s('POST', '/w/bpmn/transfers/continue', {'uuid': uuid, 'continueProcess': bool(davam)}, ne='imzanın davamı')
+
+    def kanal(self):
+        try:
+            k = StompSockJS('my.birbank.business' if self.muhit == 'real' else 'pre-my.birbank.business', '/w/ws/notification', self.token, self.cihaz, self.log)
+            if not k.bagli.wait(15): k.bagla(); return None
+            return k
+        except Exception as e:
+            self.log(f'Birbank bildiriş kanalı: {e}'); return None
 
     def gozleyen_varmi(self, ids):
         """Köçürmələr hələ imza gözləyirmi (imzalanıbsa / rədd edilibsə siyahıdan çıxır)."""
@@ -881,18 +967,37 @@ class Icraci:
             tap.append(f"{ad}: № {x['id']}" + (f" + ƏDV № {x['edv_id']}" if x.get('edv_id') else ''))
         if tap: self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': 'Tapıldı: ' + '; '.join(tap)})
         ids = [i for x in K for i in (x.get('id'), x.get('edv_id')) if i]
-        r_ = w.imzaya_gonder(ids)
-        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': 'İmzaya göndərildi — telefonda PIN2', 'kod': None})
-        son, qalan = time.time() + 180, {str(i): True for i in ids}
-        while time.time() < son and any(qalan.values()):
-            if dayan(): break
-            time.sleep(6)
-            try: qalan = w.gozleyen_varmi(ids)
-            except Xeta: break
+        kn = w.kanal()   # bank "balans çatmır — davam edilsin?" sualını və nəticəni bu kanalla göndərir
+        import queue as _q
+        try:
+            r_ = w.imzaya_gonder(ids); pk = str((r_ or {}).get('processKey') or '')
+            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': 'İmzaya göndərildi — telefonda PIN2', 'kod': None})
+            son, qalan, xeta, qeyd = time.time() + 240, {str(i): True for i in ids}, None, []
+            yox = time.time() + 6
+            while time.time() < son and any(qalan.values()):
+                if dayan(): break
+                try: msj = kn.q.get(timeout=3) if kn else None
+                except _q.Empty: msj = None
+                if msj:
+                    if pk and msj.get('processKey') and str(msj.get('processKey')) != pk: continue
+                    kod, st, ms = str(msj.get('code') or ''), str(msj.get('status') or ''), str(msj.get('message') or '')
+                    if kod == 'SIGN_TOTAL_BALANCE' and (msj.get('data') or {}).get('uuid'):
+                        w.davam(msj['data']['uuid'], True); qeyd.append('balans çatmır — davam edildi, pul gələndə gedəcək')
+                        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f'{ms or "Balans çatmır"} — davam edildi. Telefonda PIN2'})
+                    elif st == 'ERROR': xeta = ms or kod or 'bank xətası'; break
+                    elif kod == 'COMPLETED' or st == 'SUCCESS': qeyd.append(ms or 'tamamlandı')
+                    continue
+                if time.time() >= yox:
+                    yox = time.time() + 6
+                    try: qalan = w.gozleyen_varmi(ids)
+                    except Xeta: break
+        finally:
+            if kn: kn.bagla()
+        if xeta: raise Xeta(f'Birbank: {xeta}')
         S = [{**x, 'ok': True, 'cavab': {'status': 'IMZA_GOZLEYIR' if qalan.get(str(x['id'])) else 'IMZALANDI'}} for x in K]
         imz = sum(1 for z in S if z['cavab']['status'] == 'IMZALANDI')
         self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'imza': _sade(r_), 'statuslar': S}, 'kod': None,
-                             'mesaj': f'{imz} köçürmə imzalandı' if imz else 'İmza təsdiqlənmədi — köçürmə imza gözləyir'})
+                             'mesaj': (f'{imz} köçürmə imzalandı' if imz else 'İmza təsdiqlənmədi — köçürmə imza gözləyir') + (' · ' + '; '.join(dict.fromkeys(qeyd)) if qeyd else '')})
 
     def _bank(self, t, p):
         if t['nov'] == 'bank_yoxla':
