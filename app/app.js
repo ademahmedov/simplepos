@@ -3693,7 +3693,7 @@ async function pageSahibkarMdss(params) {
         ${fs ? `<td class="n">${fmt(x.mdss, 2)}</td><td class="n">${fmt(x.its, 2)}</td>` : ''}
         ${sade || fs ? `<td class="n"><b>${fmt(x.cem, 2)}</b></td>` : ''}</tr>`).join('')}</tbody>
       <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('qe'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td><td class="n sabit">${fmt(cem('yek'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('yedv'), 2)}</td>`}<td class="n sabit">${fmt(cem('nds'), 2)}</td><td class="n sabit">${fmt(cem('azad'), 2)}</td>${sade ? `<td class="n sabit">${fmt(cem('edv'), 2)}</td>` : ''}${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}${sade || fs ? `<td class="n sabit">${fmt(cem('cem'), 2)}</td>` : ''}</tr></tfoot></table></div>
-    ${sade || fs ? `<p class="muted" style="font-size:12.5px;line-height:1.6">Vergilər pərakəndə satış cəmindən avtomatik hesablanır. ${sade ? `Sadələşdirilmiş vergi = (satış + digər gəlir) × ${fmt(sadeDerece(A), 2)}%, rüblük ödənilir (dərəcəni` : `ƏDV = satışın ƏDV hissəsi (satış × 18/118) × ${fmt(rent, 2)}% (faizi`} <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>-də dəyişə bilərsiniz).${fs ? ` Sahibkarın MDSS-i satışın 2%-i — ayda ən azı ${fmt(me * 0.15, 0)} ₼, ən çoxu ${me} ₼; İTS hər ay ${fmt(me * 0.04, 2)} ₼.` : ''}</p>` : ''}`;
+    `;
 
   $$('[data-ks]').forEach(inp => inp.onchange = async () => {
     try { const v = inp.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın'); const k = inp.dataset.ks;
