@@ -3565,6 +3565,19 @@ async function evezTeklif(son) {
     T.push({ b, depMi, setir, qalan: m }); });
   return T;
 }
+// bankdan ödənilmiş, qaiməyə bağlanmamış bütün təchizatçı ödənişləri — ən köhnə açıq qaimələrə (FIFO) bağlanır; bank əməliyyatı dəyişmir
+async function bankAvtoBagla(sonra) {
+  const T = (await evezTeklif(today())).filter(t => t.setir.length);
+  if (!T.length) return toast('Bağlanacaq ödəniş yoxdur — açıq qaimə qalmayıb', 4000);
+  const qN = x => [x.seriya, x.nomre].filter(Boolean).join(' '), cem = r2(T.reduce((a, t) => a + t.setir.reduce((b, z) => b + z.mebleg, 0), 0));
+  const m = modal('Ödənişləri qaimələrə bağla', `<div class="tbl-wrap" style="max-height:420px"><table class="t" data-flt="0"><thead><tr><th>Tarix</th><th>Kontragent</th><th class="n">Bank ödənişi</th><th>Qaimə</th><th class="n">Bağlanan</th><th class="n">ƏDV</th></tr></thead>
+    <tbody>${T.map(t => t.setir.map((z, i) => `<tr>${i ? '<td></td><td></td><td></td>' : `<td>${fd(t.b.tarix)}</td><td>${esc(qisaAd(t.b.kontragent || t.b.voen))}</td><td class="n">${fmt(t.b.mebleg, 2)}${t.qalan > 0.004 ? `<div class="cell-sub">avans ${fmt(t.qalan, 2)}</div>` : ''}</td>`}
+      <td>${esc(qN(z.r.x))}${z.r.x.ilkin ? ' <span class="badge b-gray">ilkin</span>' : ''} · ${fd(z.r.x.tarix)}</td><td class="n">${fmt(z.mebleg, 2)}</td><td class="n">${fmt(z.edv, 2)}</td></tr>`).join('')).join('')}</tbody></table></div>
+    <p class="muted" style="font-size:12.5px">${T.length} bank ödənişi · ${fmt(cem, 2)} ₼</p>`, '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="abok">Bağla</button>', true);
+  $('#abok', m).onclick = async () => { const b = $('#abok', m); b.disabled = true;
+    try { const R = T.flatMap(t => t.setir.map(z => ({ qaime_id: z.r.x.id, tarix: t.b.tarix, mebleg: z.mebleg, edv: z.edv, hesab_id: null, qeyd: `bank #${t.b.id} (${t.depMi ? 'depozit' : 'cari'})` })));
+      for (const h of hisse(R, 500)) await q(sb.from('qaime_odenisleri').insert(h)); S.cache = {}; closeModal(); toast(`${R.length} ödəniş qaimələrə bağlandı`); if (sonra) sonra(); } catch (er) { b.disabled = false; fail(er); } };
+}
 async function pageEvez(params) {
   const ay = params.get('ay') || kecenAy(), son = ayinSonu(ay);
   shell('evez', 'Əvəzləşmə (ƏDV)', ayAdi(ay), `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select><button class="btn primary" id="exls">${ico('down')}Əvəzləşmə faylı</button>`);
@@ -6519,7 +6532,7 @@ async function pageOdenis(params) {
   const l = l0.filter(x => !(x.nov === 'Məxaric' && x.tarix.slice(0, 4) === String(il_) && tutusur(x.voen)));
   const artiq = [...K.M.values()].filter(o => o.E > 0.004), gizli = l0.length - l.length;
   $('.topbar .sub').textContent = `${l.length} bağlanmamış əməliyyat`;
-  $('#page').innerHTML = `${D.html}${artiq.length && w ? `<div class="banner b-amber-bg" style="margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:220px"><b>${artiq.length} kontragentə ${il_}-ci ildə bankdan qaimələrdəkindən ${fmt(artiq.reduce((t, o) => t + o.E, 0), 2)} ₼ artıq ödənilib.</b> Keçmiş dövrün borcu kimi bağlamaq olar — indiki qalıq sıfır olar.</span><button class="btn primary" id="akbtn">Keçmiş dövrə köçür</button></div>` : ''}
+  $('#page').innerHTML = `${D.html}${artiq.length && w ? `<div class="banner b-amber-bg" style="margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:220px"><b>${artiq.length} kontragentə ${il_}-ci ildə bankdan qaimələrdəkindən ${fmt(artiq.reduce((t, o) => t + o.E, 0), 2)} ₼ artıq ödənilib.</b> Keçmiş dövrün borcu kimi bağlamaq olar — indiki qalıq sıfır olar.</span><button class="btn primary" id="abbtn">Ödənişləri qaimələrə bağla</button><button class="btn" id="akbtn">Keçmiş dövrə köçür</button></div>` : ''}
     ${gizli ? `<p class="muted" style="font-size:12.5px">${gizli} bank əməliyyatı göstərilmir: həmin kontragentlərə bankdan ödənilən məbləğ qaimə ödənişləri ilə tam tutuşur.</p>` : ''}<p class="muted" style="font-size:13px">Kontragentin VÖEN-i göstərilmiş, lakin qaimə-fakturaya aid edilməmiş bank əməliyyatları. "Bağla" düyməsi ilə əməliyyat seçilmiş qaimə-faktura üzrə ödəniş kimi uçota alınır; bank hesabının qalığı dəyişmir.</p>
     ${l.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Təyinat</th><th class="n">Məbləğ</th><th>Hesab</th><th>Açıq qaimə</th>${w ? '<th></th>' : ''}</tr></thead>
       <tbody>${l.map(x => { const ac = qm.filter(y => y.voen === x.voen && num(y.qaliq) > 0.005 && y.istiqamet === (x.nov === 'Məxaric' ? 'gelen' : 'geden'));
@@ -6528,6 +6541,7 @@ async function pageOdenis(params) {
           ${w ? `<td>${ac.length ? `<button class="btn sm primary" data-bg="${x.id}">Bağla</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>` : '<div class="card empty">Bağlanmamış əməliyyat yoxdur</div>'}`;
   D.bagla();
   if ($('#akbtn')) $('#akbtn').onclick = () => artiqKecmisDovr(il_, refresh);
+  if ($('#abbtn')) $('#abbtn').onclick = () => bankAvtoBagla(refresh);
   $$('[data-bg]').forEach(b => b.onclick = async () => {
     const x = be.find(z => z.id === +b.dataset.bg), y = qm.find(z => z.id === +$(`[data-bq="${x.id}"]`).value);
     const mb = Math.min(num(x.mebleg), num(y.qaliq)), edv = r2(num(y.cem) ? mb * num(y.edv) / num(y.cem) : 0);
