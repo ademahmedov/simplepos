@@ -7376,9 +7376,9 @@ async function vtFirmadaIcra(id, fn) {
 const vtKes = () => `vtp:${S.user && S.user.id}`;
 const vtKesOxu = () => { try { return JSON.parse(localStorage.getItem(vtKes()) || '{}'); } catch (_) { return {}; } };
 async function pageVteqvim(params) {
-  params = params || new URLSearchParams(); const g = params.get('g') || 'yaxin', hamisi = params.get('f') === 'hamisi';
+  params = params || new URLSearchParams(); const g = params.get('g') || 'yaxin', hamisi = false;   // yalnız açıq olan şirkət
   shell('vteqvim', 'Vergi təqvimi', hamisi ? 'Bütün şirkətlər üzrə bəyannamə və ödənişlərin son tarixləri' : `${qisaAd(S.magaza.ad)}: bəyannamə və ödənişlərin son tarixləri`,
-    `<div class="seg" id="vtf">${[['', 'Bu şirkət'], ['hamisi', 'Bütün şirkətlər']].map(([k, t]) => `<button data-f="${k}" class="${(hamisi ? 'hamisi' : '') === k ? 'on' : ''}">${t}</button>`).join('')}</div><div class="seg" id="vtg">${[['yaxin', 'Qarşıdakı'], ['gec', 'Gecikmiş'], ['hamisi', 'Hamısı']].map(([k, t]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    `<div class="seg" id="vtg">${[['yaxin', 'Qarşıdakı'], ['gec', 'Gecikmiş'], ['hamisi', 'Hamısı']].map(([k, t]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${t}</button>`).join('')}</div>
      <button class="btn" id="vtyen">Yenilə</button>${canWrite() ? '<button class="btn" id="vtay">Şirkətin vergi profili</button>' : ''}`);
   const yol = o => { const p = new URLSearchParams(params); Object.entries(o).forEach(([k, v]) => v ? p.set(k, v) : p.delete(k)); location.hash = '#/vteqvim?' + p; };
   $$('#vtg button').forEach(b => b.onclick = () => yol({ g: b.dataset.g })); $$('#vtf button').forEach(b => b.onclick = () => yol({ f: b.dataset.f }));
