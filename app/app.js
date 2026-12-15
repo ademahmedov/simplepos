@@ -6555,12 +6555,28 @@ async function pageOdenis(params) {
         <td class="n">${fmt(cem(g), 2)}</td>
         <td style="font-size:12px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
         <td>${hSel(g, i)}${b_.status ? bankStatusNisan(b_) : ''}</td>${w ? dym(i) : ''}</tr>`; };
-    $('#page').innerHTML = `${w ? `<div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" id="gzyeni">${ico('plus')}Yeni gözləyən ödəniş</button><span style="flex:1"></span>${L.length ? '<button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button>' : ''}</div>` : ''}
+    $('#page').innerHTML = `${w ? `<div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" id="gzyeni">${ico('plus')}Yeni gözləyən ödəniş</button><span style="flex:1"></span>${L.length ? '<button class="btn" id="gzpdf">PDF</button><button class="btn" id="gzxlsx">Excel</button><button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button>' : ''}</div>` : ''}
       ${L.length ? `<style>#gzt td,#gzt th{padding:4px 6px;font-size:12px;vertical-align:middle}#gzt .in{padding:2px 5px;font-size:12px;height:auto}#gzt .btn.sm{padding:2px 7px;font-size:11.5px}#gzt .gz-edv td{background:var(--soft,#f7f8fb)}#gzt .cell-sub{font-size:11px}</style>
       <div class="tbl-wrap"><table class="t" id="gzt" data-flt="0"><thead><tr>${w ? '<th style="width:22px"><input type="checkbox" id="gzall" title="Hamısını seç"></th>' : ''}<th>№</th><th>Köçürmə nömrəsi</th><th>Tarix</th><th>Növ</th><th>Alanın adı</th><th>VÖEN</th><th>Alanın hesabı</th><th class="n">Məbləğ</th><th>Qaimələr</th><th>Göndərənin hesabı</th>${w ? '<th></th>' : ''}</tr></thead>
         <tbody>${L.map((g, i) => sat(g, i)).join('')}</tbody>
         <tfoot><tr>${w ? '<td></td>' : ''}<td colspan="6" id="gzsec">${L.length} ödəniş</td><td style="text-align:right">${w ? 'Seçilib:' : 'Cəmi:'}</td><td class="n" id="gzsecm">${w ? '0,00' : fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td colspan="2" class="muted">cəmi ${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td>${w ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
     if ($('#gzt')) sutunEnleri($('#gzt'), 'gzt');
+    // fayla çıxar: seçilənlər, seçilməyibsə hamısı
+    const ixrac = async tip => { const G_ = $$('[data-gzc]:checked').length ? $$('[data-gzc]:checked').map(c => L[+c.dataset.gzc]) : L; const A = await ayarlar();
+      const bas = ['№', 'Köçürmə nömrəsi', 'Tarix', 'Növ', 'Alanın adı', 'Alanın VÖEN-i', 'Alanın hesabı', 'Məbləğ', 'Qaimələr', 'Göndərənin hesabı'];
+      const R = G_.map(g => [(g.bank && /^\d{6,}$/.test(String(g.bank.id || '')) ? String(g.bank.id) : ''), (g.bank && g.bank.ref) || '', fd(g.tarix), nov(g), g.kontragent || '', g.voen || '', alanH(g), cem(g), (g.setir || []).map(x => [x.seriya, x.nomre].filter(Boolean).join(' ')).join(', '), g.hesab_id ? hAd(g.hesab_id) : '']);
+      const c_ = r2(G_.reduce((t, g) => t + cem(g), 0)), fayl = `Gözləyən ödənişlər - ${A.firma_adi || firmaAdi()} - ${today()}`.replace(/[\\/:*?"<>|]/g, '');
+      if (tip === 'xls') { const blob = xlsxYarat([{ ad: 'Gözləyən ödənişlər', rows: [bas, ...R, ['', '', '', '', `Cəmi: ${G_.length}`, '', '', c_]] }]);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fayl + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); return toast('Excel faylı yükləndi'); }
+      const w_ = window.open('', '_blank'); if (!w_) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir', 5000);
+      w_.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(fayl)}</title><style>@page{size:A4 landscape;margin:12mm}body{font:11px/1.4 Arial,sans-serif;color:#111;margin:0}h2{font-size:15px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #999;padding:4px 5px;text-align:left;vertical-align:top}th{background:#eee}.n{text-align:right;white-space:nowrap}</style></head><body>
+        <h2>Gözləyən ödənişlər</h2><div>${esc(A.firma_adi || firmaAdi())}${A.firma_voen ? ', VÖEN ' + esc(A.firma_voen) : ''} · ${fd(today())}</div>
+        <table><thead><tr>${bas.map((b, i) => `<th class="${i === 7 ? 'n' : ''}">${b}</th>`).join('')}</tr></thead><tbody>${R.map(r_ => `<tr>${r_.map((v, i) => `<td class="${i === 7 ? 'n' : ''}">${i === 7 ? fmt(v, 2) : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="7"><b>Cəmi: ${G_.length} ödəniş</b></td><td class="n"><b>${fmt(c_, 2)}</b></td><td colspan="2"></td></tr></tfoot></table>
+        <script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
+      w_.document.close(); toast('Çap pəncərəsində "PDF kimi saxla" seçin', 5000); };
+    if ($('#gzpdf')) $('#gzpdf').onclick = () => ixrac('pdf');
+    if ($('#gzxlsx')) $('#gzxlsx').onclick = () => ixrac('xls');
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
     // bankdakı köçürmə nömrələri (əsas / ƏDV) — əl ilə yazılır
