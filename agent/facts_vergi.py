@@ -251,7 +251,9 @@ class App:
         k3 = self.kart(b); k3.pack(fill='x')
         tk.Label(k3, text='Versiya', bg=KART, font=('Segoe UI', 11, 'bold')).pack(anchor='w', padx=16, pady=(12, 2))
         tk.Label(k3, text=f'Qurulu versiya: {V.VERSIYA}', bg=KART, fg=BOZ, font=('Segoe UI', 10)).pack(anchor='w', padx=16)
-        ttk.Button(k3, text='Yeniləməni yoxla', command=self.yenile_dugme).pack(anchor='w', padx=16, pady=(6, 12))
+        sat3 = tk.Frame(k3, bg=KART); sat3.pack(fill='x', padx=16, pady=(6, 12))
+        ttk.Button(sat3, text='Yeniləməni yoxla', command=self.yenile_dugme).pack(side='left')
+        self.yen_l = tk.Label(sat3, text='', bg=KART, fg=BOZ, font=('Segoe UI', 10)); self.yen_l.pack(side='left', padx=10)
 
     def ciz_jurnal(self):
         b = self.bolmeler['jurnal']
@@ -394,9 +396,13 @@ class App:
         except Exception: pass
         self.giris_goster(self.f.email or '')
 
+    def yen_yaz(self, t, reng=BOZ):
+        try: self.r.after(0, lambda: self.yen_l.config(text=t, fg=reng))
+        except Exception: pass
+
     def yenile_dugme(self):
-        if not getattr(sys, 'frozen', False): return self.log('Yeniləmə yalnız .exe versiyasında işləyir')
-        self.log('Yeni versiya yoxlanılır…')
+        if not getattr(sys, 'frozen', False): return self.yen_yaz('Yeniləmə yalnız .exe versiyasında işləyir')
+        self.yen_yaz('Yoxlanılır…'); self.log('Yeni versiya yoxlanılır…')
         threading.Thread(target=self.yenile_yoxla, args=(True,), daemon=True).start()
 
     def bank_pencere(self): self.bolme('bank')
@@ -514,10 +520,10 @@ class App:
         try:
             y = yenilik_yoxla()
             if y:
-                self.log(f'Yeni versiya var: {y[0]} — yüklənir…'); ozunu_yenile(y[1], self.log)
+                self.log(f'Yeni versiya var: {y[0]} — yüklənir…'); self.yen_yaz(f'Yeni versiya {y[0]} yüklənir — köməkçi özü yenidən açılacaq', '#3b82f6'); ozunu_yenile(y[1], self.log)
                 self.isleyir = False; self.r.after(500, self.r.destroy); return True
-            if el: self.log(f'Ən son versiya qurulub ({V.VERSIYA})')
-        except Exception as e: self.log(f'Yeniləmə yoxlanmadı: {e}')
+            if el: self.log(f'Ən son versiya qurulub ({V.VERSIYA})'); self.yen_yaz(f'✓ Ən son versiya qurulub ({V.VERSIYA})', '#1f8a4c')
+        except Exception as e: self.log(f'Yeniləmə yoxlanmadı: {e}'); self.yen_yaz(f'Yoxlanmadı: {e}', '#b42318')
         return False
 
     def bagla(self):

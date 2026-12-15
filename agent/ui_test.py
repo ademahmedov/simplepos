@@ -7,7 +7,7 @@ a.T = [{'id': 3, 'nov': 'bank_imza', 'status': 'sual', 'mesaj': 'Balans çatmır
        {'id': 2, 'nov': 'gelen_qaimeler', 'status': 'bitdi', 'mesaj': '12 qaimə', 'voen': '0701220521', 'yaradilib': now, 'yenilenib': now},
        {'id': 1, 'nov': 'bank_kocurme', 'status': 'xeta', 'mesaj': 'xəta', 'voen': '', 'yaradilib': now, 'yenilenib': now}]
 for k in a.bolmeler: a.bolme(k) if k != 'tap' else (a.bolmeler['tap'].pack(fill='both', expand=True), a.tap_ciz())
-a.izle_ciz(); a.kod('1234', '0701220521'); a.hal_yaz('Hazırdır'); a.pauza_deyis(); a.pauza_deyis(); a.log('test xəta')
+a.izle_ciz(); a.kod('1234', '0701220521'); a.hal_yaz('Hazırdır'); a.pauza_deyis(); a.pauza_deyis(); a.log('test xəta'); a.yen_yaz('test')
 a.r.update()
 import os
 if os.environ.get('SHOT'):
