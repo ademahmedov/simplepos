@@ -3680,7 +3680,7 @@ async function pageSahibkarMdss(params) {
   const inp = (attr, k, v, ph) => `<input class="in" style="text-align:right;padding:5px 8px;width:120px" ${attr}="${k}" value="${v != null && v !== '' ? esc(v) : ''}" placeholder="${ph}">`;
   const alt = t => `<div class="muted" style="font-weight:400;font-size:11px">${t}</div>`;
   $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n" style="width:1%;white-space:nowrap">Qaimədən${alt('satış')}</th><th class="n" style="width:1%;white-space:nowrap">ƏDV${alt('qaimə')}</th><th class="n">Kassa satışı${alt('əl ilə')}</th><th class="n">Yekun satış${alt('qaimə + kassa')}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV</th>'}
-      <th class="n">Nağdsız (bankdan)${alt('POS + kredit, yoxlama üçün')}</th><th class="n">${sade ? 'Digər gəlir (satış xaricində)' : 'ƏDV-dən azad satış'}</th>
+      <th class="n">Nağdsız (bankdan)</th><th class="n">${sade ? 'Digər gəlir (satış xaricində)' : 'ƏDV-dən azad satış'}</th>
       ${!sade ? '' : `<th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>`}
       ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}${sade || fs ? '<th class="n">Cəmi</th>' : ''}</tr></thead>
       <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n">${x.qs ? fmt(x.qs, 2) : ''}</td><td class="n muted">${x.qe ? fmt(x.qe, 2) : ''}</td>
