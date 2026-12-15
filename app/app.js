@@ -2636,7 +2636,9 @@ const GOZL = {
   qaimeUzre: async () => { const M = new Map(); (await GOZL.hamisi()).forEach(g => (g.setir || []).forEach(x => { const o = M.get(x.qaime_id) || { m: 0, e: 0 }; o.m += num(x.mebleg); o.e += num(x.edv); M.set(x.qaime_id, o); })); return M; },
   // butov verilibsə: g tapşırığın bir hissəsidir — yalnız həmin qaimələr tapşırıqdan çıxarılır
   tesdiq: async (g, tarix, butov) => {
-    await q(sb.from('qaime_odenisleri').insert((g.setir || []).map(x => ({ qaime_id: x.qaime_id, tarix, mebleg: r2(x.mebleg), edv: r2(x.edv), hesab_id: g.hesab_id || null, qeyd: g.qeyd || null }))));
+    // hesabın çıxarışı yüklənirsə, pulun hərəkəti çıxarışdan gələcək — ödəniş qaiməyə bankı göstərilmədən yazılır (iki dəfə uçota düşməsin)
+    const cix = g.hesab_id ? ((await q(sb.from('bank_emeliyyatlari').select('id').eq('hesab_id', g.hesab_id).limit(1)).catch(() => [])) || []).length : 0;
+    await q(sb.from('qaime_odenisleri').insert((g.setir || []).map(x => ({ qaime_id: x.qaime_id, tarix, mebleg: r2(x.mebleg), edv: r2(x.edv), hesab_id: cix ? null : g.hesab_id || null, qeyd: g.qeyd || null }))));
     if (butov) { let b = butov; for (const x of g.setir) { await GOZL.cixar(b, x.qaime_id); b = { ...b, setir: b.setir.filter(y => y.qaime_id !== x.qaime_id) }; } } else await GOZL.sil(g.id);
     S.cache.bh = null; } };
 async function gozlTesdiqModal(g, sonra, butov) {
@@ -3575,6 +3577,22 @@ async function odSinx(mecburi) {
       const k = bid(o); if (k) bagli.add(k);
       else if (!o.hesab_id) { const v = o.istiqamet + vn(o.voen || (r && r.x.voen)); ortu.set(v, r2((ortu.get(v) || 0) + num(o.mebleg))); } });   // əvəzləşmə faylından gələn bağlantılar bank ödənişlərini örtür
     const yeni = [];
+    // təsdiq gözləyən ödənişlər: çıxarışda eyni VÖEN-ə eyni məbləğ (və ya əsas — cari, ƏDV — depozitdən iki ödəniş) çıxıbsa — təsdiqlənmiş sayılır
+    const G = await GOZL.hamisi().catch(() => []), gun = (a, b) => (new Date(a) - new Date(b)) / 864e5;
+    for (const g of G.sort((a, b) => a.id - b.id)) { const v = vn(g.voen), ist = g.ist || 'gelen', SR = (g.setir || []).filter(x => qal.has(x.qaime_id)); if (!SR.length) continue;
+      const T = r2(SR.reduce((t, x) => t + num(x.mebleg), 0)), E = r2(SR.reduce((t, x) => t + num(x.edv), 0)), gT = String(g.tarix || '').slice(0, 10);
+      // çıxarış idxalında qaimə nömrəsi ilə artıq bağlanıbsa
+      const idx_ = OK.filter(o => o.hesab_id && SR.some(x => x.qaime_id === o.qaime_id) && o.tarix >= gT);
+      if (idx_.length && Math.abs(r2(idx_.reduce((t, o) => t + num(o.mebleg), 0)) - T) < 0.02) { await GOZL.sil(g.id).catch(() => {}); continue; }
+      const C = B.filter(b => ist_(b) === ist && !bagli.has(b.id) && !kassa.has(b.hesab_id) && vn(b.voen) === v && b.tarix >= gT && gun(b.tarix, gT) <= 60);
+      const bir = C.find(b => Math.abs(num(b.mebleg) - T) < 0.015);
+      const cari = !bir && E > 0 && C.find(b => !dep.has(b.hesab_id) && Math.abs(num(b.mebleg) - (T - E)) < 0.015), dp = cari && C.find(b => dep.has(b.hesab_id) && Math.abs(num(b.mebleg) - E) < 0.015);
+      if (!bir && !(cari && dp)) continue;
+      const qy = (b, x, m, e) => { if (m < 0.005) return; yeni.push({ qaime_id: x.qaime_id, tarix: b.tarix, mebleg: r2(m), edv: r2(e), hesab_id: null, qeyd: `bank #${b.id}` });
+        const r = qal.get(x.qaime_id); if (r) { r.v = r2(Math.max(0, r.v - e)); r.e = r2(Math.max(0, r.e - (m - e))); } };
+      if (bir) { SR.forEach(x => qy(bir, x, num(x.mebleg), num(x.edv))); bagli.add(bir.id); }
+      else { SR.forEach(x => { qy(cari, x, num(x.mebleg) - num(x.edv), 0); qy(dp, x, num(x.edv), num(x.edv)); }); bagli.add(cari.id); bagli.add(dp.id); }
+      await GOZL.sil(g.id).catch(() => {}); }
     B.forEach(b => { const ist = ist_(b); if (!ist || bagli.has(b.id) || kassa.has(b.hesab_id)) return; const v = vn(b.voen); if (v.length !== 10) return;
       let m = num(b.mebleg); const ok_ = ist + v, o_ = ortu.get(ok_) || 0, k = Math.min(o_, m); if (k > 0) { ortu.set(ok_, r2(o_ - k)); m = r2(m - k); } if (m < 0.01) return;
       const depMi = dep.has(b.hesab_id), L = [...qal.values()].filter(r => r.x.istiqamet === ist && vn(r.x.voen) === v && (r.e > 0.004 || r.v > 0.004))
@@ -3832,6 +3850,13 @@ async function pageEmekOdenis(params) {
   const isci = await all(() => sb.from('emekdaslar').select('*').order('ad'));
   const KEYS = ['gelir_vergisi', 'dsmf_isci', 'issizlik_isci', 'tibbi_isci', 'dsmf_isveren', 'issizlik_isveren', 'tibbi_isveren'];
   const M = {}; let iscSay = 0, avto = false, saxli = false; const ayliq = [];
+  // ƏDV: göndərilən qaimələrin ƏDV-si + kassa satışının ƏDV-si − əvəzləşən (ödənilmiş gələn qaimələrin və idxalın ƏDV-si)
+  const eA = aylar[0], eB = sonT || ayinSonu(aylar[aylar.length - 1]);
+  const [EG, EO, EM, EH] = sadeMi(A) ? [[], [], [], []] : await Promise.all([
+    all(() => sb.from('qaimeler').select('tarix,edv,status,qaytarma').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', eA).lte('tarix', eB).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),
+    all(() => sb.from('v_qaime_odenisleri').select('tarix,edv,hesab_id').eq('istiqamet', 'gelen').gte('tarix', eA).lte('tarix', eB).order('id')),
+    all(() => sb.from('gomruk').select('tarix,edv').eq('nov', 'idxal').gte('tarix', eA).lte('tarix', eB).order('id')), bankHesablari()]);
+  const eKas = new Set(EH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), eAy = (L, a, f) => r2(L.filter(x => String(x.tarix).slice(0, 7) === a.slice(0, 7)).reduce((t, x) => t + f(x), 0));
   for (const a of aylar) {
     const ilA = +a.slice(0, 4), son = ayinSonu(a);
     let eh = sonT ? [] : await all(() => sb.from('emek_haqqi').select('*').eq('ay', a).order('id'));
@@ -3847,7 +3872,8 @@ async function pageEmekOdenis(params) {
     const tG = sonT ? +sonT.slice(8, 10) / +son.slice(8, 10) : 1;
     m.icare_vergi = r2(num(A.icare_aylik) * tG * 0.14);
     if (sadeMi(A)) { m.sade = r2((satis + azad) * sadeDerece(A) / 100); m.edv = 0; }
-    else m.edv = r2(r2(satis * 18 / 118) * rent / 100);
+    else { const hes = r2(eAy(EG, a, x => (x.qaytarma ? -1 : 1) * num(x.edv)) + r2(satis * 18 / 118) * rent / 100), evz = r2(eAy(EO.filter(o => !eKas.has(o.hesab_id)), a, o => num(o.edv)) + eAy(EM, a, x => num(x.edv)));
+      m.edv = Math.max(0, r2(hes - evz)); }
     Object.keys(m).forEach(k => { M[k] = r2((M[k] || 0) + num(m[k])); });
     iscSay = Math.max(iscSay, eh.length); ayliq.push([a, m]);
   }
