@@ -6532,7 +6532,9 @@ async function pageOdenis(params) {
     bankStatusSoruş().catch(() => {});
     let L = await GOZL.hamisi(); if (w && await GOZL.bol(L).catch(() => 0)) L = await GOZL.hamisi();
     L.sort((a, b) => (a.qardas && a.hisse === 'edv' ? a.qardas : a.id) - (b.qardas && b.hisse === 'edv' ? b.qardas : b.id) || (a.hisse === 'edv') - (b.hisse === 'edv')); S.gozlSay = L.length;
-    const BH = await bankHesablari();
+    const [BH, KH] = await Promise.all([bankHesablari(), all(() => sb.from('kontragentler').select('voen,hesab').not('hesab', 'is', null).order('id')).catch(() => [])]);
+    const KHM = new Map(KH.map(k => [String(k.voen), k.hesab]));
+    const alanH = g => (g.bank && g.bank.hesab) || (g.hisse === 'edv' ? 'AZ48CTRE00000000000000014001' : KHM.get(String(g.voen)) || '');   // ƏDV — Dövlət Xəzinədarlığının ƏDV depozit hesabı
     const cem = g => r2((g.setir || []).reduce((t, x) => t + num(x.mebleg), 0));
     // telefonda Təsdiqlə düyməsi birinci sütunda olsun — cədvəli sürüşdürmək lazım gəlməsin
     const mob = window.innerWidth <= 760;
@@ -6549,7 +6551,7 @@ async function pageOdenis(params) {
         <td>${bOk(g) ? bnInp(i, 'ref', b_.ref) : esc(b_.ref || '')}</td>
         <td>${fd(g.tarix)}</td><td>${nov(g)}</td>
         <td>${esc(qisaAd(g.kontragent || ''))}</td><td>${esc(g.voen || '')}</td>
-        <td style="font-size:12px">${esc(b_.hesab || '')}</td>
+        <td style="font-size:12px">${esc(alanH(g))}</td>
         <td class="n">${fmt(cem(g), 2)}</td>
         <td style="font-size:12px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
         <td>${hSel(g, i)}${b_.status ? bankStatusNisan(b_) : ''}</td>${w ? dym(i) : ''}</tr>`; };
