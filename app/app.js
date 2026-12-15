@@ -3519,6 +3519,36 @@ async function yuvarlaqQaimeler() {
   if ($('#yqsil')) $('#yqsil').onclick = async () => { if (await tesdiq(`${L.length} yuvarlaqlaşdırma qaiməsi (cəmi ${fmt(L.reduce((t, x) => t + num(x.cem), 0), 2)} ₼) və onlara bağlı ödənişlər silinsin?`)) sil(L.map(x => x.id)); };
   $$('[data-yqs]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu qaimə və ona bağlı ödənişlər silinsin?')) sil([+b.dataset.yqs]); });
 }
+// Bankdan ödənilib, amma qaiməyə bağlanmamış təchizatçı ödənişləri — FIFO ilə qaimələrə bölüşdürmə təklifi.
+// Cari hesabdan ödəniş əvvəlcə qaimələrin əsas hissəsini, depozitdən ödəniş ƏDV hissəsini bağlayır.
+// Artıq bağlanmış (məs. əvəzləşmə faylından gələn) ödənişlər həmin VÖEN üzrə bank ödənişlərini əvvəlcə örtür.
+async function evezTeklif(son) {
+  const A = await ayarlar(), BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? A.ucot_basla : '0000';
+  const [Q, O, B, BH] = await Promise.all([
+    all(() => sb.from('qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,ilkin,status,qaytarma').eq('istiqamet', 'gelen').lte('tarix', son).order('tarix').order('id')),
+    all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,tarix,mebleg,edv,qeyd,voen').eq('istiqamet', 'gelen').lte('tarix', son).order('tarix').order('id')),
+    all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,voen,kontragent,teyinat').eq('nov', 'Məxaric').eq('kateqoriya', 'Təchizatçıya ödəniş').gte('tarix', BAS).lte('tarix', son).order('tarix').order('id')),
+    bankHesablari()]);
+  const dep = new Set(BH.filter(h => /xəzinə|xezine|depozit/i.test(`${h.bank || ''} ${h.ad || ''} ${h.hesab || ''}`)).map(h => h.id));
+  const kassa = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id));
+  const vn = v => String(v || '').replace(/\D/g, '');
+  const qal = new Map();   // qaimə id → {e: qalan əsas, v: qalan ƏDV}
+  Q.filter(x => !x.qaytarma && !LEGV_RE.test(x.status || '')).forEach(x => qal.set(x.id, { x, e: r2(num(x.esas) + num(x.edvsiz)), v: r2(num(x.edv)) }));
+  const bagliBank = new Set(), ortu = new Map();   // VÖEN → artıq bağlanmış ödənişlərin cəmi (bank ödənişlərini örtmək üçün)
+  O.forEach(o => { const r = qal.get(o.qaime_id); if (r) { const v_ = Math.min(r.v, num(o.edv)); r.v = r2(r.v - v_); r.e = r2(r.e - (num(o.mebleg) - num(o.edv))); }
+    const m = /bank #(\d+)/.exec(o.qeyd || ''); if (m) bagliBank.add(+m[1]);
+    else { const v = vn(o.voen || (r && r.x.voen)); if (v) ortu.set(v, r2((ortu.get(v) || 0) + num(o.mebleg))); } });
+  const T = [];
+  B.forEach(b => { if (bagliBank.has(b.id) || kassa.has(b.hesab_id)) return; const v = vn(b.voen); if (v.length !== 10) return;
+    let m = num(b.mebleg); const o_ = ortu.get(v) || 0, k = Math.min(o_, m); if (k > 0) { ortu.set(v, r2(o_ - k)); m = r2(m - k); } if (m < 0.01) return;
+    const depMi = dep.has(b.hesab_id), setir = [];
+    const L = [...qal.values()].filter(r => vn(r.x.voen) === v && r.x.tarix <= b.tarix && (r.e > 0.004 || r.v > 0.004));
+    const al = (r, sah) => { if (m < 0.005 || r[sah] < 0.005) return; const a = r2(Math.min(m, r[sah])); r[sah] = r2(r[sah] - a); m = r2(m - a);
+      let s_ = setir.find(z => z.r === r); if (!s_) setir.push(s_ = { r, mebleg: 0, edv: 0 }); s_.mebleg = r2(s_.mebleg + a); if (sah === 'v') s_.edv = r2(s_.edv + a); };
+    if (depMi) L.forEach(r => al(r, 'v')); else { L.forEach(r => al(r, 'e')); L.forEach(r => al(r, 'v')); }
+    T.push({ b, depMi, setir, qalan: m }); });
+  return T;
+}
 async function pageEvez(params) {
   const ay = params.get('ay') || kecenAy(), son = ayinSonu(ay);
   shell('evez', 'Əvəzləşmə (ƏDV)', ayAdi(ay), `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select><button class="btn primary" id="exls">${ico('down')}Əvəzləşmə faylı</button>`);
@@ -3543,6 +3573,7 @@ async function pageEvez(params) {
         <td class="n">${fmt(x.qaime_edv, 2)}</td><td class="n">${fmt(x.mebleg, 2)}${kicik(x) && canWrite() ? ` <button class="btn sm" data-kos="${x.id}" title="Bu ödənişi sil">✕</button>` : ''}${/yuvarlaq/i.test(x.qeyd || '') ? '<div class="cell-sub">yuvarlaqlaşdırma</div>' : ''}</td><td class="n"><b>${fmt(x.edv, 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${od.length}</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(od, 'mebleg'), 2)}</td><td class="n">${fmt(ev1, 2)}</td></tr></tfoot></table>`
       : '<div class="empty muted" style="padding:24px">Bu ay gələn qaimələrə ödəniş yazılmayıb</div>'}</div>
+    <div id="evtek"></div>
     <div id="yuvq"></div>
     <p class="muted" style="font-size:12.5px">Hesablanmış ƏDV göndərilən qaimə-fakturaların tarixinə, əvəzləşdirilən ƏDV isə ödəniş tarixinə əsasən müəyyən edilir.</p>`;
   yuvarlaqQaimeler();
@@ -3554,6 +3585,20 @@ async function pageEvez(params) {
     od.forEach(x => { const d = num(x.edv); if (d <= 0.004) return; const k = `${x.seriya || ''}|${x.nomre || ''}`; const t = M_.get(k) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0, e: 0 }; t.d += d; t.e += num(x.mebleg) - d; M_.set(k, t); });
     if (!M_.size) return toast('Bu ayda ƏDV-si ödənilmiş qaimə yoxdur');
     xlsxEndir(`evezleshme - ${firmaAdi()} - ${ayAdi(ay)}`, [{ ad: 'Əvəzləşdirmə', basliqsiz: true, ayiricisiz: true, rows: [...M_.values()].map(t => [308, t.s, t.n, evezEsas(t.d, t.e)]) }]); };
+  // bankdan ödənilib, qaiməyə bağlanmayıb — təklif və bir düymə ilə bağlama
+  const T = (await evezTeklif(son).catch(() => [])).filter(t => t.b.tarix >= ay && t.setir.length);
+  if (!T.length || !$('#evtek')) return;
+  const qN = x => [x.seriya, x.nomre].filter(Boolean).join(' ');
+  const tv = r2(T.reduce((a_, t) => a_ + t.setir.reduce((b_, z) => b_ + z.edv, 0), 0));
+  $('#evtek').innerHTML = `<div class="card" style="padding:0;margin-top:16px"><div style="display:flex;align-items:center;gap:10px;padding:18px 20px 0;flex-wrap:wrap"><div style="flex:1"><h3 style="margin:0">Bankdan ödənilib, qaiməyə bağlanmayıb (${T.length})</h3>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">Ödənişlər həmin təchizatçının ən köhnə açıq qaimələrinə bölünüb: cari hesabdan — əvvəlcə əsas hissə, depozitdən — ƏDV. Bağlasanız, ƏDV hissəsi (${man(tv)}) bu ayın əvəzləşməsinə düşəcək.</div></div>
+      ${canWrite() ? `<button class="btn primary" id="evbag">Hamısını qaimələrə bağla</button>` : ''}</div>
+    <table class="t"><thead><tr><th>Ödəniş tarixi</th><th>Təchizatçı</th><th>Hesab</th><th class="n">Bank ödənişi</th><th>Qaimə</th><th>Qaimə tarixi</th><th class="n">Bağlanan</th><th class="n">o cümlədən ƏDV</th></tr></thead>
+    <tbody>${T.map(t => t.setir.map((z, i) => `<tr>${i ? '<td></td><td></td><td></td><td></td>' : `<td>${fd(t.b.tarix)}</td><td>${esc(qisaAd(t.b.kontragent || ''))}<div class="cell-sub">${esc(t.b.voen || '')}</div></td><td>${t.depMi ? 'ƏDV depozit' : 'Cari'}</td><td class="n">${fmt(t.b.mebleg, 2)}${t.qalan > 0.004 ? `<div class="cell-sub">avans ${fmt(t.qalan, 2)}</div>` : ''}</td>`}
+      <td>${esc(qN(z.r.x))}${z.r.x.ilkin ? ' <span class="badge b-gray">ilkin</span>' : ''}</td><td>${fd(z.r.x.tarix)}</td><td class="n">${fmt(z.mebleg, 2)}</td><td class="n">${fmt(z.edv, 2)}</td></tr>`).join('')).join('')}</tbody></table></div>`;
+  const bb = $('#evbag'); if (bb) bb.onclick = async () => { if (!await tesdiq(`${T.length} bank ödənişi qaimələrə bağlansın? ƏDV hissəsi ${man(tv)} əvəzləşməyə düşəcək.`)) return;
+    try { bb.disabled = true; const R = T.flatMap(t => t.setir.map(z => ({ qaime_id: z.r.x.id, tarix: t.b.tarix, mebleg: z.mebleg, edv: z.edv, hesab_id: null, qeyd: `bank #${t.b.id} (${t.depMi ? 'depozit' : 'cari'})` })));
+      for (const h of hisse(R, 500)) await q(sb.from('qaime_odenisleri').insert(h)); S.cache = {}; toast(`${R.length} ödəniş bağlandı`); refresh(); } catch (er) { bb.disabled = false; fail(er); } };
 }
 
 /* ---------- Əmək haqqı ---------- */
@@ -3602,44 +3647,51 @@ async function pageSahibkarMdss(params) {
   const il = +(params.get('il') || today().slice(0, 4)), w = canWrite(), A = await ayarlar(), fs = fsMi(A) && il >= 2026, rent = edvRent(A);
   shell('msatis', 'Aylıq satış', '', `<select class="in" id="sil" style="width:auto">${[il + 1, il, il - 1, il - 2].map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>`);
   $('#sil').onchange = e => { location.hash = `#/msatis?il=${e.target.value}`; };
-  if (w) { const t = document.querySelector('.topbar .tools'); if (t) { t.insertAdjacentHTML('beforeend', `<button class="btn" id="mqk" title="Boş ayların satışını qaimə + kassa cəmi ilə doldurur">${ico('down')}Qaimə + kassadan doldur</button>`);
-    $('#mqk').onclick = async () => { const bos = $$('[data-ay]').filter(i => !i.value.trim() && i.placeholder !== '0,00'); if (!bos.length) return toast('Doldurulacaq boş ay yoxdur');
-      try { for (const i of bos) await ayarYaz(A, 'mdss_gelir_' + i.dataset.ay, String(ededle(i.placeholder))); S.cache.ayar = null; toast(`${bos.length} ay dolduruldu`); refresh(); } catch (er) { fail(er); } }; } }
   const aylar = Array.from({ length: 12 }, (_, i) => `${il}-${String(i + 1).padStart(2, '0')}-01`).filter(a => a <= today());
   const me = MIN_EMEK[il] || 400, sade = sadeMi(A);
-  // qaimələrdən (gedən) və kassadan (kassa hesablarına mədaxil, köçürmələrsiz) aylıq satış
-  const [Q, BH, BE] = await Promise.all([q(sb.from('qaimeler').select('tarix,esas,edv,edvsiz,status,qaytarma').eq('istiqamet', 'geden').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => []),
-    q(sb.from('bank_hesablari').select('id,bank')).catch(() => []),
-    q(sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,kontragent,teyinat,sened').eq('nov', 'Mədaxil').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`)).catch(() => [])]);
-  const kassaH = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), QS = {}, KS = {};
-  Q.filter(x => !LEGV_RE.test(x.status || '')).forEach(x => { const k = String(x.tarix).slice(0, 7); QS[k] = r2((QS[k] || 0) + (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz))); });
+  // ayın satışı mənbələr üzrə: qaimə ilə (göndərilən qaimələr), POS (nağdsız, bank çıxarışından), kreditlə satış (POSK), kassa (nağd — əl ilə)
+  const [Q, BE] = await Promise.all([all(() => sb.from('qaimeler').select('tarix,esas,edv,edvsiz,status,qaytarma,ilkin').eq('istiqamet', 'geden').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`).order('id')).catch(() => []),
+    all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,kontragent,teyinat,sened').gte('tarix', `${il}-01-01`).lte('tarix', `${il}-12-31`).order('id')).catch(() => [])]);
+  const QS = {}, PS = {}, KR = {}, ad_ = (o, k, m) => { o[k] = r2((o[k] || 0) + m); };
+  Q.filter(x => !x.ilkin && !LEGV_RE.test(x.status || '')).forEach(x => ad_(QS, String(x.tarix).slice(0, 7), (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz))));
   const PKB = (() => { try { return JSON.parse(A.pk_bank || '{}'); } catch (_) { return {}; } })();
-  const posX = x => x.kateqoriya === 'POS satışı' || x.kateqoriya === 'Kreditlə satış' || /POSK\d/i.test(x.teyinat || '') || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x));
-  BE.filter(x => (kassaH.has(x.hesab_id) && !['Hesablar arası', 'Kassadan mədaxil', 'Kredit / borc', 'Təsisçi', 'POS satışı'].includes(x.kateqoriya)) || (!kassaH.has(x.hesab_id) && posX(x))).forEach(x => { const k = String(x.tarix).slice(0, 7), pk = posX(x) ? posKom(x, PKB) : { k: 0, c: false }; KS[k] = r2((KS[k] || 0) + num(x.mebleg) + (pk.c ? pk.k : 0)); });
+  BE.forEach(x => { const k = String(x.tarix).slice(0, 7);
+    if (x.kateqoriya === 'Kreditlə satış' || /POSK\d/i.test(x.teyinat || '')) { if (!['Hesablar arası', 'Bank xərci'].includes(x.kateqoriya)) ad_(KR, k, (x.nov === 'Mədaxil' ? 1 : -1) * num(x.mebleg)); return; }
+    if (x.nov === 'Mədaxil' && (x.kateqoriya === 'POS satışı' || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x)))) { const pk = posKom(x, PKB); ad_(PS, k, num(x.mebleg) + (pk.c ? pk.k : 0)); } });
+  const kassaDey = k => { const v = A['kassa_satis_' + k]; if (v != null && v !== '') return { v: num(v), el: v }; const g = A['mdss_gelir_' + k]; return g != null && g !== '' ? { v: Math.max(0, r2(num(g) - (PS[k] || 0) - (KR[k] || 0))), el: '', kohne: true } : { v: 0, el: '' }; };
+  if (w) { const t = document.querySelector('.topbar .tools'); if (t) { t.insertAdjacentHTML('beforeend', `<button class="btn" id="mqk" title="Satışı yazılmamış aylarda kassanı 0 qəbul edib POS + kreditlə satış cəmini yazır">${ico('down')}Boş ayları POS + kreditlə doldur</button>`);
+    $('#mqk').onclick = async () => { const bos = aylar.map(a => a.slice(0, 7)).filter(k => (A['mdss_gelir_' + k] == null || A['mdss_gelir_' + k] === '') && (PS[k] || KR[k])); if (!bos.length) return toast('Doldurulacaq boş ay yoxdur');
+      try { for (const k of bos) { await ayarYaz(A, 'kassa_satis_' + k, '0'); await ayarYaz(A, 'mdss_gelir_' + k, String(r2((PS[k] || 0) + (KR[k] || 0)))); } S.cache.ayar = null; toast(`${bos.length} ay dolduruldu`); refresh(); } catch (er) { fail(er); } }; } }
   const setir = aylar.map(a => {
     const el = A['mdss_gelir_' + a.slice(0, 7)], gelir = num(el), ea = A['satis_azad_' + a.slice(0, 7)], azad = num(ea);
     const edv18 = sade ? 0 : r2(gelir * 18 / 118), edv = sade ? r2((gelir + azad) * sadeDerece(A) / 100) : r2(edv18 * rent / 100);
     const mdss = fs ? sahibkarMdss(gelir + azad, il) : 0, its = fs ? r2(me * 0.04) : 0;
-    return { a, el, gelir, ea, azad, edv18, edv, mdss, its, cem: r2(edv + mdss + its), qs: QS[a.slice(0, 7)] || 0, ks: KS[a.slice(0, 7)] || 0 };
+    const k = a.slice(0, 7), kd = kassaDey(k), ps = PS[k] || 0, kr = KR[k] || 0, bos = el == null || el === '';
+    return { a, el, gelir, ea, azad, edv18, edv, mdss, its, cem: r2(edv + mdss + its), qs: QS[k] || 0, ps, kr, kas: kd.v, kasEl: kd.el, kohne: kd.kohne, bos, ferq: bos ? 0 : r2(gelir - ps - kr - kd.v) };
   });
   const cem = f => r2(setir.reduce((s, x) => s + num(x[f]), 0));
   const kodu = (k, s) => `<div class="muted" style="font-weight:400;font-size:11px">kod ${k} · səviyyə ${s}</div>`;
-  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimələrdən</th><th class="n">Kassa, POS, kredit</th><th class="n">${sade ? 'Satış' : 'ƏDV-li satış'}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV (18%)</th>'}<th class="n">${sade ? 'Digər gəlir (satışdankənar)' : 'ƏDV-dən azad / cəlb edilməyən'}</th>
+  const inp = (attr, k, v, ph) => `<input class="in" style="text-align:right;padding:5px 8px;width:120px" ${attr}="${k}" value="${v != null && v !== '' ? esc(v) : ''}" placeholder="${ph}">`;
+  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimə ilə satış<div class="muted" style="font-weight:400;font-size:11px">göndərilən qaimələr</div></th>
+      <th class="n">POS (nağdsız)<div class="muted" style="font-weight:400;font-size:11px">bank çıxarışından</div></th><th class="n">Kreditlə satış<div class="muted" style="font-weight:400;font-size:11px">POSK</div></th>
+      <th class="n">Kassa (nağd)<div class="muted" style="font-weight:400;font-size:11px">əl ilə yazılır</div></th><th class="n">Pərakəndə satış cəmi</th>${sade ? '' : '<th class="n">o cümlədən ƏDV (18%)</th>'}<th class="n">${sade ? 'Digər gəlir (satış xaricində)' : 'ƏDV-dən azad satış'}</th>
       <th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>
       ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}<th class="n">Cəmi</th></tr></thead>
-      <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n muted">${x.qs ? fmt(x.qs, 2) : ''}</td><td class="n muted">${x.ks ? fmt(x.ks, 2) : ''}</td>
-        <td class="n">${w ? `<input class="in" style="text-align:right;padding:5px 8px;width:130px" data-ay="${x.a.slice(0, 7)}" value="${x.el != null && x.el !== '' ? esc(x.el) : ''}" placeholder="${x.qs + x.ks ? fmt(r2(x.qs + x.ks), 2) : '0,00'}">` : fmt(x.gelir, 2)}</td>
+      <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n muted">${x.qs ? fmt(x.qs, 2) : ''}</td><td class="n">${x.ps ? fmt(x.ps, 2) : ''}</td><td class="n">${x.kr ? fmt(x.kr, 2) : ''}</td>
+        <td class="n">${w ? inp('data-ks', x.a.slice(0, 7), x.kasEl, x.kohne ? fmt(x.kas, 2) : '0,00') : fmt(x.kas, 2)}${x.kohne ? '<div class="cell-sub" title="Əvvəl yazılmış ümumi satışdan POS və kredit çıxılıb">köhnə cəmdən</div>' : ''}</td>
+        <td class="n"><b>${x.bos ? (x.ps + x.kr ? `<span class="muted">${fmt(r2(x.ps + x.kr), 2)}</span> <span class="badge b-amber" title="Bu ayın satışı yazılmayıb — kassanı yazın">yazılmayıb</span>` : '') : fmt(x.gelir, 2)}</b>${Math.abs(x.ferq) > 0.004 ? `<div class="cell-sub neg">fərq ${fmt(x.ferq, 2)}</div>` : ''}</td>
         ${sade ? '' : `<td class="n muted">${x.gelir ? fmt(x.edv18, 2) : ''}</td>`}
-        <td class="n">${w ? `<input class="in" style="text-align:right;padding:5px 8px;width:130px" data-az="${x.a.slice(0, 7)}" value="${x.ea != null && x.ea !== '' ? esc(x.ea) : ''}" placeholder="0,00">` : fmt(x.azad, 2)}</td>
+        <td class="n">${w ? inp('data-az', x.a.slice(0, 7), x.ea, '0,00') : fmt(x.azad, 2)}</td>
         <td class="n">${fmt(x.edv, 2)}</td>
-        ${fs ? `<td class="n">${fmt(x.mdss, 2)}${x.mdss === r2(me * 0.15) && x.gelir * 0.02 < me * 0.15 ? ' <span class="badge b-gray">min.</span>' : x.mdss === me && x.gelir * 0.02 > me ? ' <span class="badge b-gray">maks.</span>' : ''}</td><td class="n">${fmt(x.its, 2)}</td>` : ''}
+        ${fs ? `<td class="n">${fmt(x.mdss, 2)}</td><td class="n">${fmt(x.its, 2)}</td>` : ''}
         <td class="n"><b>${fmt(x.cem, 2)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('ks'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('edv18'), 2)}</td>`}<td class="n sabit">${fmt(cem('azad'), 2)}</td><td class="n sabit">${fmt(cem('edv'), 2)}</td>${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}<td class="n sabit"><b>${fmt(cem('cem'), 2)}</b></td></tr></tfoot></table></div>
-    <p class="muted" style="font-size:12.5px;line-height:1.6">Ayın satışını yazın, qalanı avtomatik hesablanır. ${sade ? `Sadələşdirilmiş vergi = (satış + digər gəlir) × ${fmt(sadeDerece(A), 2)}%, rüblük ödənilir (dərəcəni` : `ƏDV = satışın ƏDV hissəsi (satış × 18/118) × ${fmt(rent, 2)}% (faizi`} <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>-də dəyişə bilərsiniz).${fs ? ` Sahibkarın MDSS-i satışın 2%-i — ayda ən azı ${fmt(me * 0.15, 0)} ₼, ən çoxu ${me} ₼; İTS hər ay ${fmt(me * 0.04, 2)} ₼.` : ''}</p>`;
+      <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('ps'), 2)}</td><td class="n sabit">${fmt(cem('kr'), 2)}</td><td class="n sabit">${fmt(cem('kas'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('edv18'), 2)}</td>`}<td class="n sabit">${fmt(cem('azad'), 2)}</td><td class="n sabit">${fmt(cem('edv'), 2)}</td>${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}<td class="n sabit">${fmt(cem('cem'), 2)}</td></tr></tfoot></table></div>
+    <p class="muted" style="font-size:12.5px;line-height:1.6">Pərakəndə satış = POS + kreditlə satış + kassa (nağd). POS və kredit bank çıxarışından avtomatik gəlir, <b>kassanı siz yazırsınız</b>. Qaimə ilə satış ayrıca (211 üzrə) uçota düşür və bu cəmə daxil deyil. Uçotda: POS → Dt 222 Kt 601/521.1, kredit → Dt 223 Kt 601/521.1, kassa → Dt 221 Kt 601/521.1.</p>
+    <p class="muted" style="font-size:12.5px;line-height:1.6">Vergilər pərakəndə satış cəmindən avtomatik hesablanır. ${sade ? `Sadələşdirilmiş vergi = (satış + digər gəlir) × ${fmt(sadeDerece(A), 2)}%, rüblük ödənilir (dərəcəni` : `ƏDV = satışın ƏDV hissəsi (satış × 18/118) × ${fmt(rent, 2)}% (faizi`} <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>-də dəyişə bilərsiniz).${fs ? ` Sahibkarın MDSS-i satışın 2%-i — ayda ən azı ${fmt(me * 0.15, 0)} ₼, ən çoxu ${me} ₼; İTS hər ay ${fmt(me * 0.04, 2)} ₼.` : ''}</p>`;
 
-  $$('[data-ay]').forEach(inp => inp.onchange = async () => {
-    try { const v = inp.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
-      await ayarYaz(A, 'mdss_gelir_' + inp.dataset.ay, v); S.cache.ayar = null; refresh(); } catch (er) { fail(er); }
+  $$('[data-ks]').forEach(inp => inp.onchange = async () => {
+    try { const v = inp.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın'); const k = inp.dataset.ks;
+      await ayarYaz(A, 'kassa_satis_' + k, v); await ayarYaz(A, 'mdss_gelir_' + k, v === '' && !(PS[k] || KR[k]) ? '' : String(r2((PS[k] || 0) + (KR[k] || 0) + num(v)))); S.cache.ayar = null; refresh(); } catch (er) { fail(er); }
   });
   $$('[data-az]').forEach(inp => inp.onchange = async () => {
     try { const v = inp.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
@@ -7726,7 +7778,7 @@ async function defterQur(b) {
   const A = await ayarlar();
   const [qm, od, be, bh, eh, gm, KN, EV, MX] = await Promise.all([
     all(() => sb.from('qaimeler').select('id,istiqamet,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,nov,qeyd,qaytarma,ilkin,status').lte('tarix', b).order('tarix').order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),   // ləğv edilmiş qaimələr uçota düşmür
-    all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,hesab_id,kontragent').lte('tarix', b).order('id')),
+    all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,edv,hesab_id,kontragent').lte('tarix', b).order('id')),
     all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,kateqoriya,voen,kontragent,teyinat,sened').lte('tarix', b).order('id')),
     bankHesablari(), all(() => sb.from('emek_haqqi').select('ay,hesablanan,gelir_vergisi,dsmf_isci,issizlik_isci,tibbi_isci,dsmf_isveren,issizlik_isveren,tibbi_isveren').lte('ay', b).order('id')),
     all(() => sb.from('gomruk').select('nov,tarix,beyanname,edv,rusum,diger,terefdas,valyuta,mebleg_valyuta,mezenne,usd_mezenne').lte('tarix', b).order('id')),
@@ -7805,6 +7857,8 @@ async function defterQur(b) {
     const n = x.nov === 'Məxaric' && x.kateqoriya === 'Təchizatçıya ödəniş' ? 'gelen' : x.nov === 'Mədaxil' && x.kateqoriya === 'Alıcıdan daxilolma' ? 'geden' : null;
     if (!n) return; if (v) HOV[n].set(v, r2((HOV[n].get(v) || 0) + num(x.mebleg))); else HOV0[n] = r2(HOV0[n] + num(x.mebleg)); });
   od.forEach(o => { const x = qI.get(o.qaime_id), ad = qisaAd((x && x.kontragent) || o.kontragent || ''), pul = o.hesab_id ? hk(o.hesab_id) : '222';
+    // ƏDV əvəzləşməsi: gələn qaimənin ödənilmiş ƏDV-si ödəniş tarixində əvəzləşir (Dt 521.1 — Kt 241)
+    if (o.istiqamet === 'gelen' && num(o.edv)) y(o.tarix, '521.1', '241', num(o.edv), `ƏDV əvəzləşməsi: ${ad}${x ? ', qaimə ' + qNo(x) : ''}`, 'Əvəzləşmə', x ? x.voen : '');
     // bank çıxarışları yüklənibsə, bankı göstərilməmiş qaimə ödənişləri (məs. əvəzləşmə faylından) uçota yazılmır — pulun hərəkəti bankdan görünür, 222-də qalıq yaranmır
     if (!o.hesab_id && be.length) return;
     let m = num(o.mebleg);
@@ -7831,6 +7885,7 @@ async function defterQur(b) {
     // qarşılığı tapılmayan "hesabın möhkəmləndirilməsi" — nağd pul kassadan banka (və ya bankdan kassaya)
     HA.filter(x => !used.has(x.id) && /m[oö][hx]k[eəa]ml[eəa]nd[iı]r/i.test(x.teyinat || '')).forEach(x => { if (x.nov === 'Mədaxil') x.kateqoriya = 'Kassadan mədaxil'; else x._hesab = '221'; }); }
   // bank əməliyyatları
+  const EDVli = !sadeMi(A), SAT_ = {};   // SAT_: aydakı nağdsız pərakəndə satış (POS + kredit) — aylıq satışdan kassa hissəsini ayırmaq üçün
   const KAT = { 'Təchizatçıya ödəniş': '531', 'Alıcıdan daxilolma': '211', 'Vergi ödənişi': '521', 'Əmək haqqı': '533', 'DSMF / sığorta': '522', 'Kredit / borc': '501', 'Təsisçi': '545.1',
     'Kassadan mədaxil': '221', 'Bank xərci': '731.1', 'Kredit faizi': '751', 'Hesablar arası': '222', 'Digər xərc': '731', 'Digər gəlir': '611', 'POS satışı': '222', 'Kreditlə satış': '601' };
   const BXB = (() => { try { return JSON.parse(A.bx_bank || '{}'); } catch (_) { return {}; } })();
@@ -7840,7 +7895,9 @@ async function defterQur(b) {
     const bx = bankXidmet(x, BXB);
     if (!MXB[x.id] && x.nov === 'Mədaxil' && (x.kateqoriya === 'POS satışı' || (['Bank xərci', 'Digər gəlir', 'Kassadan mədaxil'].includes(x.kateqoriya) && !/^koc:/.test(x.sened || '') && posMi(x)))) {
       const pk = posKom(x, PKB), sat = pk.c ? r2(num(x.mebleg) + pk.k) : num(x.mebleg);
-      y(x.tarix, '222', '601', sat, `POS terminal satışı${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`, 'Bank');
+      SAT_[x.tarix.slice(0, 7)] = r2((SAT_[x.tarix.slice(0, 7)] || 0) + sat);
+      const satN = EDVli ? r2(sat * 100 / 118) : sat; if (EDVli) y(x.tarix, '222', '521.1', r2(sat - satN), `POS satışı üzrə ƏDV`, 'Bank');
+      y(x.tarix, '222', '601', satN, `POS terminal satışı${x.teyinat ? ' — ' + String(x.teyinat).slice(0, 60) : ''}`, 'Bank');
       if (pk.c && pk.k) y(x.tarix, '731.1', '222', pk.k, `POS komissiyası (bank tutub)${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank');
       y(x.tarix, pul, '222', num(x.mebleg), `POS satışının banka daxil olması${x.kontragent ? ': ' + qisaAd(x.kontragent) : ''}`, 'Bank'); return; }
     if (bx) y(x.tarix, '731.1', pul, bx, `Bank xidmət haqqı — ${mz}`, 'Bank');
@@ -7850,6 +7907,12 @@ async function defterQur(b) {
       const dec = (T_.match(/\b012(\d)1\d{6,}/g) || []).map(d => +('2' + d.slice(3, 4)) + 0), il_ = (T_.match(/\b012(\d)1\d{6,}/g) || []).map(d => 20 + +d.charAt(3));
       const kohne = il_.length ? il_.every(z => z < by) : (() => { const m_ = T_.match(/[A-Z]{2,}(20\d\d)\d{5,}/) || T_.match(/\b\d{2}\.\d{2}\.(\d{2}|\d{4})\b/); if (!m_) return false; const yy = +String(m_[1]).slice(-2); return yy < by; })();
       void dec; if (kohne) y(BAS, '343', '531', num(x.mebleg), `İlkin qalıq: ${qisaAd(x.kontragent || '')} — köhnə bəyannamə/invoys üzrə borc (${x.tarix} ödənişinə görə)`, 'İlkin qalıqlar', x._xv); }
+    // kreditlə satış (POSK): pərakəndə satışdır — ƏDV ödəyicisində ƏDV ayrılır; "geri" ödəniş satışı azaldır
+    if (!MXB[x.id] && x.kateqoriya === 'Kreditlə satış') { const m_ = num(x.mebleg), sg = x.nov === 'Mədaxil' ? 1 : -1, net = EDVli ? r2(m_ * 100 / 118) : m_, vat = r2(m_ - net);
+      SAT_[x.tarix.slice(0, 7)] = r2((SAT_[x.tarix.slice(0, 7)] || 0) + sg * m_);
+      if (sg > 0) { y(x.tarix, pul, '601', net, `Kreditlə satış — ${mz}`, 'Bank'); y(x.tarix, pul, '521.1', vat, `Kreditlə satış üzrə ƏDV — ${mz}`, 'Bank'); }
+      else { y(x.tarix, '601', pul, net, `Kreditlə satışın qaytarılması — ${mz}`, 'Bank'); y(x.tarix, '521.1', pul, vat, `Kreditlə satışın qaytarılması (ƏDV) — ${mz}`, 'Bank'); }
+      return; }
     const kv_ = x._xv || bVoen(x), mzv = x._val != null ? `${mz} (${fmt(x._val, 2)} valyuta)` : mz;
     if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mzv, 'Bank', kv_); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mzv, 'Bank', kv_); });
   // əmək haqqı (ayın sonu)
@@ -7862,15 +7925,20 @@ async function defterQur(b) {
   // idxal: malın invoys dəyəri xarici təchizatçıya borc kimi (Dt 205 — Kt 531), manatla gömrük məzənnəsi ilə
   gm.filter(x => x.nov === 'idxal' && num(x.mebleg_valyuta) > 0).forEach(x => { const az = r2(num(x.mebleg_valyuta) * (num(x.mezenne) || (String(x.valyuta).toUpperCase() === 'USD' ? (num(x.usd_mezenne) || 1.7) : 0)));
     y(x.tarix, '205', '531', az, `İdxal: ${x.terefdas || 'xarici təchizatçı'}, bəyannamə ${x.beyanname || ''} (${fmt(num(x.mebleg_valyuta), 2)} ${x.valyuta || ''})`, 'Gömrük', xAcar(x.terefdas)); });
-  gm.filter(x => x.nov === 'idxal').forEach(x => { y(x.tarix, '241', '521.3', num(x.edv), `İdxal ƏDV-si, bəyannamə ${x.beyanname || ''}`, 'Gömrük'); y(x.tarix, '205', '521.3', num(x.rusum) + num(x.diger), `Gömrük rüsumu və yığımlar (malın maya dəyərinə), bəyannamə ${x.beyanname || ''}`, 'Gömrük'); });
+  gm.filter(x => x.nov === 'idxal').forEach(x => { y(x.tarix, '241', '521.3', num(x.edv), `İdxal ƏDV-si, bəyannamə ${x.beyanname || ''}`, 'Gömrük');
+    y(x.tarix, '521.1', '241', num(x.edv), `ƏDV əvəzləşməsi: idxal, bəyannamə ${x.beyanname || ''}`, 'Əvəzləşmə');   // idxalda ödənilmiş ƏDV mallar buraxıldığı ayda əvəzləşir
+    y(x.tarix, '205', '521.3', num(x.rusum) + num(x.diger), `Gömrük rüsumu və yığımlar (malın maya dəyərinə), bəyannamə ${x.beyanname || ''}`, 'Gömrük'); });
   // aylıq (pərakəndə) satış və satılmış malın maya dəyəri — Mənfəət/Zərər qaydası ilə
   const il1 = +((qm[0] && qm[0].tarix) || today()).slice(0, 4), il2 = +b.slice(0, 4);
   // illərin hesablaması bir-birini gözləmədən paralel
   const MZ_ = await Promise.all(Array.from({ length: Math.max(0, il2 - il1 + 1) }, (_, i) => mzMelumat(il1 + i)));
   for (let il = il1; il <= il2; il++) { const M = MZ_[il - il1];
     if (il === il1) y(`${il}-01-01`, '205', '343', num(M.evvel), 'Malların ilin əvvəlinə qalığı', 'İlkin qalıqlar');
-    M.setir.forEach(x => { const k = x.f.slice(0, 7), t = ayinSonu(x.f), g = num(A['mdss_gelir_' + k]), az = num(A['satis_azad_' + k]);
-      y(t, '221', '601', r2(g * 100 / 118) + az, `Pərakəndə satış — ${ayAdi(x.f)}`, 'Aylıq satış'); y(t, '221', '521.1', r2(g * 18 / 118), `Pərakəndə satış üzrə ƏDV — ${ayAdi(x.f)}`, 'Aylıq satış');
+    M.setir.forEach(x => { const k = x.f.slice(0, 7), t = ayinSonu(x.f), az = num(A['satis_azad_' + k]);
+      // aylıq satış cədvəlində: nağd (kassa) satış ayrıca yazılır; POS və kreditlə satış bankdan artıq uçotdadır — burada yalnız kassa hissəsi
+      const g = A['kassa_satis_' + k] != null && A['kassa_satis_' + k] !== '' ? num(A['kassa_satis_' + k]) : Math.max(0, r2(num(A['mdss_gelir_' + k]) - (SAT_[k] || 0)));
+      const gN = EDVli ? r2(g * 100 / 118) : g;
+      y(t, '221', '601', gN + az, `Pərakəndə (nağd) satış — ${ayAdi(x.f)}`, 'Aylıq satış'); y(t, '221', '521.1', r2(g - gN), `Pərakəndə (nağd) satış üzrə ƏDV — ${ayAdi(x.f)}`, 'Aylıq satış');
       y(t, '701', '205', num(x.maya), `Satılmış malın maya dəyəri — ${ayAdi(x.f)}`, 'Maya dəyəri'); }); }
   // əsas vəsaitlər
   EV.forEach(v => { const qm_ = v.qrup === 'qma' || v.qrup === 'qmam', dk = qm_ ? '101' : '111', ak = qm_ ? '102' : '112', y1 = +String(v.tarix).slice(0, 4);
