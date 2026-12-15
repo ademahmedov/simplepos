@@ -1195,21 +1195,27 @@ async function yazilanBagla() {
 }
 
 /* ---------- Mal kataloqu ---------- */
+// qaimə sətri mal deyil, xidmətdir (broker, sığorta, enerji, texniki dəstək, icarə və s.)
+const XID_SETIR = /xidmət|xidmet|yazılması|yazilmasi|doldurulması|akt[iı]v enerj|texniki dəstə|bədbəxt hadisə|peşə xəstəli|icarə|icare|kirayə|daşınma|dasinma|abunə haqq|komissiya haqq|xidmət haqq/i;
+const xidSetirMi = ad => { const t = azLow(String(ad || '')); return XID_SETIR.test(t) || (/sığorta|sigorta/.test(t) && !/qutu|avtomat/.test(t)); };
 async function pageMalK(params) {
-  const men = ['qaime', 'idxal'].includes(params && params.get('m')) ? params.get('m') : '';
+  const men = ['qaime', 'idxal', 'xid'].includes(params && params.get('m')) ? params.get('m') : '';
   const w = canWrite(); await kodlarYukle().catch(() => null);
   shell('malk', 'Mal kataloqu', 'Qaimə-fakturalarda istifadə olunan mal və xidmətlərin siyahısı', w ? `<button class="btn primary" id="mkvg" title="Vergi kabinetindəki qaimələrin içindəki mallardan kataloq qur">${ico('down')}Vergidən al</button><button class="btn" id="mknum">${ico('down')}Şablon</button><button class="btn" id="mkidx" title="Excel faylı, e-taxes Excel çıxarışı və ya qaimələrin XML / paket (.zip) faylları">${ico('up')}Import</button><button class="btn primary" id="mkyeni">${ico('plus')}Yeni mal</button>` : '');
   const H = await all(() => sb.from('mal_kataloq').select('*').order('ad'));
   // mənbə: gömrük bəyannaməsindən gələnlərin maya tarixi var (idxal), qalanları qaimədən / əl ilə
-  const idx = x => !!x.maya_tarix, say = { '': H.length, idxal: H.filter(idx).length }; say.qaime = H.length - say.idxal;
-  const L = men === 'idxal' ? H.filter(idx) : men === 'qaime' ? H.filter(x => !idx(x)) : H;
+  const XL = H.filter(x => !x.maya_tarix && xidSetirMi(x.ad)), xS = new Set(XL.map(x => x.id)), HM = H.filter(x => !xS.has(x.id));
+  const idx = x => !!x.maya_tarix, say = { '': HM.length, idxal: HM.filter(idx).length, xid: XL.length }; say.qaime = HM.length - say.idxal;
+  const L = men === 'xid' ? XL : men === 'idxal' ? HM.filter(idx) : men === 'qaime' ? HM.filter(x => !idx(x)) : HM;
   $('.topbar .sub').textContent = `${L.length} mal / xidmət`;
-  const seg = `<div class="seg" id="mkm" style="margin-bottom:12px">${[['', 'Hamısı'], ['qaime', 'Qaimədən'], ['idxal', 'İdxaldan']].map(([k, t]) => `<button data-m="${k}" class="${men === k ? 'on' : ''}">${t} <span class="muted">${say[k]}</span></button>`).join('')}</div>`;
+  const seg = `<div class="seg" id="mkm" style="margin-bottom:12px">${[['', 'Mallar'], ['qaime', 'Qaimədən'], ['idxal', 'İdxaldan'], ...(XL.length ? [['xid', 'Xidmətlər']] : [])].map(([k, t]) => `<button data-m="${k}" class="${men === k ? 'on' : ''}">${t} <span class="muted">${say[k]}</span></button>`).join('')}</div>`;
   if ($('#mkyeni')) { $('#mkyeni').onclick = () => malForm(null); $('#mkidx').onclick = malIdxal; $('#mknum').onclick = numuneFayl; $('#mkvg').onclick = () => vergidenMallar(L); }
-  $('#page').innerHTML = (H.length ? seg : '') + (L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th>${L.some(x => x.maya != null) ? '<th class="n">Maya dəyəri</th>' : ''}<th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
+  $('#page').innerHTML = (H.length ? seg : '') + (men === 'xid' && w && XL.length ? `<div class="banner" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><span style="flex:1">Gələn qaimələrdən düşmüş xidmətlər — mal deyil.</span><button class="btn danger" id="mkxsil">Hamısını kataloqdan sil (${XL.length})</button></div>` : '') + (L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal kodu</th><th>Ad</th><th>Ölçü</th><th class="n">Qiymət (ƏDV-siz)</th>${L.some(x => x.maya != null) ? '<th class="n">Maya dəyəri</th>' : ''}<th>ƏDV</th><th class="n">Aksiz %</th><th>Barkod (GTIN)</th></tr></thead>
     <tbody>${L.map(x => `<tr class="${w ? 'click' : ''}" data-mk="${x.id}" style="${x.aktiv ? '' : 'opacity:.5'}"><td class="nw" style="${x.kod && !kodVar(x.kod) ? 'color:#c0392b;font-weight:600' : ''}" title="${x.kod && !kodVar(x.kod) ? 'Bu kod e-qaimə siyahısında yoxdur' : ''}">${esc(x.kod || '')}${KODLAR && x.kod && KODLAR.g.has(malKodu(x.kod)) ? '<div class="cell-sub" style="color:#b45309">GTIN lazımdır</div>' : ''}</td><td>${esc(x.ad)}${!men && idx(x) ? ' <span class="badge b-blue" title="Gömrük bəyannaməsindən">İdxal</span>' : ''}</td><td>${esc(x.olcu)}</td><td class="n">${deqiq(x.qiymet)}</td>${L.some(z => z.maya != null) ? `<td class="n" title="${x.maya_tarix ? 'Gömrük: ' + fd(x.maya_tarix) : ''}">${x.maya != null ? fmt(x.maya, 2) : ''}</td>` : ''}<td>${EDV_AD[x.edv] || x.edv}</td><td class="n">${num(x.aksiz) || ''}</td><td class="muted">${esc(x.barkod || '')}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="card empty" style="padding:40px 20px"><div style="font-size:17px;font-weight:600;margin-bottom:6px">Kataloq boşdur</div><div class="muted">${H.length ? 'Bu bölmədə mal yoxdur.' : '"Import" və ya "Yeni mal" ilə əlavə edin.'}</div></div>`);
   $$('#mkm button').forEach(b => b.onclick = () => { location.hash = '#/malk' + (b.dataset.m ? '?m=' + b.dataset.m : ''); });
+  if ($('#mkxsil')) $('#mkxsil').onclick = async () => { if (!await tesdiq(`${XL.length} xidmət mal kataloqundan silinsin? Qaimələrə təsir etmir.`)) return;
+    try { for (const h of hisse(XL.map(x => x.id), 200)) await q(sb.from('mal_kataloq').delete().in('id', h)); toast(`${XL.length} xidmət silindi`); location.hash = '#/malk'; refresh(); } catch (er) { fail(er); } };
   if (w) $$('[data-mk]').forEach(tr => tr.onclick = () => malForm(L.find(x => x.id === +tr.dataset.mk)));
   if (w) topluSec($('#page table.t'), 'mk', ids => q(sb.from('mal_kataloq').delete().in('id', ids)), 'mal');
 }
@@ -6623,9 +6629,9 @@ async function vergidenMallar(var_, tidVar) {
   const f = $('#vmf', m), h = $('#vmh', m); let tid = tidVar || null;
   if (tid) { $$('#vmf > :not(#vmh)', m).forEach(e => e.style.display = 'none'); $('#vmok', m).disabled = true; setTimeout(() => izle(), 0); }
   const goster = n => {
-    const L = n.mallar || [];
+    const L0 = n.mallar || [], L = L0.filter(x => x.ist === 'gonderilen' || !xidSetirMi(x.ad)), xc = L0.length - L.length;
     if (!L.length) { h.innerHTML = `<div class="banner b-amber-bg" style="display:block">${n.qaime_say ? 'Qaimələrin içindən mal tanınmadı. Bu nəticəni proqramçıya göstərin (FACTS Köməkçi bölməsində tapşırıq).' : 'Bu dövrdə qaimə tapılmadı.'}</div>`; return; }
-    h.innerHTML = `<div class="muted" style="margin-bottom:6px">${n.qaime_say} qaimədən <b>${L.length}</b> mal tapıldı · yeni olanlar seçilib${n.sehv ? ` · ${n.sehv} qaimə oxunmadı` : ''}</div>
+    h.innerHTML = `<div class="muted" style="margin-bottom:6px">${n.qaime_say} qaimədən <b>${L.length}</b> mal tapıldı${xc ? ` (${xc} xidmət çıxarıldı)` : ''} · yeni olanlar seçilib${n.sehv ? ` · ${n.sehv} qaimə oxunmadı` : ''}</div>
       <div class="tbl-wrap" style="max-height:380px"><table class="t" data-flt="0"><thead><tr><th class="cb"><input type="checkbox" id="vmh0"></th><th>Ad</th><th>Mal kodu</th><th>Ölçü</th><th class="n">Son qiymət</th><th>ƏDV</th><th class="n">Qaimə</th><th></th></tr></thead>
       <tbody>${L.map((x, i) => { const var1 = V_.has(azLow(x.ad)); return `<tr><td class="cb"><input type="checkbox" data-vm="${i}" ${var1 ? '' : 'checked'}></td><td>${esc(x.ad)}${x.satici ? `<div class="cell-sub">${esc(qisaAd(x.satici))}</div>` : ''}</td><td>${esc(x.kod || '—')}</td><td>${esc(x.olcu || '')}</td><td class="n">${fmt(x.qiymet, 2)}</td><td>${esc((EDV_NOV.find(([k]) => k === x.edv) || [, x.edv])[1])}</td><td class="n">${x.say}</td><td>${var1 ? '<span class="badge b-gray">kataloqda var</span>' : '<span class="badge b-green">yeni</span>'}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="muted" style="font-size:12px;margin-top:6px">Kataloqda olan mal seçilsə, onun kodu, ölçüsü və qiyməti yenilənir.</div>`;
