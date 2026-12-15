@@ -6529,12 +6529,18 @@ async function pageOdenis(params) {
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
     $$('[data-gzb]').forEach(b => b.onclick = async () => { const g = L[+b.dataset.gzb];
-      if (!await tesdiq(`${qisaAd(g.kontragent || '')} — ${man(cem(g))} — imzaya göndərilsin?`)) return;
+      const AS = await vkAsanlar().catch(() => []); if (!AS.length) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
+      const so = AS.find(x => x.id === localStorage.getItem('bimza_asan')) || AS[0];
+      const asn = await new Promise(ok => { const m = modal('Bankda təsdiqlə', `<p style="margin:0 0 12px">${esc(qisaAd(g.kontragent || ''))} — <b>${man(cem(g))}</b></p>
+        <div class="field"><label class="f">İmzalayan</label><select class="in" id="bias">${AS.map(x => `<option value="${esc(x.id)}"${x === so ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>`,
+        '<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="biok">İmzaya göndər</button>');
+        $('#biok', m).onclick = () => { const x = AS.find(z => z.id === $('#bias', m).value); try { localStorage.setItem('bimza_asan', x.id); } catch (_) {} closeModal(); ok(x); };
+        $$('[data-close]', m).forEach(c => c.addEventListener('click', () => ok(null))); });
+      if (!asn) return;
       try { b.disabled = true; const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
         const kn = g.bank && g.bank.id ? null : await q(sb.from('kontragentler').select('hesab').eq('voen', g.voen).maybeSingle()).catch(() => null);
         const k = g.bank && g.bank.id ? { gid: g.id, id: g.bank.id, edv_id: g.bank.edv_id || null, muhit: g.bank.test ? 'test' : 'real' }
           : { gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || ''), mebleg: cem(g), edv: r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0)), iban: (kn && kn.hesab) || '', muhit: 'real' };   // bankda əl ilə yaradılıb — köməkçi alan və məbləğə görə tapır
-        const asn = (await vkAsanlar().catch(() => []))[0]; if (!asn) { b.disabled = false; return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)'); }
         await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [k], tel: asn.tel, uid: asn.uid } }));
         toast('İmzaya göndərildi'); } catch (er) { b.disabled = false; fail(er); } });
     $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }

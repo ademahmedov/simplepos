@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.6'
+VERSIYA = '1.9.7'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -832,7 +832,7 @@ class Icraci:
     def _bank_imza(self, t, p, tel, uid):
         voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
         if not hasattr(self, 'bwsess'): self.bwsess = {}
-        w = self.bwsess.get(voen)
+        ks = f'{voen}:{uid or ""}'; w = self.bwsess.get(ks)   # hər imzalayanın (Asan İmza) öz sessiyası
         if not w or not w.canli():
             if not tel or not uid: raise Xeta('Asan İmza nömrəsi və ID yoxdur — FACTS-da şirkətin Asan İmza məlumatını doldurun')
             w = BirbankWeb(self.log)
@@ -841,7 +841,7 @@ class Icraci:
                 self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'Birbank-a giriş: telefonda PIN1. Yoxlama kodu: {k}'})
             try: w.daxil_ol(tel, uid, voen, kod_bildir=bildir, dayan=dayan)
             finally: self.kod_cb(None, voen)
-            self.bwsess[voen] = w
+            self.bwsess[ks] = w
         K = p.get('kocurmeler') or []
         self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'İmza gözləyən köçürmələr oxunur…'})
         L = w.gozleyenler(); tid = lambda y: y.get('id') or y.get('transferId')
