@@ -1767,3 +1767,4 @@ body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
   .topbar{display:none!important}.flt-bar,.flt-pager{display:none!important}
   .tbl-wrap{max-height:none!important;overflow:visible!important}
 }
+@media (min-width:761px){table.t.tsel td{white-space:nowrap}table.t.tsel td.wr{white-space:normal;min-width:240px;overflow-wrap:anywhere}}
