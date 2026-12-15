@@ -6541,7 +6541,7 @@ async function pageOdenis(params) {
     const bOk = g => (g.ist || 'gelen') === 'gelen' && (!g.bank || bankHal(g.bank.status) === 'gozle');
     const edvG = g => r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0));
     const bnInp = (i, k, v) => w ? `<input class="in" data-gbn="${i}" data-k="${k}" value="${esc(v || '')}" placeholder="bank №" style="width:105px;padding:2px 5px;font-size:12px;text-align:right">` : (v ? `<div class="cell-sub">№ ${esc(v)}</div>` : '');
-    const dym = i => `<td style="white-space:nowrap"><button class="btn sm" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
+    const dym = i => `<td><div style="display:flex;flex-direction:column;gap:3px"><button class="btn sm" data-gzt="${i}">Təsdiqlə</button><button class="btn sm" data-gzs="${i}">Ləğv et</button></div></td>`;
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
     const nov = g => g.hisse === 'edv' ? 'ƏDV' : edvG(g) > 0.004 && edvG(g) < cem(g) - 0.004 ? 'Əsas + ƏDV' : edvG(g) > 0.004 ? 'ƏDV' : 'Əsas';
     const hSel = (g, i) => w ? `<select class="in" data-gzh="${i}" style="padding:3px 6px;font-size:12px;max-width:150px"><option value="">—</option>${BH.filter(h => h.aktiv !== false || h.id === g.hesab_id).map(h => `<option value="${h.id}"${h.id === g.hesab_id ? ' selected' : ''}>${esc(hAd(h.id))}</option>`).join('')}</select>` : esc(g.hesab_id ? hAd(g.hesab_id) : '—');
@@ -6560,6 +6560,7 @@ async function pageOdenis(params) {
       <div class="tbl-wrap"><table class="t" id="gzt" data-flt="0"><thead><tr>${w ? '<th style="width:22px"><input type="checkbox" id="gzall" title="Hamısını seç"></th>' : ''}<th>№</th><th>Köçürmə nömrəsi</th><th>Tarix</th><th>Növ</th><th>Alanın adı</th><th>VÖEN</th><th>Alanın hesabı</th><th class="n">Məbləğ</th><th>Qaimələr</th><th>Göndərənin hesabı</th>${w ? '<th></th>' : ''}</tr></thead>
         <tbody>${L.map((g, i) => sat(g, i)).join('')}</tbody>
         <tfoot><tr>${w ? '<td></td>' : ''}<td colspan="6" id="gzsec">${L.length} ödəniş</td><td style="text-align:right">${w ? 'Seçilib:' : 'Cəmi:'}</td><td class="n" id="gzsecm">${w ? '0,00' : fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td colspan="2" class="muted">cəmi ${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td>${w ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+    if ($('#gzt')) sutunEnleri($('#gzt'), 'gzt');
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
     // bankdakı köçürmə nömrələri (əsas / ƏDV) — əl ilə yazılır
@@ -7073,6 +7074,21 @@ async function bankStatusSoruş() {
   if (son && son.length) return;
   const voen = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
   await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_status', parametr: { kocurmeler: K } }));
+}
+// cədvəl sütunlarının enini Excel kimi sürüşdürmək (başlığın sağ kənarından); enlər bu brauzerdə yadda qalır
+function sutunEnleri(tbl, acar) {
+  const TH = [...tbl.querySelectorAll('thead th')], k = 'sutun_' + acar;
+  let E = {}; try { E = JSON.parse(localStorage.getItem(k) || '{}'); } catch (_) {}
+  tbl.style.tableLayout = 'fixed'; tbl.style.width = 'max-content'; tbl.style.minWidth = '0';
+  TH.forEach((th, i) => { const w0 = E[i] || Math.max(40, Math.round(th.getBoundingClientRect().width)); th.style.width = w0 + 'px'; th.style.position = 'relative'; th.style.overflow = 'hidden';
+    const h = document.createElement('span'); h.style.cssText = 'position:absolute;right:0;top:0;bottom:0;width:6px;cursor:col-resize;user-select:none;z-index:2'; h.title = 'Eni dəyiş';
+    h.onmousedown = e => { e.preventDefault(); e.stopPropagation(); const x0 = e.clientX, w = th.getBoundingClientRect().width;
+      const mv = ev => { th.style.width = Math.max(30, Math.round(w + ev.clientX - x0)) + 'px'; };
+      const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); E[i] = parseInt(th.style.width, 10); try { localStorage.setItem(k, JSON.stringify(E)); } catch (_) {} };
+      document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); };
+    h.ondblclick = e => { e.stopPropagation(); delete E[i]; try { localStorage.setItem(k, JSON.stringify(E)); } catch (_) {} th.style.width = ''; };
+    th.appendChild(h); });
+  tbl.querySelectorAll('td').forEach(td => { td.style.overflow = 'hidden'; td.style.textOverflow = 'ellipsis'; });
 }
 // gözləmədə ödəniş: bankdakı köçürmə nömrəsi (əsas; ƏDV — nömrə + EDV) məcburidir, köməkçi imzaya məhz onu göndərir
 function knBagla(f) { if (!f || !f.gz || !f.kn) return; const box = f.kn.closest('[data-kn]');
