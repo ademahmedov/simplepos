@@ -95,7 +95,14 @@ def ozunu_yenile(link, log):
     if os.path.getsize(yeni) < 1_000_000: raise RuntimeError('yüklənən fayl natamamdır')
     try: os.remove(kohne)
     except Exception: pass
-    os.replace(exe, kohne); os.replace(yeni, exe)
+    # əvvəlki yeniləmə yarımçıq qalıbsa (exe artıq .old adlanıb) — yalnız yenisini yerinə qoy
+    if os.path.exists(exe):
+        try: os.replace(exe, kohne)
+        except FileNotFoundError: pass
+    try: os.replace(yeni, exe)
+    except Exception:
+        if not os.path.exists(exe) and os.path.exists(kohne): os.replace(kohne, exe)   # geri qaytar — köməkçi itməsin
+        raise
     # yeni proqram köhnənin müvəqqəti qovluğuna (_MEI…, Tcl/Tk) bağlı qalmasın — təmiz mühitlə, müstəqil proses kimi başlasın
     env = {k: v for k, v in os.environ.items() if not (k.startswith('_MEI') or k.startswith('_PYI') or k in ('TCL_LIBRARY', 'TK_LIBRARY', 'TIX_LIBRARY', 'PYTHONHOME', 'PYTHONPATH'))}
     env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
