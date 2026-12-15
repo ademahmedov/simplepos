@@ -3945,13 +3945,13 @@ async function pageEmek(params, nav) {
   if (params.get('t') === 'sah') { location.replace('#/msatis'); return; }   // köhnə keçidlər
   if (params.get('t') === 'od') { location.replace('#/budce'); return; }
   shell(nav || (tab === 'isci' ? 'ir' : 'emek'), tab === 'isci' ? 'Əməkdaşlar' : 'Əmək haqqı', tab === 'ay' ? ayAdi(ay) : 'İnsan resursları', `<div class="seg" id="et">${EMEK_TABLAR.map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    ${tab === 'ay' ? `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select>${w ? `<label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap" title="Ay tam deyil: məsələn şirkət ayın ortasında fəaliyyətini dayandırır">Tarixədək <input class="in" type="date" id="eson" min="${ay}" max="${ayinSonu(ay)}" style="width:150px"></label><button class="btn primary" id="ehes">Hesabla</button>` : ''}` : `<select class="in" id="eay2" style="width:auto">${ayOpt(ay)}</select>${w ? `<label class="btn" style="cursor:pointer">${ico('down')}e-sosial Excel<input type="file" id="esx" accept=".xls,.xlsx" hidden></label><button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : ''}`}`);
+    ${tab === 'ay' ? `<input class="in" type="month" id="eay" value="${ay.slice(0, 7)}" style="width:auto">${w ? `<label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap" title="Ay tam deyil: məsələn şirkət ayın ortasında fəaliyyətini dayandırır">Tarixədək <input class="in" type="date" id="eson" min="${ay}" max="${ayinSonu(ay)}" style="width:150px"></label><button class="btn primary" id="ehes">Hesabla</button>` : ''}` : `<input class="in" type="month" id="eay2" value="${ay.slice(0, 7)}" style="width:auto" title="Ay seçin">${w ? `<label class="btn" style="cursor:pointer">${ico('down')}e-sosial Excel<input type="file" id="esx" accept=".xls,.xlsx" hidden></label><button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : ''}`}`);
   $$('#et button').forEach(b => b.onclick = () => { location.hash = b.dataset.t === 'isci' ? '#/ir' : `#/emek?t=${b.dataset.t}&ay=${ay}`; });
   const isci = await all(() => sb.from('emekdaslar').select('*').order('ad'));
   if (tab === 'isci') {
     if ($('#eyeni')) $('#eyeni').onclick = () => emekdasForm(null);
     if ($('#esx')) $('#esx').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) esosialIdxal(f, isci); };
-    $('#eay2').onchange = e => { location.hash = `#/ir?ay=${e.target.value}&s=${params.get('s') || 'isl'}`; };
+    $('#eay2').onchange = e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) location.hash = `#/ir?ay=${e.target.value}-01&s=${params.get('s') || 'isl'}`; };
     const son = ayinSonu(ay), sec = ['isl', 'gir', 'cix', 'hamisi'].includes(params.get('s')) ? params.get('s') : 'isl';
     const isl = x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= ay);
     const gir = x => x.ise_qebul && x.ise_qebul >= ay && x.ise_qebul <= son, cix = x => x.cixis && x.cixis >= ay && x.cixis <= son;
@@ -3966,7 +3966,7 @@ async function pageEmek(params, nav) {
     $$('[data-i]').forEach(tr => tr.onclick = () => w && emekdasForm(isci.find(x => x.id === +tr.dataset.i)));
     return;
   }
-  $('#eay').onchange = e => { location.hash = `#/emek?t=ay&ay=${e.target.value}`; };
+  $('#eay').onchange = e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) location.hash = `#/emek?t=ay&ay=${e.target.value}-01`; };
   const rows = await all(() => sb.from('emek_haqqi').select('*').eq('ay', ay).order('id'));
   const il = +ay.slice(0, 4), son = ayinSonu(ay), AY = await ayarlar(), sonK = 'emek_son_' + ay.slice(0, 7), sonT = AY[sonK] || '';
   if ($('#eson')) $('#eson').value = sonT;
