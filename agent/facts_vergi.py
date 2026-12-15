@@ -3,7 +3,7 @@
 Köməkçi FACTS-dakı tapşırıqları gözləyir, Asan İmza girişini başladır (təsdiq sizin telefonunuzda),
 vergi kabinetindən məlumatı oxuyub FACTS-a qaytarır. PIN-lər heç vaxt soruşulmur və saxlanmır.
 """
-import os, sys, json, time, threading, socket, base64, ctypes, datetime, traceback
+import os, sys, re, json, time, threading, socket, base64, ctypes, datetime, traceback
 import tkinter as tk
 from tkinter import ttk, messagebox
 import vergi_core as V
@@ -118,15 +118,23 @@ def exe_yolu():
     return sys.executable if getattr(sys, 'frozen', False) else os.path.abspath(sys.argv[0])
 
 
+NOV_AD = {'gelen_qaimeler': 'Qaimələr (vergidən)', 'qaime_mallari': 'Qaimə malları', 'qaime_paket': 'Qaimə qaralamaları', 'gomruk_gb': 'Gömrük bəyannamələri',
+          'edv_depozit': 'ƏDV depozit', 'bank_kocurme': 'Bank köçürməsi', 'bank_imza': 'Bankda imza', 'bank_status': 'Bank statusu', 'bank_yoxla': 'Bank girişi yoxlaması'}
+ST_AD = {'gozleyir': ('Gözləyir', '#6b7280'), 'isleyir': ('İşlənir', '#3b82f6'), 'asan': ('Telefonda təsdiq', '#b54708'), 'sual': ('Cavab gözləyir', '#b54708'),
+         'davam': ('Davam edilir', '#3b82f6'), 'dayan': ('Dayandırılır', '#6b7280'), 'bitdi': ('Hazırdır', '#1f8a4c'), 'xeta': ('Xəta', '#b42318'), 'legv': ('Ləğv edildi', '#6b7280')}
+FON, KART, XETT = '#f5f6fb', '#ffffff', '#e3e5f0'
+FACTS_SAYT = 'https://ademahmedov.github.io/simplepos/app/'
+
+
 class App:
     def __init__(self):
-        self.r = tk.Tk(); self.r.title(f'FACTS Köməkçi {V.VERSIYA}'); self.r.geometry('640x560'); self.r.minsize(560, 480)
-        self.r.configure(bg='#f5f6fb')
+        self.r = tk.Tk(); self.r.title(f'FACTS Köməkçi {V.VERSIYA}'); self.r.geometry('860x600'); self.r.minsize(720, 500)
+        self.r.configure(bg=FON)
         try:
             if getattr(sys, 'frozen', False): self.r.iconbitmap(default=os.path.join(sys._MEIPASS, 'ikon.ico'))
         except Exception: pass
         self.f = V.Facts(SUPABASE_URL, SUPABASE_ACAR, log=self.log)
-        self.isleyir = False; self.son_xeta = None
+        self.isleyir = False; self.son_xeta = None; self.pauza = False; self.say = {'ok': 0, 'xeta': 0}; self.T = []; self.sual_gorulen = set()
         self.ciz()
         a = ayar_oxu()
         if a.get('refresh'):
@@ -136,70 +144,159 @@ class App:
         self.r.protocol('WM_DELETE_WINDOW', self.bagla)
 
     # ---------------- pəncərə
+    def kart(self, ana, **kw):
+        return tk.Frame(ana, bg=KART, highlightthickness=1, highlightbackground=XETT, **kw)
+
     def ciz(self):
         s = ttk.Style(); s.theme_use('clam')
         s.configure('B.TButton', font=('Segoe UI', 10, 'bold'), foreground='white', background=BENOVSEYI, padding=8, borderwidth=0)
         s.map('B.TButton', background=[('active', GOY)])
         s.configure('TButton', font=('Segoe UI', 10), padding=6)
-        ust = tk.Frame(self.r, bg=TUND, height=64); ust.pack(fill='x')
-        tk.Label(ust, text='FACTS', fg='white', bg=TUND, font=('Segoe UI', 18, 'bold')).pack(side='left', padx=(18, 8), pady=12)
-        tk.Label(ust, text='Köməkçi', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 12)).pack(side='left', pady=12)
-        self.v_hal = tk.Label(ust, text='', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 10)); self.v_hal.pack(side='right', padx=18)
+        s.configure('Treeview', font=('Segoe UI', 9), rowheight=24, background=KART, fieldbackground=KART, borderwidth=0)
+        s.configure('Treeview.Heading', font=('Segoe UI', 9, 'bold'), background='#eef0f7', relief='flat')
+        ust = tk.Frame(self.r, bg=TUND, height=56); ust.pack(fill='x'); ust.pack_propagate(False)
+        tk.Label(ust, text='FACTS', fg='white', bg=TUND, font=('Segoe UI', 17, 'bold')).pack(side='left', padx=(18, 6))
+        tk.Label(ust, text='Köməkçi', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 12)).pack(side='left')
+        tk.Label(ust, text=f'v{V.VERSIYA}', fg='#7d82b0', bg=TUND, font=('Segoe UI', 9)).pack(side='left', padx=8, pady=(6, 0))
+        self.noqte = tk.Canvas(ust, width=12, height=12, bg=TUND, highlightthickness=0); self.noqte.pack(side='right', padx=(0, 18))
+        self.noqte_i = self.noqte.create_oval(1, 1, 11, 11, fill='#6b7280', outline='')
+        self.v_hal = tk.Label(ust, text='', fg='#c7cbe8', bg=TUND, font=('Segoe UI', 10)); self.v_hal.pack(side='right', padx=8)
 
         self.kod_q = tk.Frame(self.r, bg='#fff4d6', highlightthickness=1, highlightbackground='#f2c94c')
         self.kod_t = tk.Label(self.kod_q, text='', bg='#fff4d6', fg='#7a5500', font=('Segoe UI', 11)); self.kod_t.pack(pady=(10, 0))
         self.kod_l = tk.Label(self.kod_q, text='', bg='#fff4d6', fg='#3d2b00', font=('Segoe UI', 34, 'bold')); self.kod_l.pack(pady=(0, 10))
 
-        self.giris_q = tk.Frame(self.r, bg='#f5f6fb')
-        tk.Label(self.giris_q, text='FACTS hesabınıza daxil olun', bg='#f5f6fb', font=('Segoe UI', 13, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w', pady=(0, 8))
-        tk.Label(self.giris_q, text='E-poçt', bg='#f5f6fb', font=('Segoe UI', 10)).grid(row=1, column=0, sticky='w')
-        self.e_mail = ttk.Entry(self.giris_q, width=36, font=('Segoe UI', 11)); self.e_mail.grid(row=1, column=1, pady=4, sticky='we')
-        tk.Label(self.giris_q, text='Şifrə', bg='#f5f6fb', font=('Segoe UI', 10)).grid(row=2, column=0, sticky='w')
-        self.e_sifre = ttk.Entry(self.giris_q, width=36, show='•', font=('Segoe UI', 11)); self.e_sifre.grid(row=2, column=1, pady=4, sticky='we')
-        self.e_sifre.bind('<Return>', lambda e: self.daxil_ol())
-        ttk.Button(self.giris_q, text='Daxil ol', style='B.TButton', command=self.daxil_ol).grid(row=3, column=1, sticky='e', pady=(8, 0))
-        tk.Label(self.giris_q, text='Şifrə bu kompüterdə saxlanmır — yalnız giriş açarı, Windows tərəfindən şifrələnmiş şəkildə.', bg='#f5f6fb', fg=BOZ,
-                 font=('Segoe UI', 9), wraplength=520, justify='left').grid(row=4, column=0, columnspan=2, sticky='w', pady=(10, 0))
+        # bankın sualı (balans çatmır — davam edilsin?)
+        self.sual_q = tk.Frame(self.r, bg='#eef2ff', highlightthickness=1, highlightbackground='#a5b4fc')
+        self.sual_t = tk.Label(self.sual_q, text='', bg='#eef2ff', fg='#1e1b4b', font=('Segoe UI', 11), wraplength=760, justify='left'); self.sual_t.pack(side='left', padx=14, pady=10, fill='x', expand=True)
+        ttk.Button(self.sual_q, text='Davam et', style='B.TButton', command=lambda: self.sual_cavab('davam')).pack(side='right', padx=(4, 12), pady=8)
+        ttk.Button(self.sual_q, text='Dayandır', command=lambda: self.sual_cavab('dayan')).pack(side='right', pady=8)
+        self.sual_id = None
 
-        self.is_q = tk.Frame(self.r, bg='#f5f6fb')
-        sat = tk.Frame(self.is_q, bg='#f5f6fb'); sat.pack(fill='x')
-        self.hal = tk.Label(sat, text='', bg='#f5f6fb', font=('Segoe UI', 11, 'bold'), fg='#1f8a4c'); self.hal.pack(side='left')
-        ttk.Button(sat, text='Hesabdan çıx', command=self.cix).pack(side='right')
-        ttk.Button(sat, text='Bank girişləri', command=self.bank_pencere).pack(side='right', padx=(0, 8))
-        ttk.Button(sat, text='Yeniləməni yoxla', command=self.yenile_dugme).pack(side='right', padx=(0, 8))
+        self.giris_q = tk.Frame(self.r, bg=FON)
+        gk = self.kart(self.giris_q); gk.pack(padx=40, pady=40)
+        tk.Label(gk, text='FACTS hesabınıza daxil olun', bg=KART, font=('Segoe UI', 13, 'bold')).grid(row=0, column=0, columnspan=2, sticky='w', padx=20, pady=(18, 10))
+        tk.Label(gk, text='E-poçt', bg=KART, font=('Segoe UI', 10)).grid(row=1, column=0, sticky='w', padx=(20, 8))
+        self.e_mail = ttk.Entry(gk, width=36, font=('Segoe UI', 11)); self.e_mail.grid(row=1, column=1, pady=4, sticky='we', padx=(0, 20))
+        tk.Label(gk, text='Şifrə', bg=KART, font=('Segoe UI', 10)).grid(row=2, column=0, sticky='w', padx=(20, 8))
+        self.e_sifre = ttk.Entry(gk, width=36, show='•', font=('Segoe UI', 11)); self.e_sifre.grid(row=2, column=1, pady=4, sticky='we', padx=(0, 20))
+        self.e_sifre.bind('<Return>', lambda e: self.daxil_ol())
+        ttk.Button(gk, text='Daxil ol', style='B.TButton', command=self.daxil_ol).grid(row=3, column=1, sticky='e', pady=(8, 0), padx=(0, 20))
+        tk.Label(gk, text='Şifrə saxlanmır — yalnız giriş açarı, Windows tərəfindən şifrələnmiş.', bg=KART, fg=BOZ,
+                 font=('Segoe UI', 9)).grid(row=4, column=0, columnspan=2, sticky='w', padx=20, pady=(10, 18))
+
+        # iş görünüşü: solda menyu, sağda bölmələr
+        self.is_q = tk.Frame(self.r, bg=FON)
+        menyu = tk.Frame(self.is_q, bg='#eceef7', width=170); menyu.pack(side='left', fill='y'); menyu.pack_propagate(False)
+        self.icerik = tk.Frame(self.is_q, bg=FON); self.icerik.pack(side='left', fill='both', expand=True, padx=16, pady=14)
+        self.bolmeler, self.m_dug = {}, {}
+        for k, ad in (('icmal', 'İcmal'), ('tap', 'Tapşırıqlar'), ('bank', 'Bank girişləri'), ('ayar', 'Ayarlar'), ('jurnal', 'Jurnal')):
+            b = tk.Label(menyu, text=ad, bg='#eceef7', fg='#1f2340', font=('Segoe UI', 10), anchor='w', padx=18, pady=9, cursor='hand2')
+            b.pack(fill='x'); b.bind('<Button-1>', lambda e, k=k: self.bolme(k)); self.m_dug[k] = b
+            self.bolmeler[k] = tk.Frame(self.icerik, bg=FON)
+        self.ciz_icmal(); self.ciz_tap(); self.ciz_bank(self.bolmeler['bank']); self.ciz_ayar(); self.ciz_jurnal()
+        self.bolme('icmal')
+
+    def bolme(self, k):
+        for x, f in self.bolmeler.items(): f.pack_forget(); self.m_dug[x].config(bg='#eceef7', font=('Segoe UI', 10))
+        self.bolmeler[k].pack(fill='both', expand=True); self.m_dug[k].config(bg=KART, font=('Segoe UI', 10, 'bold'))
+        if k == 'tap': self.tap_yenile()
+
+    def ciz_icmal(self):
+        b = self.bolmeler['icmal']
+        k = self.kart(b); k.pack(fill='x')
+        self.hal = tk.Label(k, text='', bg=KART, font=('Segoe UI', 13, 'bold'), fg='#1f8a4c', anchor='w'); self.hal.pack(fill='x', padx=16, pady=(14, 2))
+        self.hal_alt = tk.Label(k, text='', bg=KART, fg=BOZ, font=('Segoe UI', 9), anchor='w', justify='left', wraplength=600); self.hal_alt.pack(fill='x', padx=16, pady=(0, 10))
+        sat = tk.Frame(k, bg=KART); sat.pack(fill='x', padx=12, pady=(0, 12))
+        self.p_dug = ttk.Button(sat, text='Fasilə ver', command=self.pauza_deyis); self.p_dug.pack(side='left', padx=4)
+        ttk.Button(sat, text='FACTS-ı aç', command=lambda: __import__('webbrowser').open(FACTS_SAYT)).pack(side='left', padx=4)
+        ttk.Button(sat, text='Birbank Biznes', command=lambda: __import__('webbrowser').open('https://my.birbank.business/')).pack(side='left', padx=4)
+        ttk.Button(sat, text='E-taxes', command=lambda: __import__('webbrowser').open('https://new.e-taxes.gov.az/')).pack(side='left', padx=4)
+        st = tk.Frame(b, bg=FON); st.pack(fill='x', pady=12)
+        self.st_l = {}
+        for i, (k_, ad) in enumerate((('ok', 'Bu gün icra olunub'), ('xeta', 'Xəta'), ('gozle', 'Növbədə'))):
+            c = self.kart(st); c.pack(side='left', fill='x', expand=True, padx=(0 if i == 0 else 8, 0))
+            l = tk.Label(c, text='0', bg=KART, font=('Segoe UI', 20, 'bold'), fg='#1f2340'); l.pack(anchor='w', padx=14, pady=(10, 0))
+            tk.Label(c, text=ad, bg=KART, fg=BOZ, font=('Segoe UI', 9)).pack(anchor='w', padx=14, pady=(0, 10)); self.st_l[k_] = l
+        tk.Label(b, text='Son tapşırıqlar', bg=FON, fg=BOZ, font=('Segoe UI', 9, 'bold')).pack(anchor='w')
+        self.son_l = tk.Frame(b, bg=FON); self.son_l.pack(fill='both', expand=True)
+
+    def ciz_tap(self):
+        b = self.bolmeler['tap']
+        ust = tk.Frame(b, bg=FON); ust.pack(fill='x', pady=(0, 8))
+        tk.Label(ust, text='FACTS-dan gələn tapşırıqlar', bg=FON, font=('Segoe UI', 12, 'bold')).pack(side='left')
+        ttk.Button(ust, text='Yenilə', command=self.tap_yenile).pack(side='right')
+        self.tap_legv = ttk.Button(ust, text='Seçiləni ləğv et', command=self.tap_legv_et); self.tap_legv.pack(side='right', padx=6)
+        cols = ('id', 'vaxt', 'nov', 'voen', 'status', 'mesaj')
+        self.tv = ttk.Treeview(b, columns=cols, show='headings', selectmode='browse')
+        for c, ad, w in (('id', '№', 60), ('vaxt', 'Vaxt', 110), ('nov', 'Tapşırıq', 150), ('voen', 'VÖEN', 95), ('status', 'Status', 110), ('mesaj', 'Mesaj', 360)):
+            self.tv.heading(c, text=ad); self.tv.column(c, width=w, anchor='w', stretch=(c == 'mesaj'))
+        for st_, (ad, rg) in ST_AD.items(): self.tv.tag_configure(st_, foreground=rg)
+        sb = ttk.Scrollbar(b, orient='vertical', command=self.tv.yview); self.tv.configure(yscrollcommand=sb.set)
+        sb.pack(side='right', fill='y'); self.tv.pack(fill='both', expand=True)
+        self.tv.bind('<Double-1>', lambda e: self.tap_etrafli())
+
+    def ciz_ayar(self):
+        b = self.bolmeler['ayar']
+        k = self.kart(b); k.pack(fill='x')
+        tk.Label(k, text='Hesab', bg=KART, font=('Segoe UI', 11, 'bold')).pack(anchor='w', padx=16, pady=(12, 2))
+        self.ay_email = tk.Label(k, text='', bg=KART, fg=BOZ, font=('Segoe UI', 10)); self.ay_email.pack(anchor='w', padx=16)
+        ttk.Button(k, text='Hesabdan çıx', command=self.cix).pack(anchor='w', padx=16, pady=(6, 12))
+        k2 = self.kart(b); k2.pack(fill='x', pady=10)
+        tk.Label(k2, text='Windows', bg=KART, font=('Segoe UI', 11, 'bold')).pack(anchor='w', padx=16, pady=(12, 4))
         self.bas_var = tk.BooleanVar(value=os.path.exists(BASLA_FAYL))
         if os.name == 'nt':
-            ttk.Checkbutton(self.is_q, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', pady=(8, 0))
-        if os.name == 'nt':
-            ttk.Button(self.is_q, text='Masaüstündə simvol yarat', command=lambda: self.simvol(True)).pack(anchor='w', pady=(6, 0))
-        tk.Label(self.is_q, text='Bu pəncərəni bağlamayın — kiçildə bilərsiniz. Tapşırıqları FACTS-da "Köməkçi" bölməsindən verin.',
-                 bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9), wraplength=580, justify='left').pack(anchor='w', pady=(6, 0))
+            ttk.Checkbutton(k2, text='Windows açılanda avtomatik başlasın', variable=self.bas_var, command=self.basla_deyis).pack(anchor='w', padx=16)
+            ttk.Button(k2, text='Masaüstündə simvol yarat', command=lambda: threading.Thread(target=self.simvol, args=(True,), daemon=True).start()).pack(anchor='w', padx=16, pady=(8, 12))
+        k3 = self.kart(b); k3.pack(fill='x')
+        tk.Label(k3, text='Versiya', bg=KART, font=('Segoe UI', 11, 'bold')).pack(anchor='w', padx=16, pady=(12, 2))
+        tk.Label(k3, text=f'Qurulu versiya: {V.VERSIYA}', bg=KART, fg=BOZ, font=('Segoe UI', 10)).pack(anchor='w', padx=16)
+        ttk.Button(k3, text='Yeniləməni yoxla', command=self.yenile_dugme).pack(anchor='w', padx=16, pady=(6, 12))
 
-        jq = tk.Frame(self.r, bg='#f5f6fb'); jq.pack(side='bottom', fill='both', expand=True, padx=18, pady=(4, 14))
-        tk.Label(jq, text='İş jurnalı', bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9, 'bold')).pack(anchor='w')
-        self.jurnal = tk.Text(jq, height=12, font=('Consolas', 9), bg='white', relief='flat', highlightthickness=1, highlightbackground='#e3e5f0', state='disabled')
-        self.jurnal.pack(fill='both', expand=True)
+    def ciz_jurnal(self):
+        b = self.bolmeler['jurnal']
+        ust = tk.Frame(b, bg=FON); ust.pack(fill='x', pady=(0, 6))
+        tk.Label(ust, text='İş jurnalı', bg=FON, font=('Segoe UI', 12, 'bold')).pack(side='left')
+        ttk.Button(ust, text='Qovluğu aç', command=lambda: os.name == 'nt' and os.startfile(QOVLUQ)).pack(side='right')
+        ttk.Button(ust, text='Kopyala', command=self.jurnal_kopyala).pack(side='right', padx=6)
+        ttk.Button(ust, text='Təmizlə', command=lambda: (self.jurnal.config(state='normal'), self.jurnal.delete('1.0', 'end'), self.jurnal.config(state='disabled'))).pack(side='right')
+        self.jurnal = tk.Text(b, font=('Consolas', 9), bg='white', relief='flat', highlightthickness=1, highlightbackground=XETT, state='disabled')
+        self.jurnal.tag_configure('x', foreground='#b42318'); self.jurnal.pack(fill='both', expand=True)
+
+    def jurnal_kopyala(self):
+        self.r.clipboard_clear(); self.r.clipboard_append(self.jurnal.get('1.0', 'end')); self.log('Jurnal kopyalandı')
 
     def giris_goster(self, email=''):
-        self.is_q.pack_forget(); self.giris_q.pack(fill='x', padx=18, pady=16)
+        self.is_q.pack_forget(); self.giris_q.pack(fill='both', expand=True)
         self.e_mail.delete(0, 'end'); self.e_mail.insert(0, email or ''); (self.e_sifre if email else self.e_mail).focus_set()
-        self.v_hal.config(text='giriş edilməyib')
+        self.v_hal.config(text='giriş edilməyib'); self.noqte.itemconfig(self.noqte_i, fill='#6b7280')
 
     def giris_ok(self):
-        self.giris_q.pack_forget(); self.is_q.pack(fill='x', padx=18, pady=16)
-        self.v_hal.config(text=self.f.email or ''); self.hal_yaz('Hazırdır — tapşırıq gözlənilir', '#1f8a4c')
+        self.giris_q.pack_forget(); self.is_q.pack(fill='both', expand=True)
+        self.v_hal.config(text=self.f.email or ''); self.ay_email.config(text=self.f.email or ''); self.hal_yaz('Hazırdır — tapşırıq gözlənilir', '#1f8a4c')
         ayar_yaz({'email': self.f.email, 'refresh': self.f.refresh})
         if not self.isleyir:
             self.isleyir = True; self.yeni_yox = True; self.f.yarimciq_bagla(); threading.Thread(target=self.dovr, daemon=True).start()
+            threading.Thread(target=self.izle, daemon=True).start()
             if os.name == 'nt' and getattr(sys, 'frozen', False) and ayar_oxu().get('simvol') != sys.executable + '|2':
                 threading.Thread(target=self.simvol, daemon=True).start()
 
-    def hal_yaz(self, t, reng='#1f8a4c'): self.r.after(0, lambda: self.hal.config(text=t, fg=reng))
+    def hal_yaz(self, t, reng='#1f8a4c', alt=None):
+        def y():
+            self.hal.config(text=('⏸ Fasilədə — tapşırıqlar icra olunmur' if self.pauza else t), fg=('#b54708' if self.pauza else reng))
+            if alt is not None: self.hal_alt.config(text=alt)
+            self.noqte.itemconfig(self.noqte_i, fill='#b54708' if self.pauza else reng)
+        try: self.r.after(0, y)
+        except Exception: pass
+
+    def pauza_deyis(self):
+        self.pauza = not self.pauza; self.p_dug.config(text='Davam et' if self.pauza else 'Fasilə ver')
+        self.log('Fasilə verildi — yeni tapşırıqlar götürülmür' if self.pauza else 'Fasilə bitdi'); self.hal_yaz('Hazırdır — tapşırıq gözlənilir')
 
     def log(self, m):
         s = f'{datetime.datetime.now():%d.%m %H:%M:%S}  {m}\n'
         def y():
-            self.jurnal.config(state='normal'); self.jurnal.insert('end', s); self.jurnal.see('end'); self.jurnal.config(state='disabled')
+            self.jurnal.config(state='normal'); self.jurnal.insert('end', s, ('x',) if re.search(r'xəta|alınmadı|işləmədi', m, re.I) else ()); self.jurnal.see('end'); self.jurnal.config(state='disabled')
         try: self.r.after(0, y)
         except Exception: pass
         try:
@@ -207,14 +304,81 @@ class App:
             with open(JURNAL, 'a', encoding='utf-8') as f: f.write(s)
         except Exception: pass
 
+    def one_cixar(self):
+        try: self.r.deiconify(); self.r.lift(); self.r.attributes('-topmost', True); self.r.after(1500, lambda: self.r.attributes('-topmost', False)); self.r.bell()
+        except Exception: pass
+
     def kod(self, k, voen):
         def y():
             if k:
                 self.kod_t.config(text=f'VÖEN {voen} — telefonunuzda Asan İmza sorğusunu təsdiqləyin. Telefondakı kod bu olmalıdır:')
                 self.kod_l.config(text=k); self.kod_q.pack(fill='x', padx=18, pady=(14, 0), after=self.r.winfo_children()[0])
-                # pəncərə önə çıxarılmır — kod saytdakı pəncərədə də göstərilir
             else: self.kod_q.pack_forget()
         self.r.after(0, y)
+
+    # ---------------- tapşırıqların izlənməsi (siyahı, statistika, bankın sualları)
+    def izle(self):
+        while self.isleyir:
+            try:
+                T = self.f.son_tapsiriqlar(40); self.T = T
+                self.r.after(0, self.izle_ciz)
+            except Exception: pass
+            time.sleep(4)
+
+    def izle_ciz(self):
+        T = self.T; bu = datetime.date.today().isoformat()
+        self.st_l['ok'].config(text=str(sum(1 for t in T if t.get('status') == 'bitdi' and str(t.get('yenilenib') or '')[:10] == bu)))
+        self.st_l['xeta'].config(text=str(sum(1 for t in T if t.get('status') == 'xeta' and str(t.get('yenilenib') or '')[:10] == bu)))
+        self.st_l['gozle'].config(text=str(sum(1 for t in T if t.get('status') in ('gozleyir', 'isleyir', 'asan', 'sual'))))
+        for w in self.son_l.winfo_children(): w.destroy()
+        for t in T[:6]:
+            ad, rg = ST_AD.get(t.get('status'), (t.get('status'), BOZ))
+            c = tk.Frame(self.son_l, bg=KART, highlightthickness=1, highlightbackground=XETT); c.pack(fill='x', pady=2)
+            tk.Label(c, text=ad, bg=KART, fg=rg, font=('Segoe UI', 9, 'bold'), width=16, anchor='w').pack(side='left', padx=(10, 4), pady=6)
+            tk.Label(c, text=NOV_AD.get(t.get('nov'), t.get('nov')), bg=KART, font=('Segoe UI', 9, 'bold'), width=20, anchor='w').pack(side='left')
+            tk.Label(c, text=(t.get('mesaj') or '')[:110], bg=KART, fg=BOZ, font=('Segoe UI', 9), anchor='w').pack(side='left', fill='x', expand=True, padx=(4, 10))
+        if self.bolmeler['tap'].winfo_ismapped(): self.tap_ciz()
+        S = [t for t in T if t.get('status') == 'sual']
+        if S and self.sual_id != S[0]['id']:
+            self.sual_id = S[0]['id']; self.sual_t.config(text=f"{NOV_AD.get(S[0].get('nov'), '')}: {S[0].get('mesaj') or ''}")
+            self.sual_q.pack(fill='x', padx=18, pady=(12, 0), after=self.r.winfo_children()[0])
+            if S[0]['id'] not in self.sual_gorulen: self.sual_gorulen.add(S[0]['id']); self.one_cixar()
+        elif not S and self.sual_id: self.sual_id = None; self.sual_q.pack_forget()
+
+    def sual_cavab(self, v):
+        tid = self.sual_id
+        if not tid: return
+        try: self.f.yaz(tid, {'status': v, 'mesaj': 'Davam edilir…' if v == 'davam' else 'Dayandırılır…'}, sert='sual'); self.log(f'Bankın sualına cavab: {"davam et" if v == "davam" else "dayandır"}')
+        except Exception as e: self.log(f'Cavab yazılmadı: {e}')
+        self.sual_id = None; self.sual_q.pack_forget()
+
+    def tap_yenile(self):
+        threading.Thread(target=lambda: (setattr(self, 'T', self.f.son_tapsiriqlar(40)), self.r.after(0, self.tap_ciz)), daemon=True).start()
+
+    def tap_ciz(self):
+        sec = self.tv.selection()
+        self.tv.delete(*self.tv.get_children())
+        for t in self.T:
+            v = str(t.get('yaradilib') or '')[:16].replace('T', ' ')
+            try: v = datetime.datetime.fromisoformat(str(t.get('yaradilib')).replace('Z', '+00:00')).astimezone().strftime('%d.%m %H:%M')
+            except Exception: pass
+            self.tv.insert('', 'end', iid=str(t['id']), values=(t['id'], v, NOV_AD.get(t.get('nov'), t.get('nov')), t.get('voen') or '', ST_AD.get(t.get('status'), (t.get('status'),))[0], (t.get('mesaj') or '').replace('\n', ' ')), tags=(t.get('status'),))
+        if sec and self.tv.exists(sec[0]): self.tv.selection_set(sec[0])
+
+    def tap_secilen(self):
+        s = self.tv.selection(); return next((t for t in self.T if str(t['id']) == (s[0] if s else '')), None)
+
+    def tap_legv_et(self):
+        t = self.tap_secilen()
+        if not t: return
+        if t.get('status') not in ('gozleyir', 'isleyir', 'asan', 'sual'): return messagebox.showinfo('Tapşırıq', 'Bu tapşırıq artıq bitib', parent=self.r)
+        if not messagebox.askyesno('Tapşırıq', f"№ {t['id']} — {NOV_AD.get(t.get('nov'), t.get('nov'))} ləğv edilsin?", parent=self.r): return
+        try: self.f.yaz(t['id'], {'status': 'legv', 'mesaj': 'Köməkçidə ləğv edildi', 'kod': None}); self.log(f"Tapşırıq № {t['id']} ləğv edildi"); self.tap_yenile()
+        except Exception as e: messagebox.showerror('Tapşırıq', str(e), parent=self.r)
+
+    def tap_etrafli(self):
+        t = self.tap_secilen()
+        if t: messagebox.showinfo(f"Tapşırıq № {t['id']}", f"{NOV_AD.get(t.get('nov'), t.get('nov'))}\nVÖEN: {t.get('voen') or '—'}\nStatus: {ST_AD.get(t.get('status'), (t.get('status'),))[0]}\n\n{t.get('mesaj') or ''}", parent=self.r)
 
     # ---------------- əməllər
     def daxil_ol(self):
@@ -235,41 +399,42 @@ class App:
         self.log('Yeni versiya yoxlanılır…')
         threading.Thread(target=self.yenile_yoxla, args=(True,), daemon=True).start()
 
-    def bank_pencere(self):
-        w = tk.Toplevel(self.r); w.title('Bank girişləri'); w.geometry('600x480'); w.configure(bg='#f5f6fb'); w.transient(self.r); w.grab_set()
-        tk.Label(w, text='Birbank Biznes (Kapital Bank) API girişləri', bg='#f5f6fb', font=('Segoe UI', 12, 'bold')).pack(anchor='w', padx=16, pady=(14, 2))
+    def bank_pencere(self): self.bolme('bank')
+
+    def ciz_bank(self, w):
+        tk.Label(w, text='Birbank Biznes (Kapital Bank) API girişləri', bg=FON, font=('Segoe UI', 12, 'bold')).pack(anchor='w', pady=(0, 2))
         tk.Label(w, text='Şifrələr yalnız bu kompüterdə, Windows tərəfindən şifrələnmiş saxlanır və FACTS-a göndərilmir. '
-                         'Köməkçi bankda köçürməni yalnız YARADIR — imzalamaq sizin özünüzün Birbank Biznesdə işidir.',
-                 bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 9), wraplength=520, justify='left').pack(anchor='w', padx=16)
-        lb = tk.Listbox(w, height=5, font=('Segoe UI', 10)); lb.pack(fill='x', padx=16, pady=8)
+                         'Köməkçi bankda köçürməni yaradır; imza yalnız telefonda PIN2 ilə olur.',
+                 bg=FON, fg=BOZ, font=('Segoe UI', 9), wraplength=620, justify='left').pack(anchor='w')
+        lb = tk.Listbox(w, height=5, font=('Segoe UI', 10), relief='flat', highlightthickness=1, highlightbackground=XETT); lb.pack(fill='x', pady=8)
         def yenile():
             lb.delete(0, 'end')
             for g in ayar_oxu().get('banklar') or []: lb.insert('end', f"{g.get('ad') or 'Birbank'}  ·  {'TEST' if g.get('muhit') == 'test' else 'REAL'}  ·  {g.get('istifadeci')}  ·  {('VÖEN ' + g['voen']) if g.get('voen') else 'bütün şirkətlər'}")
         yenile()
-        fr = tk.Frame(w, bg='#f5f6fb'); fr.pack(fill='x', padx=16)
-        tk.Label(fr, text='Ad', bg='#f5f6fb').grid(row=0, column=0, sticky='w'); e_ad = ttk.Entry(fr, width=30); e_ad.grid(row=0, column=1, sticky='we', pady=3); e_ad.insert(0, 'Kapital Bank')
-        tk.Label(fr, text='Mühit', bg='#f5f6fb').grid(row=1, column=0, sticky='w')
+        fr = tk.Frame(w, bg=FON); fr.pack(fill='x')
+        tk.Label(fr, text='Ad', bg=FON).grid(row=0, column=0, sticky='w'); e_ad = ttk.Entry(fr, width=30); e_ad.grid(row=0, column=1, sticky='we', pady=3); e_ad.insert(0, 'Kapital Bank')
+        tk.Label(fr, text='Mühit', bg=FON).grid(row=1, column=0, sticky='w')
         mv = tk.StringVar(value='Test'); ttk.Combobox(fr, textvariable=mv, values=['Test', 'Real'], state='readonly', width=10).grid(row=1, column=1, sticky='w', pady=3)
-        tk.Label(fr, text='İstifadəçi adı', bg='#f5f6fb').grid(row=2, column=0, sticky='w'); e_u = ttk.Entry(fr, width=30); e_u.grid(row=2, column=1, sticky='we', pady=3)
-        tk.Label(fr, text='Şifrə', bg='#f5f6fb').grid(row=3, column=0, sticky='w'); e_p = ttk.Entry(fr, width=30, show='•'); e_p.grid(row=3, column=1, sticky='we', pady=3)
-        tk.Label(fr, text='Şirkətin VÖEN-i', bg='#f5f6fb').grid(row=4, column=0, sticky='w'); e_v = ttk.Entry(fr, width=30); e_v.grid(row=4, column=1, sticky='we', pady=3)
-        tk.Label(fr, text='(bu giriş yalnız həmin şirkət üçün işlədilsin; boş qalsa — bütün şirkətlər üçün)', bg='#f5f6fb', fg=BOZ, font=('Segoe UI', 8)).grid(row=5, column=1, sticky='w')
+        tk.Label(fr, text='İstifadəçi adı', bg=FON).grid(row=2, column=0, sticky='w'); e_u = ttk.Entry(fr, width=30); e_u.grid(row=2, column=1, sticky='we', pady=3)
+        tk.Label(fr, text='Şifrə', bg=FON).grid(row=3, column=0, sticky='w'); e_p = ttk.Entry(fr, width=30, show='•'); e_p.grid(row=3, column=1, sticky='we', pady=3)
+        tk.Label(fr, text='Şirkətin VÖEN-i', bg=FON).grid(row=4, column=0, sticky='w'); e_v = ttk.Entry(fr, width=30); e_v.grid(row=4, column=1, sticky='we', pady=3)
+        tk.Label(fr, text='(bu giriş yalnız həmin şirkət üçün işlədilsin; boş qalsa — bütün şirkətlər üçün)', bg=FON, fg=BOZ, font=('Segoe UI', 8)).grid(row=5, column=1, sticky='w')
         def elave():
             u, pw = e_u.get().strip(), e_p.get()
-            if not u or not pw: return messagebox.showwarning('Bank', 'İstifadəçi adı və şifrəni yazın', parent=w)
+            if not u or not pw: return messagebox.showwarning('Bank', 'İstifadəçi adı və şifrəni yazın', parent=self.r)
             vv = ''.join(ch for ch in e_v.get() if ch.isdigit())
-            if vv and len(vv) != 10: return messagebox.showwarning('Bank', 'VÖEN 10 rəqəm olmalıdır', parent=w)
+            if vv and len(vv) != 10: return messagebox.showwarning('Bank', 'VÖEN 10 rəqəm olmalıdır', parent=self.r)
             g = {'ad': e_ad.get().strip() or 'Birbank', 'muhit': 'test' if mv.get() == 'Test' else 'real', 'istifadeci': u, 'sifre': pw, 'voen': vv}
             try: V.Birbank(g, self.log).giris()
             except Exception as x:
-                if not messagebox.askyesno('Bank', f'Giriş yoxlanmadı:\n{x}\n\nYenə də saxlansın?', parent=w): return
+                if not messagebox.askyesno('Bank', f'Giriş yoxlanmadı:\n{x}\n\nYenə də saxlansın?', parent=self.r): return
             B = [b for b in ayar_oxu().get('banklar') or [] if not (b.get('istifadeci') == u and b.get('muhit') == g['muhit'] and (b.get('voen') or '') == vv)] + [g]
             ayar_yaz({'banklar': B}); e_p.delete(0, 'end'); yenile(); self.log(f"Bank girişi saxlandı: {g['ad']} ({g['muhit']})")
         def sil():
             i = lb.curselection()
-            if not i or not messagebox.askyesno('Bank', 'Seçilmiş giriş bu kompüterdən silinsin?', parent=w): return
+            if not i or not messagebox.askyesno('Bank', 'Seçilmiş giriş bu kompüterdən silinsin?', parent=self.r): return
             B = ayar_oxu().get('banklar') or []; B.pop(i[0]); ayar_yaz({'banklar': B}); yenile()
-        bt = tk.Frame(w, bg='#f5f6fb'); bt.pack(fill='x', padx=16, pady=10)
+        bt = tk.Frame(w, bg=FON); bt.pack(fill='x', pady=10)
         ttk.Button(bt, text='Yoxla və saxla', style='B.TButton', command=elave).pack(side='right')
         ttk.Button(bt, text='Seçiləni sil', command=sil).pack(side='left')
 
@@ -367,6 +532,7 @@ class App:
             if getattr(sys, 'frozen', False) and (time.time() - son_yox > 3600 or self.yeni_yox):
                 son_yox = time.time(); el = self.yeni_yox; self.yeni_yox = False
                 if self.yenile_yoxla(el): return
+            if self.pauza: time.sleep(ARALIQ); continue
             try:
                 n = ic.bir_dovr()
                 if self.son_xeta: self.log('Bağlantı bərpa olundu'); self.son_xeta = None
