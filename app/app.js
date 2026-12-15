@@ -11186,16 +11186,62 @@ function cedveliExcel(tb) {
   document.body.appendChild(a); a.click(); a.remove(); toast('Excel faylı yükləndi');
 }
 // Yalnız bu cədvəli çap et (brauzerdə "PDF kimi saxla" seçmək olar)
-function cedveliPdf(tb) {
-  const host = tb.closest('.card') || tb.closest('.tbl-wrap') || tb;
-  const basliq = document.createElement('div'); basliq.className = 'pt-basliq';
-  const alt = $('.topbar .sub') && $('.topbar .sub').innerText;
-  basliq.innerHTML = `<b>${esc(firmaAdi())} — ${esc(cedvelBasligi(tb))}</b><span>${fd(today())}${alt ? ' · ' + esc(alt) : ''}</span>`;
-  host.parentElement.insertBefore(basliq, host);
-  host.setAttribute('data-pt', '1'); basliq.setAttribute('data-pt', '1'); document.body.classList.add('pt');
-  const bitir = () => { document.body.classList.remove('pt'); host.removeAttribute('data-pt'); basliq.remove(); window.removeEventListener('afterprint', bitir); };
-  window.addEventListener('afterprint', bitir);
-  setTimeout(() => { window.print(); setTimeout(bitir, 500); }, 50);
+// Cədvəlin PDF-i: ayrıca çap səhifəsi — süzgəcdən keçən BÜTÜN sətirlər (səhifələməyə baxmadan), dolu başlıq:
+// şirkət, VÖEN, səhifə və cədvəl adı, seçilmiş dövr / tarix aralığı / ay, axtarış və süzgəclər, hazırlanma vaxtı və hazırlayan
+function pdfDovrMetni() {
+  const T = $('.topbar .tools'); if (!T) return [];
+  const L = [], D = $$('input[type=date]', T).filter(x => x.value), M = $$('input[type=month]', T).filter(x => x.value);
+  if (D.length >= 2) L.push(`Dövr: ${fd(D[0].value)} – ${fd(D[1].value)}`); else if (D.length === 1) L.push(`Tarix: ${fd(D[0].value)}`);
+  M.forEach(x => { const [y, m] = x.value.split('-'); L.push(`Ay: ${ayAdi(`${y}-${m}-01`)}`); });
+  $$('select', T).forEach(x => { const o = x.options[x.selectedIndex]; const t = o && o.text.trim(); if (t && !/^—|seçilməyib|hamısı$/i.test(t)) L.push(t); });
+  const seg = $$('.seg button.on', document).map(b => b.innerText.replace(/\s+\d+$/, '').trim()).filter(t => t && !/^(hamısı|sadə|ətraflı|geniş)$/i.test(t)); if (seg.length) L.push(seg.join(' · '));
+  return L;
+}
+// səhifənin çapı (Çap / PDF düymələri): yuxarı panel çapda gizlidir — çap başlığı əlavə olunur: şirkət, VÖEN, səhifə, dövr, hazırlanma vaxtı
+let _capBas = null;
+window.addEventListener('beforeprint', () => { try {
+  const main = $('.main'); if (!main || _capBas || document.body.classList.contains('pt')) return;
+  if (/^#\/(cek|qebz|muqavile|kredit|etiket|barkod|sened)/.test(location.hash) || $('.main .cek, .main .a4, .main .etk-vereq, .main .qebz') || !$('.main table.t, .main .kpis, .main .card')) return;   // rəsmi sənədlərə başlıq əlavə olunmur
+  const A = S.cache && S.cache.ayar ? S.cache.ayar : {}, dovr = pdfDovrMetni(), alt = $('.topbar .sub') && $('.topbar .sub').innerText.trim();
+  _capBas = document.createElement('div'); _capBas.className = 'cap-bas';
+  _capBas.innerHTML = `<div><div class="f">${esc(A.firma_adi || firmaAdi())}${A.firma_voen ? ` · VÖEN ${esc(A.firma_voen)}` : ''}</div><h1>${esc(sehifeBasligi())}</h1>${alt ? `<div>${esc(alt)}</div>` : ''}</div>
+    <div class="s">${dovr.map(esc).join('<br>')}${dovr.length ? '<br>' : ''}${new Date().toLocaleString('az')} · ${esc(S.ad || '')}</div>`;
+  main.insertBefore(_capBas, main.firstChild); } catch (_) {} });
+window.addEventListener('afterprint', () => { if (_capBas) { _capBas.remove(); _capBas = null; } });
+async function cedveliPdf(tb) {
+  const A = await ayarlar().catch(() => ({}));
+  const ths = Array.from(tb.tHead.rows[0].cells), basT = ths.map(th => xanaMetni(th).replace(/[▲▼]/g, '').trim());
+  const sut = basT.map((t, i) => t ? i : -1).filter(i => i >= 0);
+  const ok_ = Array.from(tb.tBodies[0].rows).filter(r => r.cells.length === ths.length && r.style.display !== 'none');
+  const nC = i => ths[i].classList.contains('n');
+  const bar = (tb.closest('.tbl-wrap') || tb).previousElementSibling, flt = bar && bar.classList.contains('flt-bar') ? bar : null;
+  const axt = flt && $('.flt-axtar input', flt) && $('.flt-axtar input', flt).value.trim(), fInfo = flt && $('.flt-info', flt) && $('.flt-info', flt).innerText.replace('Təmizlə ✕', '').trim();
+  const sehife = sehifeBasligi(), ced = cedvelBasligi(tb), alt = $('.topbar .sub') && $('.topbar .sub').innerText.trim();
+  const dovr = pdfDovrMetni(), firma = A.firma_adi || firmaAdi(), voen = A.firma_voen || '';
+  // cəm sətri sütunlara açılır (colspan), yalnız çap olunan sütunlar götürülür
+  const foot = tb.tFoot ? Array.from(tb.tFoot.rows).map(r => { const F = []; Array.from(r.cells).forEach(c => { F.push([c.innerText.trim(), c.classList.contains('n')]); for (let k = 1; k < c.colSpan; k++) F.push(['', false]); });
+    return sut.map(i => `<td class="${F[i] && F[i][1] ? 'n' : ''}">${esc(F[i] ? F[i][0] : '')}</td>`).join(''); }) : [];
+  const genis = sut.length > 7, ad = `${sehife}${ced && ced !== sehife ? ' - ' + ced : ''} - ${firma}`.replace(/[\\/:*?"<>|]/g, '');
+  const w = window.open('', '_blank'); if (!w) return toast('Brauzer yeni pəncərənin açılmasına icazə vermir. Brauzer ayarlarında bu sayt üçün icazə verin', 5000);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(ad)}</title><style>
+    @page{size:A4 ${genis ? 'landscape' : 'portrait'};margin:12mm 10mm}
+    body{font:${sut.length > 10 ? 9.5 : 10.5}px/1.35 Arial,Helvetica,sans-serif;color:#111;margin:0}
+    .bas{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}
+    .bas h1{font-size:16px;margin:0 0 2px}.bas .f{font-size:12px;font-weight:bold}.bas .s{color:#444;font-size:10.5px;text-align:right;line-height:1.5}
+    .info{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:10.5px;color:#333;margin:0 0 8px}.info b{color:#111}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #9a9a9a;padding:3px 5px;text-align:left;vertical-align:top}
+    thead th{background:#ececec;font-weight:bold}thead{display:table-header-group}tfoot td{font-weight:bold;background:#f4f4f4}tr{page-break-inside:avoid}
+    .n{text-align:right;white-space:nowrap}.son{margin-top:8px;font-size:9.5px;color:#666;display:flex;justify-content:space-between}
+  </style></head><body>
+    <div class="bas"><div><div class="f">${esc(firma)}${voen ? ` · VÖEN ${esc(voen)}` : ''}</div><h1>${esc(sehife)}${ced && ced !== sehife ? ` — ${esc(ced)}` : ''}</h1>${alt ? `<div>${esc(alt)}</div>` : ''}</div>
+      <div class="s">${dovr.map(esc).join('<br>')}</div></div>
+    <div class="info"><span><b>Sətir sayı:</b> ${ok_.length}</span>${axt ? `<span><b>Axtarış:</b> ${esc(axt)}</span>` : ''}${fInfo ? `<span><b>Süzgəc:</b> ${esc(fInfo)}</span>` : ''}</div>
+    <table><thead><tr>${sut.map(i => `<th class="${nC(i) ? 'n' : ''}">${esc(basT[i])}</th>`).join('')}</tr></thead>
+      <tbody>${ok_.map(r => `<tr>${sut.map(i => `<td class="${nC(i) || r.cells[i].classList.contains('n') ? 'n' : ''}">${esc(xanaMetni(r.cells[i]))}</td>`).join('')}</tr>`).join('')}</tbody>
+      ${foot.length ? `<tfoot>${foot.map(f => `<tr>${f}</tr>`).join('')}</tfoot>` : ''}</table>
+    <div class="son"><span>Hazırladı: ${esc(S.ad || '')} · FACTS</span><span>${new Date().toLocaleString('az')}</span></div>
+    <script>onload=()=>setTimeout(()=>print(),250)<\/script></body></html>`);
+  w.document.close();
 }
 
 const HUNI = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>';

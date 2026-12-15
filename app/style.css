@@ -1758,3 +1758,12 @@ body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
 #m-dok .m-dok-b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #m-dok .m-dok-b b{color:var(--muted,#888);font-weight:400;padding:0 2px}
 @media (max-width:700px){#m-dok{right:10px;bottom:74px}}
+
+/* çap başlığı (səhifənin çapı) */
+.cap-bas{display:none}
+@media print{
+  .cap-bas{display:flex!important;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px;margin:0 0 10px;font-size:11px;color:#333}
+  .cap-bas h1{font-size:17px;margin:2px 0;color:#111}.cap-bas .f{font-weight:bold;font-size:12.5px;color:#111}.cap-bas .s{text-align:right;line-height:1.5}
+  .topbar{display:none!important}.flt-bar,.flt-pager{display:none!important}
+  .tbl-wrap{max-height:none!important;overflow:visible!important}
+}
