@@ -3677,11 +3677,15 @@ function isGunleri(a, b) {
   return n;
 }
 // Əməkdaşın həmin ayda işlədiyi iş günləri: işə qəbul / çıxış tarixinə görə
+// ayın maaşı: maaş tarixçəsindən həmin ayda qüvvədə olan məbləğ (dəyişiklik dəyişdiyi aydan etibarən tətbiq olunur)
+function maasAy(x, ay) { const T = (Array.isArray(x.maas_tarixce) ? x.maas_tarixce : []).filter(t => t && t.tarix).sort((a, b) => a.tarix < b.tarix ? -1 : 1);
+  if (!T.length) return num(x.maas); const k = String(ay).slice(0, 7); let m = num(T[0].maas); for (const t of T) if (t.tarix.slice(0, 7) <= k) m = num(t.maas); return m; }
 function emekGun(x, ay, sonT) {
   const son = ayinSonu(ay), a = x.ise_qebul && x.ise_qebul > ay ? x.ise_qebul : ay; let b = x.cixis && x.cixis < son ? x.cixis : son;
   if (sonT && sonT >= ay && sonT < b) b = sonT;
   const cem = isGunleri(ay, son), is = a > b ? 0 : isGunleri(a, b);
-  return { is, cem, tam: is >= cem, maas: cem ? r2(num(x.maas) * Math.min(is, cem) / cem) : num(x.maas) };
+  const mA = maasAy(x, ay);
+  return { is, cem, tam: is >= cem, maas: cem ? r2(mA * Math.min(is, cem) / cem) : mA, aylik: mA };
 }
 const sT0 = d => d;
 function emekHesabla(g, il, esas) {
@@ -3954,9 +3958,9 @@ async function pageEmek(params, nav) {
     const F = { isl, gir, cix, hamisi: () => true }, say = k => isci.filter(F[k]).length, L = isci.filter(F[sec]);
     const seg = `<div class="seg" id="esg" style="margin-bottom:12px">${[['isl', 'İşləyənlər'], ['gir', 'Girənlər'], ['cix', 'Çıxanlar'], ['hamisi', 'Hamısı']].map(([k, t]) => `<button data-s="${k}" class="${sec === k ? 'on' : ''}">${t} <span class="muted">${say(k)}</span></button>`).join('')}</div>`;
     $('#page').innerHTML = seg + (L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Ad Soyad</th><th>FİN</th><th>Vəzifə</th><th class="n">Maaş</th><th>İş yeri</th><th>İşə qəbul</th><th>Çıxış</th></tr></thead>
-      <tbody>${L.map(x => `<tr class="click" data-i="${x.id}" style="${x.cixis && x.cixis < today() ? 'opacity:.55' : ''}"><td>${esc(x.ad)}</td><td>${esc(x.fin || '')}</td><td>${esc(x.vezife || '')}</td><td class="n"><b>${fmt(x.maas, 2)}</b></td>
+      <tbody>${L.map(x => `<tr class="click" data-i="${x.id}" style="${x.cixis && x.cixis < today() ? 'opacity:.55' : ''}"><td>${esc(x.ad)}</td><td>${esc(x.fin || '')}</td><td>${esc(x.vezife || '')}</td><td class="n"><b>${fmt(maasAy(x, ay), 2)}</b>${(x.maas_tarixce || []).length > 1 ? `<div class="cell-sub">${(x.maas_tarixce || []).map(t => fmt(t.maas, 0)).join(' → ')}</div>` : ''}</td>
         <td>${x.esas_is ? 'Əsas' : 'Əlavə'}</td><td>${fd(x.ise_qebul)}</td><td>${fd(x.cixis)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>${L.length} nəfər</td><td></td><td></td><td class="n">${fmt(L.reduce((t, x) => t + num(x.maas), 0), 2)}</td><td></td><td></td><td></td></tr></tfoot></table></div>`
+      <tfoot><tr><td>${L.length} nəfər</td><td></td><td></td><td class="n">${fmt(L.reduce((t, x) => t + maasAy(x, ay), 0), 2)}</td><td></td><td></td><td></td></tr></tfoot></table></div>`
       : `<div class="card empty">${sec === 'gir' ? `${ayAdi(ay)} ayında işə girən yoxdur` : sec === 'cix' ? `${ayAdi(ay)} ayında işdən çıxan yoxdur` : 'Əməkdaş yoxdur'}</div>`);
     $$('#esg button').forEach(b => b.onclick = () => { location.hash = `#/ir?ay=${ay}&s=${b.dataset.s}`; });
     $$('[data-i]').forEach(tr => tr.onclick = () => w && emekdasForm(isci.find(x => x.id === +tr.dataset.i)));
@@ -3984,7 +3988,7 @@ async function pageEmek(params, nav) {
   const sum = f => rows.reduce((a, r) => a + (typeof f === 'function' ? f(r) : num(r[f])), 0);
   $('#page').innerHTML = (rows.length && sonT ? `<div class="banner b-amber-bg" style="margin-bottom:12px">Bu ay <b>${fd(sT0(sonT))}</b>-dək hesablanıb: ${isGunleri(ay, sonT)} / ${isGunleri(ay, son)} iş günü. Tam ay üçün "Tarixədək" xanasını boşaldıb yenidən "Hesabla" basın.</div>` : '') + (rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Əməkdaş</th><th class="n">Hesablanan</th><th class="n">Gəlir vergisi</th><th class="n">DSMF (işçi)</th><th class="n">İşsizlik (işçi)</th><th class="n">Tibbi (işçi)</th><th class="n">Ödəniləcək</th>
       <th class="n">DSMF (işəgötürən)</th><th class="n">İşsizlik (işəgötürən)</th><th class="n">Tibbi (işəgötürən)</th><th class="n">Cəm xərc</th><th>Ödənilib</th></tr></thead>
-    <tbody>${rows.map(r => `<tr class="${w ? 'click' : ''}" data-e="${r.id}"><td>${esc(ad(r.emekdas_id))}${(() => { const e = isci.find(z => z.id === r.emekdas_id); if (!e) return ''; const G = emekGun(e, ay, sonT); return G.tam ? '' : `<div class="cell-sub">${G.is} / ${G.cem} iş günü · aylıq ${fmt(e.maas, 2)}</div>`; })()}</td><td class="n">${fmt(r.hesablanan, 2)}</td><td class="n">${fmt(r.gelir_vergisi, 2)}</td><td class="n">${fmt(r.dsmf_isci, 2)}</td><td class="n">${fmt(r.issizlik_isci, 2)}</td><td class="n">${fmt(r.tibbi_isci, 2)}</td>
+    <tbody>${rows.map(r => `<tr class="${w ? 'click' : ''}" data-e="${r.id}"><td>${esc(ad(r.emekdas_id))}${(() => { const e = isci.find(z => z.id === r.emekdas_id); if (!e) return ''; const G = emekGun(e, ay, sonT); return G.tam ? '' : `<div class="cell-sub">${G.is} / ${G.cem} iş günü · aylıq ${fmt(G.aylik, 2)}</div>`; })()}</td><td class="n">${fmt(r.hesablanan, 2)}</td><td class="n">${fmt(r.gelir_vergisi, 2)}</td><td class="n">${fmt(r.dsmf_isci, 2)}</td><td class="n">${fmt(r.issizlik_isci, 2)}</td><td class="n">${fmt(r.tibbi_isci, 2)}</td>
       <td class="n"><b>${fmt(net(r), 2)}</b></td><td class="n">${fmt(r.dsmf_isveren, 2)}</td><td class="n">${fmt(r.issizlik_isveren, 2)}</td><td class="n">${fmt(r.tibbi_isveren, 2)}</td><td class="n">${fmt(num(r.hesablanan) + ver(r), 2)}</td>
       <td>${r.odenilib ? '<span class="badge b-green">Bəli</span>' : '<span class="badge b-gray">Xeyr</span>'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td>${rows.length} nəfər</td><td class="n">${fmt(sum('hesablanan'), 2)}</td><td class="n">${fmt(sum('gelir_vergisi'), 2)}</td><td class="n">${fmt(sum('dsmf_isci'), 2)}</td><td class="n">${fmt(sum('issizlik_isci'), 2)}</td><td class="n">${fmt(sum('tibbi_isci'), 2)}</td>
@@ -3999,32 +4003,41 @@ async function esosialIdxal(f, isci) {
   const h = R.findIndex(r => r.some(c => /^FİN$/i.test(String(c).trim())) && r.some(c => /tam adı/i.test(c))); if (h < 0) return toast('Faylda "FİN" və "Tam adı" sütunları yoxdur');
   const H = R[h].map(c => azLow(String(c).trim())), ix = re => H.findIndex(c => re.test(c));
   const c = { fin: ix(/^fin$/), ad: ix(/tam adı/), maas: ix(/əmək haqqı/), vez: ix(/vəzifə/), esasBas: ix(/əsas müqavilənin başlama/), isBas: ix(/işə başlama/), yer: ix(/iş yeri/),
-    status: ix(/müqavilənin statusu/), bitme: ix(/bitmə tarixi/), xitam: ix(/xitam.*tarix|ləğv.*tarix|işdən azad.*tarix|çıxış tarixi/), tip: ix(/sənədin tipi/) };
+    bag: ix(/müqavilənin bağlanma/), xitam: ix(/xitam tarixi|xitam.*tarix|işdən azad.*tarix|çıxış tarixi/) };
   const tar = v => { v = String(v || '').trim(); let m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(v); if (m) return `${m[3]}-${m[2]}-${m[1]}`; m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); return m ? m[0] : null; };
-  const M = new Map();
+  // hər sətir bir iş dövrüdür (bir işçinin bir neçə dövrü ola bilər: çıxıb yenidən qəbul olunub)
+  const G = new Map();
   R.slice(h + 1).forEach(r => { const fin = String(r[c.fin] || '').trim().toUpperCase(); if (!/^[0-9A-Z]{5,8}$/.test(fin)) return;
-    const st = c.status >= 0 ? String(r[c.status] || '') : '', tip = c.tip >= 0 ? String(r[c.tip] || '') : '';
-    const xit = /xitam|ləğv|bitib/i.test(st + ' ' + tip);
-    const o = M.get(fin) || { fin }; o.ad = String(r[c.ad] || '').trim() || o.ad; if (c.vez >= 0 && r[c.vez]) o.vezife = String(r[c.vez]).trim();
-    if (c.maas >= 0 && num(r[c.maas])) o.maas = r2(num(r[c.maas]));
-    const q_ = tar(c.esasBas >= 0 ? r[c.esasBas] : '') || tar(c.isBas >= 0 ? r[c.isBas] : ''); if (q_ && (!o.ise_qebul || q_ < o.ise_qebul)) o.ise_qebul = q_;
-    if (c.yer >= 0 && r[c.yer]) o.esas_is = !/əlavə/i.test(r[c.yer]);
-    const cx = tar(c.xitam >= 0 ? r[c.xitam] : '') || (xit ? tar(c.bitme >= 0 ? r[c.bitme] : '') : null); if (cx) o.cixis = cx;
-    M.set(fin, o); });
-  if (!M.size) return toast('Faylda işçi tapılmadı');
+    const bas = tar(c.esasBas >= 0 ? r[c.esasBas] : '') || tar(c.isBas >= 0 ? r[c.isBas] : ''), xit = c.xitam >= 0 ? tar(r[c.xitam]) : null;
+    const d = { ad: String(r[c.ad] || '').trim(), vezife: c.vez >= 0 && r[c.vez] ? String(r[c.vez]).trim() : null, bas, xit, maas: c.maas >= 0 && num(r[c.maas]) ? r2(num(r[c.maas])) : null,
+      bag: tar(c.bag >= 0 ? r[c.bag] : '') || bas, esas_is: c.yer >= 0 && r[c.yer] ? !/əlavə/i.test(r[c.yer]) : null };
+    (G.get(fin) || G.set(fin, []).get(fin)).push(d); });
+  if (!G.size) return toast('Faylda işçi tapılmadı');
   const VM = new Map(isci.filter(x => x.fin).map(x => [String(x.fin).toUpperCase(), x]));
   const yeni = [], deyis = [];
-  for (const o of M.values()) { const x = VM.get(o.fin);
-    if (!x) { yeni.push(o); continue; }
-    const d = {}; for (const k of ['ad', 'vezife', 'maas', 'ise_qebul', 'cixis', 'esas_is']) if (o[k] != null && String(o[k]) !== String(x[k] ?? '')) d[k] = o[k];
+  for (const [fin, D] of G) { const x = VM.get(fin);
+    const akt = D.filter(d => !d.xit).sort((a, b) => (b.bas || '') < (a.bas || '') ? -1 : 1)[0], son_ = D.filter(d => d.xit).sort((a, b) => b.xit < a.xit ? -1 : 1)[0], cur = akt || son_;
+    const T0 = x && Array.isArray(x.maas_tarixce) && x.maas_tarixce.length ? x.maas_tarixce.slice() : x && num(x.maas) ? [{ tarix: x.ise_qebul || '2000-01-01', maas: num(x.maas) }] : [];
+    const maasT = T => { const T_ = T.slice(); D.filter(d => d.maas != null).forEach(d => { const t = d.bag || d.bas; if (!t) return;
+      if (!T_.length ? true : maasAy({ maas_tarixce: T_ }, t) !== d.maas) T_.push({ tarix: t, maas: d.maas }); }); return T_.sort((a, b) => a.tarix < b.tarix ? -1 : 1); };
+    if (!x) { const T = maasT([]); if (T.length && cur.bas && T[0].tarix > cur.bas) T[0] = { ...T[0], tarix: cur.bas };
+      yeni.push({ fin, ad: cur.ad, vezife: cur.vezife, ise_qebul: cur.bas, cixis: akt ? null : cur.xit, esas_is: cur.esas_is !== false, maas_tarixce: T, maas: T.length ? T[T.length - 1].maas : 0 }); continue; }
+    const d = {}, hazirki = akt || (son_ && (!x.ise_qebul || son_.xit >= x.ise_qebul));   // köhnə (bitmiş) dövrün vəzifəsi indikini əvəz etməsin
+    if (hazirki) { if (cur.ad && cur.ad !== x.ad) d.ad = cur.ad; if (cur.vezife && cur.vezife !== x.vezife) d.vezife = cur.vezife;
+      if (cur.esas_is != null && cur.esas_is !== x.esas_is) d.esas_is = cur.esas_is; }
+    if (akt) { if (akt.bas && x.cixis && akt.bas > x.cixis) { d.ise_qebul = akt.bas; d.cixis = null; }   // çıxıb, yenidən qəbul olunub
+      else if (akt.bas && (!x.ise_qebul || akt.bas < x.ise_qebul) && !x.cixis) d.ise_qebul = akt.bas; }
+    else if (son_ && (!x.ise_qebul || son_.xit >= x.ise_qebul) && son_.xit !== x.cixis && !(x.cixis && x.cixis > son_.xit)) d.cixis = son_.xit;
+    const T = maasT(T0); if (JSON.stringify(T) !== JSON.stringify(T0)) { d.maas_tarixce = T; d.maas = T[T.length - 1].maas; }
     if (Object.keys(d).length) deyis.push({ x, d }); }
-  const KA = { ad: 'Ad', vezife: 'Vəzifə', maas: 'Maaş', ise_qebul: 'İşə qəbul', cixis: 'Çıxış', esas_is: 'İş yeri' }, dg = (k, v) => k === 'esas_is' ? (v ? 'Əsas' : 'Əlavə') : /qebul|cixis/.test(k) ? fd(v) : k === 'maas' ? fmt(v, 2) : esc(v ?? '');
-  const m = modal('e-sosial — əməkdaşlar', `<p style="margin-top:0">${M.size} işçi oxundu: <b>${yeni.length}</b> yeni, <b>${deyis.length}</b> dəyişiklik, ${M.size - yeni.length - deyis.length} dəyişməyib.</p>
-    ${yeni.length ? `<h4 style="margin:10px 0 6px">Yeni</h4><div class="tbl-wrap" style="max-height:220px"><table class="t" data-flt="0"><thead><tr><th>Ad</th><th>FİN</th><th>Vəzifə</th><th class="n">Maaş</th><th>İşə qəbul</th><th>Çıxış</th></tr></thead><tbody>${yeni.map(o => `<tr><td>${esc(o.ad)}</td><td>${esc(o.fin)}</td><td>${esc(o.vezife || '')}</td><td class="n">${fmt(o.maas, 2)}</td><td>${fd(o.ise_qebul)}</td><td>${fd(o.cixis)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  const KA = { ad: 'Ad', vezife: 'Vəzifə', maas: 'Maaş', ise_qebul: 'İşə qəbul', cixis: 'Çıxış', esas_is: 'İş yeri', maas_tarixce: 'Maaş tarixçəsi' };
+  const dg = (k, v) => k === 'esas_is' ? (v ? 'Əsas' : 'Əlavə') : /qebul|cixis/.test(k) ? (v ? fd(v) : '—') : k === 'maas' ? fmt(v, 2) : k === 'maas_tarixce' ? (v || []).map(t => `${fd(t.tarix)}: ${fmt(t.maas, 2)}`).join(', ') : esc(v ?? '');
+  const m = modal('e-sosial — əməkdaşlar', `<p style="margin-top:0">${G.size} işçi oxundu: <b>${yeni.length}</b> yeni, <b>${deyis.length}</b> dəyişiklik, ${G.size - yeni.length - deyis.length} dəyişməyib.</p>
+    ${yeni.length ? `<h4 style="margin:10px 0 6px">Yeni</h4><div class="tbl-wrap" style="max-height:220px"><table class="t" data-flt="0"><thead><tr><th>Ad</th><th>FİN</th><th>Vəzifə</th><th class="n">Maaş</th><th>İşə qəbul</th><th>Çıxış</th></tr></thead><tbody>${yeni.map(o => `<tr><td>${esc(o.ad)}</td><td>${esc(o.fin)}</td><td>${esc(o.vezife || '')}</td><td class="n">${o.maas_tarixce.length ? o.maas_tarixce.map(t => fmt(t.maas, 2)).join(' → ') : '<span class="badge b-amber">maaş yoxdur</span>'}</td><td>${fd(o.ise_qebul)}</td><td>${fd(o.cixis)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${deyis.length ? `<h4 style="margin:12px 0 6px">Dəyişəcək</h4><div class="tbl-wrap" style="max-height:220px"><table class="t" data-flt="0"><thead><tr><th>Ad</th><th>Dəyişiklik</th></tr></thead><tbody>${deyis.map(({ x, d }) => `<tr><td>${esc(x.ad)}</td><td>${Object.keys(d).map(k => `${KA[k]}: ${dg(k, x[k])} → <b>${dg(k, d[k])}</b>`).join('; ')}</td></tr>`).join('')}</tbody></table></div>` : ''}`,
     `<button class="btn" data-close>Ləğv et</button>${yeni.length || deyis.length ? '<button class="btn primary" id="esok">Yaz</button>' : ''}`, true);
   if ($('#esok', m)) $('#esok', m).onclick = async () => { $('#esok', m).disabled = true;
-    try { if (yeni.length) await q(sb.from('emekdaslar').insert(yeni.map(o => ({ ad: o.ad, fin: o.fin, vezife: o.vezife || null, maas: o.maas || 0, ise_qebul: o.ise_qebul || null, cixis: o.cixis || null, esas_is: o.esas_is !== false }))));
+    try { if (yeni.length) await q(sb.from('emekdaslar').insert(yeni.map(o => ({ ad: o.ad, fin: o.fin, vezife: o.vezife || null, maas: o.maas || 0, maas_tarixce: o.maas_tarixce, ise_qebul: o.ise_qebul || null, cixis: o.cixis || null, esas_is: o.esas_is !== false }))));
       for (const { x, d } of deyis) await q(sb.from('emekdaslar').update(d).eq('id', x.id));
       closeModal(); toast(`${yeni.length} yeni, ${deyis.length} dəyişiklik yazıldı`); refresh(); } catch (er) { $('#esok', m).disabled = false; fail(er); } };
 }
@@ -4033,19 +4046,30 @@ function emekdasForm(x) {
     <div class="row2"><div class="field"><label class="f">Ad Soyad</label><input class="in" name="ad" value="${esc(x && x.ad || '')}" required></div>
       <div class="field"><label class="f">FİN</label><input class="in" name="fin" value="${esc(x && x.fin || '')}" maxlength="7" style="text-transform:uppercase"></div></div>
     <div class="row2"><div class="field"><label class="f">Vəzifə</label><input class="in" name="v" value="${esc(x && x.vezife || '')}"></div>
-      <div class="field"><label class="f">Aylıq maaş (hesablanan, vergidən əvvəl)</label><input class="in" type="number" step="0.01" min="0" name="m" value="${x ? x.maas : ''}" required></div></div>
+      <div class="field"><label class="f">Aylıq maaş (hazırkı, vergidən əvvəl)</label><input class="in" type="number" step="0.01" min="0" name="m" value="${x ? x.maas : ''}" required readonly style="background:var(--soft,#f4f5f9)"></div></div>
+    <div class="field"><label class="f">Maaş tarixçəsi — hansı aydan nə qədər</label><div id="mtx"></div><button type="button" class="btn sm" id="mtadd" style="margin-top:6px">${ico('plus')}Maaş dəyişikliyi</button></div>
     <div class="row2"><div class="field"><label class="f">İşə qəbul</label><input class="in" type="date" name="q" value="${x && x.ise_qebul || ''}"></div>
       <div class="field"><label class="f">Çıxış</label><input class="in" type="date" name="c" value="${x && x.cixis || ''}"></div></div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="e" ${!x || x.esas_is ? 'checked' : ''}> Əsas iş yeridir (200 ₼ güzəşt tətbiq olunur)</label>
     <div class="muted" id="eon" style="font-size:13px;margin-top:10px"></div></form>`,
     `${x ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#ef', m);
+  let MT = x && Array.isArray(x.maas_tarixce) && x.maas_tarixce.length ? x.maas_tarixce.map(t => ({ ...t })) : [{ tarix: (x && x.ise_qebul) || today(), maas: x ? num(x.maas) : '' }];
+  const mtCiz = () => { MT.sort((a, b) => (a.tarix || '') < (b.tarix || '') ? -1 : 1);
+    $('#mtx', m).innerHTML = MT.map((t, i) => `<div style="display:flex;gap:8px;align-items:center;margin-top:4px"><input class="in" type="date" data-mtt="${i}" value="${esc(t.tarix || '')}" style="width:160px"><span class="muted">-dən</span><input class="in" type="number" step="0.01" min="0" data-mtm="${i}" value="${t.maas}" style="width:130px" placeholder="maaş"><span class="muted">₼</span>${MT.length > 1 ? `<button type="button" class="btn sm" data-mtx="${i}">Sil</button>` : ''}</div>`).join('');
+    $$('[data-mtt]', m).forEach(e => e.onchange = () => { MT[+e.dataset.mtt].tarix = e.value; mtCiz(); });
+    $$('[data-mtm]', m).forEach(e => e.oninput = () => { MT[+e.dataset.mtm].maas = e.value; mtSon(); });
+    $$('[data-mtx]', m).forEach(e => e.onclick = () => { MT.splice(+e.dataset.mtx, 1); mtCiz(); }); mtSon(); };
+  const mtSon = () => { const L_ = MT.filter(t => t.tarix && t.maas !== ''); f.m.value = L_.length ? r2(L_[L_.length - 1].maas) : ''; on(); };
+  $('#mtadd', m).onclick = () => { MT.push({ tarix: today().slice(0, 8) + '01', maas: f.m.value || '' }); mtCiz(); };
   const on = () => { const R = emekHesabla(f.m.value, new Date().getFullYear(), f.e.checked);
     $('#eon', m).innerHTML = num(f.m.value) ? `Əlinə çatacaq: <b>${man(R.net)}</b> · gəlir vergisi ${fmt(R.gv, 2)} · DSMF ${fmt(R.dsmf_i, 2)} · işəgötürənə cəm xərc <b>${man(R.xerc)}</b>` : ''; };
-  f.m.oninput = on; f.e.onchange = on; on();
+  f.e.onchange = on; mtCiz();
   $('#ok', m).onclick = async () => {
     if (!f.reportValidity()) return;
-    const v = { ad: f.ad.value.trim(), fin: f.fin.value.trim().toUpperCase() || null, vezife: f.v.value.trim() || null, maas: r2(f.m.value), ise_qebul: f.q.value || null, cixis: f.c.value || null, esas_is: f.e.checked };
+    const T = MT.filter(t => t.tarix && t.maas !== '' && num(t.maas) >= 0).map(t => ({ tarix: t.tarix, maas: r2(t.maas) }));
+    if (!T.length) return toast('Maaşı yazın');
+    const v = { ad: f.ad.value.trim(), fin: f.fin.value.trim().toUpperCase() || null, vezife: f.v.value.trim() || null, maas: T[T.length - 1].maas, maas_tarixce: T, ise_qebul: f.q.value || null, cixis: f.c.value || null, esas_is: f.e.checked };
     try { if (x) await q(sb.from('emekdaslar').update(v).eq('id', x.id)); else await q(sb.from('emekdaslar').insert(v)); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); }
   };
   if ($('#sil', m)) $('#sil', m).onclick = async () => { if (!await tesdiq(`${x.ad} və onun hesablamaları silinsin?`)) return;
