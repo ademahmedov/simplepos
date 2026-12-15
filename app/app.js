@@ -3596,7 +3596,7 @@ async function pageEvez(params) {
   $('#eay').onchange = e => { location.hash = '#/evez?ay=' + e.target.value; };
   const [od, gd, gm] = await Promise.all([
     all(() => sb.from('v_qaime_odenisleri').select('*').eq('istiqamet', 'gelen').gte('tarix', ay).lte('tarix', son).order('tarix').order('id')),
-    all(() => sb.from('qaimeler').select('*').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', ay).lte('tarix', son).order('tarix')),
+    all(() => sb.from('qaimeler').select('*').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', ay).lte('tarix', son).order('tarix')).then(Q_ => Q_.filter(x => !LEGV_RE.test(x.status || ''))),
     all(() => sb.from('gomruk').select('*').eq('nov', 'idxal').gte('tarix', ay).lte('tarix', son).order('tarix')),
   ]);
   const sum = (l, k) => l.reduce((a, x) => a + num(x[k]), 0);
@@ -3991,7 +3991,7 @@ async function mzMelumat(il) {
   const ilVer = async y => {
     const a = `${y}-01-01`, b = `${y}-12-31`;
     const [qm, eh, gm, be] = await Promise.all([
-      all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edvsiz,voen,nov,kontragent,qeyd,qaytarma').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')),
+      all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edvsiz,voen,nov,kontragent,qeyd,qaytarma,status').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),
       all(() => sb.from('emek_haqqi').select('ay,hesablanan,dsmf_isveren,issizlik_isveren,tibbi_isveren').gte('ay', a).lte('ay', b).order('id')),
       all(() => sb.from('gomruk').select('nov,tarix,rusum,diger').gte('tarix', a).lte('tarix', b).order('id')),
       all(() => sb.from('bank_emeliyyatlari').select('tarix,nov,mebleg,kateqoriya').gte('tarix', a).lte('tarix', b).order('id'))]);
@@ -4462,11 +4462,11 @@ async function pageBeyan(params) {
   const a = `${il}-01-01`, b = `${il}-12-31`;
   const KN = new Map((await all(() => sb.from('kontragentler').select('voen,nov').order('id'))).map(k => [k.voen, k.nov]));
   const [qm, eh, be, bh, qAll, oAll] = await Promise.all([
-    all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edv,edvsiz,voen,nov,kontragent,qeyd,qaytarma').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')),
+    all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edv,edvsiz,voen,nov,kontragent,qeyd,qaytarma,status').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')).then(Q_ => Q_.filter(x => !LEGV_RE.test(x.status || ''))),
     all(() => sb.from('emek_haqqi').select('hesablanan,dsmf_isveren,issizlik_isveren,tibbi_isveren').gte('ay', a).lte('ay', b).order('id')),
     all(() => sb.from('bank_emeliyyatlari').select('hesab_id,tarix,nov,mebleg,kateqoriya').lte('tarix', b).order('id')),
     bankHesablari(),
-    all(() => sb.from('qaimeler').select('id,istiqamet,tarix,esas,edv,edvsiz,voen').lte('tarix', b).order('id')),
+    all(() => sb.from('qaimeler').select('id,istiqamet,tarix,esas,edv,edvsiz,voen,status').lte('tarix', b).order('id')).then(Q_ => Q_.filter(x => !LEGV_RE.test(x.status || ''))),
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,istiqamet,tarix,mebleg,hesab_id').lte('tarix', b).order('id'))]);
   const dey = x => num(x.esas) + num(x.edvsiz), tam = x => num(x.esas) + num(x.edv) + num(x.edvsiz), S_ = (l, f) => r2(l.reduce((t, x) => t + f(x), 0));
   // gələn xidmət qaimələri — kontragent üzrə, xərc maddəsinə görə
@@ -4763,7 +4763,7 @@ async function pageEdvBeyan(params) {
   shell('edvbeyan', 'ƏDV bəyannaməsi', ayAdi(ay), `<select class="in" id="eay" style="width:auto">${ayOpt(ay)}</select><button class="btn primary" id="epdf">${ico('print')}PDF</button>`);
   $('#eay').onchange = e => { location.hash = '#/edvbeyan?ay=' + e.target.value; };
   const [qAll, oAll, gm, bh, KNl] = await Promise.all([
-    all(() => sb.from('qaimeler').select('id,istiqamet,tarix,esas,edv,edvsiz,nov,voen,kontragent,qeyd,ilkin').lte('tarix', son).order('id')),
+    all(() => sb.from('qaimeler').select('id,istiqamet,tarix,esas,edv,edvsiz,nov,voen,kontragent,qeyd,ilkin,status').lte('tarix', son).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,istiqamet,tarix,mebleg,edv,hesab_id').lte('tarix', son).order('id')),
     all(() => sb.from('gomruk').select('nov,tarix,beyanname,gomruk_deyeri,rusum,edv').gte('tarix', ay).lte('tarix', son).order('tarix').order('id')),
     bankHesablari(), all(() => sb.from('kontragentler').select('voen,nov').order('id'))]);
@@ -5694,7 +5694,7 @@ async function pageKontragent(params) {
    Bizim tərəfdən: Debet — kontragentin bizə borcunu artırır (göndərilən qaimə, ona etdiyimiz ödəniş),
    Kredit — azaldır (gələn qaimə, ondan aldığımız ödəniş). Saldo > 0: kontragent bizə borcludur; < 0: biz ona borcluyuq. */
 async function uzlesmeHesabla(voen, a, b) {
-  const [qm, od] = await Promise.all([all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,tarix,esas,edv,edvsiz,qaytarma,ilkin,kontragent').eq('voen', voen).lte('tarix', b).order('tarix').order('id')),
+  const [qm, od] = await Promise.all([all(() => sb.from('qaimeler').select('id,istiqamet,seriya,nomre,tarix,esas,edv,edvsiz,qaytarma,ilkin,kontragent,status').eq('voen', voen).lte('tarix', b).order('tarix').order('id')).then(Q_ => Q_.filter(x => !LEGV_RE.test(x.status || ''))),
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,tarix,mebleg,istiqamet,voen').eq('voen', voen).lte('tarix', b).order('tarix').order('id'))]);
   const Q = new Map(qm.map(x => [x.id, x]));
   let ilk = 0; const S2 = [];
@@ -7204,7 +7204,7 @@ async function pageEdv(params) {
   const il = +(params.get('il') || new Date().getFullYear()), a = `${il}-01-01`, b = `${il}-12-31`;
   shell('edv', r === 'dovr' ? 'ƏDV dövriyyəsi' : 'ƏDV üzləşməsi (ay-ay)', String(il), `<a class="btn" href="#/edv">← ƏDV hesabatları</a><select class="in" id="eil" style="width:auto">${[0, 1, 2].map(i => new Date().getFullYear() - i).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>`);
   $('#eil').onchange = e => { location.hash = `#/edv?r=${r}&il=${e.target.value}`; };
-  const [qm, od, gm, be, bh] = await Promise.all([all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edv,edvsiz').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')),
+  const [qm, od, gm, be, bh] = await Promise.all([all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edv,edvsiz,status').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')).then(Q_ => Q_.filter(x => !LEGV_RE.test(x.status || ''))),
     all(() => sb.from('v_qaime_odenisleri').select('istiqamet,tarix,mebleg,edv,hesab_id').gte('tarix', a).lte('tarix', b).order('id')),
     all(() => sb.from('gomruk').select('nov,tarix,edv').gte('tarix', a).lte('tarix', b).order('id')),
     all(() => sb.from('bank_emeliyyatlari').select('hesab_id,tarix,nov,mebleg').lte('tarix', b).order('id')), bankHesablari()]);
