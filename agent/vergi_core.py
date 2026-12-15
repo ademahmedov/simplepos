@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.12'
+VERSIYA = '1.9.13'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -982,8 +982,17 @@ class Icraci:
                     if pk and msj.get('processKey') and str(msj.get('processKey')) != pk: continue
                     kod, st, ms = str(msj.get('code') or ''), str(msj.get('status') or ''), str(msj.get('message') or '')
                     if kod == 'SIGN_TOTAL_BALANCE' and (msj.get('data') or {}).get('uuid'):
-                        w.davam(msj['data']['uuid'], True); qeyd.append('balans çatmır — davam edildi, pul gələndə gedəcək')
-                        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f'{ms or "Balans çatmır"} — davam edildi. Telefonda PIN2'})
+                        # bank soruşur: balans çatmır — davam edilsin? Cavabı FACTS-da istifadəçi verir
+                        self.f.yaz(t['id'], {'status': 'sual', 'mesaj': f'{ms or "Hesabda balans çatmır"} — davam edilsin? (pul hesaba gələndə ödəniş gedəcək)'})
+                        cv, son2 = None, time.time() + 110
+                        while time.time() < son2:
+                            time.sleep(2); st2 = self.f.status_al(t['id'])
+                            if st2 in ('davam', 'dayan', 'legv'): cv = st2; break
+                        w.davam(msj['data']['uuid'], cv == 'davam')
+                        if cv != 'davam':
+                            self.f.yaz(t['id'], {'status': 'bitdi', 'mesaj': 'Dayandırıldı — köçürmə imza gözləyir', 'kod': None}); return
+                        qeyd.append('balans çatmır — davam edildi, pul gələndə gedəcək')
+                        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': 'Davam edildi — telefonda PIN2'})
                     elif st == 'ERROR': xeta = ms or kod or 'bank xətası'; break
                     elif kod == 'COMPLETED' or st == 'SUCCESS': qeyd.append(ms or 'tamamlandı')
                     continue
