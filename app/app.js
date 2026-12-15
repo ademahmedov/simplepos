@@ -3673,7 +3673,7 @@ async function pageSahibkarMdss(params) {
     const edv18 = sade ? 0 : r2(gelir * 18 / 118), edv = sade ? r2((gelir + azad) * sadeDerece(A) / 100) : r2(edv18 * rent / 100);
     const mdss = fs ? sahibkarMdss(gelir + azad, il) : 0, its = fs ? r2(me * 0.04) : 0;
     const k = a.slice(0, 7), ps = PS[k] || 0, kr = KR[k] || 0, bos = el == null || el === '';
-    return { a, el, gelir, ea, azad, edv18, edv, mdss, its, cem: r2(edv + mdss + its), qs: QS[k] || 0, qe: QE[k] || 0, yek: r2((QS[k] || 0) + gelir), yedv: r2((QE[k] || 0) + edv18), ps, kr, nds: r2(ps + kr), bos };
+    return { a, el, gelir, ea, azad, edv18, edv, mdss, its, cem: r2((sade ? edv : 0) + mdss + its), qs: QS[k] || 0, qe: QE[k] || 0, yek: r2((QS[k] || 0) + gelir), yedv: r2((QE[k] || 0) + edv18), ps, kr, nds: r2(ps + kr), bos };
   });
   const cem = f => r2(setir.reduce((s, x) => s + num(x[f]), 0));
   const kodu = (k, s) => `<div class="muted" style="font-weight:400;font-size:11px">kod ${k} · səviyyə ${s}</div>`;
@@ -3681,20 +3681,20 @@ async function pageSahibkarMdss(params) {
   const alt = t => `<div class="muted" style="font-weight:400;font-size:11px">${t}</div>`;
   $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Qaimələrdən satış</th><th class="n">Kassa satışı${alt('əl ilə')}</th><th class="n">Yekun satış${alt('qaimə + kassa')}</th>${sade ? '' : '<th class="n">o cümlədən ƏDV</th>'}
       <th class="n">Nağdsız (bankdan)${alt('POS + kredit, yoxlama üçün')}</th><th class="n">${sade ? 'Digər gəlir (satış xaricində)' : 'ƏDV-dən azad satış'}</th>
-      <th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>
-      ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}<th class="n">Cəmi</th></tr></thead>
+      ${!sade ? '' : `<th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>`}
+      ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}${sade || fs ? '<th class="n">Cəmi</th>' : ''}</tr></thead>
       <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n">${x.qs ? fmt(x.qs, 2) : ''}</td>
         <td class="n">${w ? inp('data-ks', x.a.slice(0, 7), x.el, '0,00') : fmt(x.gelir, 2)}</td>
         <td class="n"><b>${x.yek ? fmt(x.yek, 2) : ''}</b></td>
         ${sade ? '' : `<td class="n muted">${x.yedv ? fmt(x.yedv, 2) : ''}</td>`}
         <td class="n muted" title="POS: ${fmt(x.ps, 2)} · Kreditlə satış: ${fmt(x.kr, 2)}">${x.nds ? fmt(x.nds, 2) : ''}</td>
         <td class="n">${w ? inp('data-az', x.a.slice(0, 7), x.ea, '0,00') : fmt(x.azad, 2)}</td>
-        <td class="n">${fmt(x.edv, 2)}</td>
+        ${sade ? `<td class="n">${fmt(x.edv, 2)}</td>` : ''}
         ${fs ? `<td class="n">${fmt(x.mdss, 2)}</td><td class="n">${fmt(x.its, 2)}</td>` : ''}
-        <td class="n"><b>${fmt(x.cem, 2)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td><td class="n sabit">${fmt(cem('yek'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('yedv'), 2)}</td>`}<td class="n sabit">${fmt(cem('nds'), 2)}</td><td class="n sabit">${fmt(cem('azad'), 2)}</td><td class="n sabit">${fmt(cem('edv'), 2)}</td>${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}<td class="n sabit">${fmt(cem('cem'), 2)}</td></tr></tfoot></table></div>
+        ${sade || fs ? `<td class="n"><b>${fmt(x.cem, 2)}</b></td>` : ''}</tr>`).join('')}</tbody>
+      <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td><td class="n sabit">${fmt(cem('yek'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('yedv'), 2)}</td>`}<td class="n sabit">${fmt(cem('nds'), 2)}</td><td class="n sabit">${fmt(cem('azad'), 2)}</td>${sade ? `<td class="n sabit">${fmt(cem('edv'), 2)}</td>` : ''}${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}${sade || fs ? `<td class="n sabit">${fmt(cem('cem'), 2)}</td>` : ''}</tr></tfoot></table></div>
     <p class="muted" style="font-size:12.5px;line-height:1.6">Yekun satış = qaimələrdən satış + kassa satışı. <b>Kassa satışını siz yazırsınız</b> (kassa aparatının aylıq məbləği: nağd + nağdsız). "Nağdsız (bankdan)" yalnız kassadakı nağdsız satışla tutuşdurmaq üçündür — satışa təsir etmir.</p>
-    <p class="muted" style="font-size:12.5px;line-height:1.6">Vergilər pərakəndə satış cəmindən avtomatik hesablanır. ${sade ? `Sadələşdirilmiş vergi = (satış + digər gəlir) × ${fmt(sadeDerece(A), 2)}%, rüblük ödənilir (dərəcəni` : `ƏDV = satışın ƏDV hissəsi (satış × 18/118) × ${fmt(rent, 2)}% (faizi`} <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>-də dəyişə bilərsiniz).${fs ? ` Sahibkarın MDSS-i satışın 2%-i — ayda ən azı ${fmt(me * 0.15, 0)} ₼, ən çoxu ${me} ₼; İTS hər ay ${fmt(me * 0.04, 2)} ₼.` : ''}</p>`;
+    ${sade || fs ? `<p class="muted" style="font-size:12.5px;line-height:1.6">Vergilər pərakəndə satış cəmindən avtomatik hesablanır. ${sade ? `Sadələşdirilmiş vergi = (satış + digər gəlir) × ${fmt(sadeDerece(A), 2)}%, rüblük ödənilir (dərəcəni` : `ƏDV = satışın ƏDV hissəsi (satış × 18/118) × ${fmt(rent, 2)}% (faizi`} <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>-də dəyişə bilərsiniz).${fs ? ` Sahibkarın MDSS-i satışın 2%-i — ayda ən azı ${fmt(me * 0.15, 0)} ₼, ən çoxu ${me} ₼; İTS hər ay ${fmt(me * 0.04, 2)} ₼.` : ''}</p>` : ''}`;
 
   $$('[data-ks]').forEach(inp => inp.onchange = async () => {
     try { const v = inp.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın'); const k = inp.dataset.ks;
