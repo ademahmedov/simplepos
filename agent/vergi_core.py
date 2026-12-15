@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.5'
+VERSIYA = '1.9.6'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -189,6 +189,54 @@ class Birbank:
     def status(self, tid):
         return self._s('GET', f'/b2b/transfers/portal/v1/{tid}', ne='köçürmə statusu')
 
+
+
+class BirbankWeb:
+    """Birbank Biznes veb-kabineti (Asan İmza ilə giriş). İmza gözləyən köçürmələri oxuyur və imzaya göndərir.
+    Köməkçi imzalamır: girişi sahibkar telefonda PIN1 ilə, ödənişi PIN2 ilə özü təsdiqləyir."""
+
+    def __init__(self, log=print, muhit='real'):
+        self.h = Http(BIRBANK[muhit]); self.log = log; self.muhit = muhit; self.token = None; self.bitir = 0; self.voen = None
+        import uuid; self.cihaz = str(uuid.uuid4())
+
+    def canli(self): return bool(self.token) and time.time() < self.bitir - 60
+
+    def _bh(self, tok=True):
+        h = {'x-device-id': self.cihaz, 'Accept-Language': 'az-AZ'}
+        if tok and self.token: h['Authorization'] = 'Bearer ' + self.token
+        return h
+
+    def daxil_ol(self, tel, uid, voen, kod_bildir=None, dayan=None):
+        n = re.sub(r'\D', '', str(tel or ''))
+        if n.startswith('994'): n = n[3:]
+        if n.startswith('0'): n = n[1:]
+        kod, hd, j = self.h.sorgu('POST', '/w/auth/asan', {'username': n, 'password': str(uid).strip()}, self._bh(False))
+        if kod >= 400 or not isinstance(j, dict) or not j.get('code'): raise Xeta(f"Birbank: Asan İmza ilə giriş başlamadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+        k = j['code']
+        if kod_bildir: kod_bildir(j.get('verificationCode') or '')
+        son = time.time() + 150; S = None
+        while time.time() < son:
+            if dayan and dayan(): raise Xeta('Tapşırıq ləğv edildi')
+            time.sleep(3)
+            kod, hd, j = self.h.sorgu('GET', '/w/auth/asan/status?code=' + urllib.parse.quote(k), basliq=self._bh(False))
+            if kod == 204: continue
+            if kod >= 400: raise Xeta(f"Birbank: Asan İmza girişi təsdiqlənmədi — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+            S = (j or {}).get('certificates') or []; break
+        if S is None: raise Xeta('Birbank: Asan İmza girişi vaxtında təsdiqlənmədi')
+        v = re.sub(r'\D', '', str(voen or ''))
+        c = next((x for x in S if re.sub(r'\D', '', str(x.get('tin') or '')) == v), None) or (S[0] if len(S) == 1 else None)
+        if not c: raise Xeta(f'Birbank: bu Asan İmzada {v} VÖEN-li şirkət yoxdur')
+        kod, hd, j = self.h.sorgu('POST', '/w/auth/asan/verify?id=' + urllib.parse.quote(str(c['id'])), {'code': k}, self._bh(False))
+        if kod >= 400 or not isinstance(j, dict) or not j.get('accessToken'): raise Xeta(f"Birbank: giriş tamamlanmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+        self.token = j['accessToken']; self.bitir = time.time() + float(j.get('expiresIn') or 900); self.voen = v
+        self.log(f"Birbank veb-kabinet: daxil olundu ({c.get('organizationName') or v})")
+
+    def _s(self, metod, yol, json_=None, ne='sorğu'):
+        kod, hd, j = self.h.sorgu(metod, yol, json_, self._bh())
+        if kod == 401: self.token = None; raise Xeta('Birbank: sessiya bitib — yenidən cəhd edin (Asan İmza ilə giriş təkrarlanacaq)')
+        if kod >= 400: raise Xeta(f"Birbank: {ne} alınmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))} [HTTP {kod}]")
+        return j
+
     def gozleyenler(self):
         """Birbank Biznesdə imza gözləyən köçürmələr (əl ilə yaradılanlar da)."""
         L = []
@@ -215,6 +263,11 @@ class Birbank:
         """Köçürmələri Asan İmza ilə imzaya göndərir: sahibkarın telefonuna PIN2 sorğusu gedir.
         Köməkçi imzalamır — ödəniş yalnız sahibkar telefonda PIN2-ni təsdiqləyəndə gedir, təsdiqləməsə getmir."""
         return self._s('POST', '/w/bpmn/transfers/sign', {'signType': 'ASAN', 'transferIds': [int(i) for i in ids]}, ne='imzaya göndərmə') or {}
+
+    def gozleyen_varmi(self, ids):
+        """Köçürmələr hələ imza gözləyirmi (imzalanıbsa / rədd edilibsə siyahıdan çıxır)."""
+        L = self.gozleyenler(); var = {str(x.get('id') or x.get('transferId')) for x in L}
+        return {str(i): str(i) in var for i in ids}
 
 
 # ---------------------------------------------------------------- e-taxes
@@ -754,7 +807,8 @@ class Icraci:
             if not self.f.yaz(t['id'], {'status': 'isleyir', 'parametr': p, 'mesaj': 'Köməkçi işə başladı'}, sert='gozleyir'): continue
             n += 1
             try:
-                if t['nov'].startswith('bank_'): self._bank(t, p); continue   # bank tapşırıqları Asan İmza istəmir
+                if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
+                if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
@@ -775,6 +829,47 @@ class Icraci:
         if not G: raise Xeta('Köməkçidə ' + ({'test': 'test ', 'real': 'real '}.get(muhit, '')) + 'bank girişi yoxdur — köməkçi pəncərəsində "Bank girişləri" düyməsi ilə əlavə edin')
         return [Birbank(g, self.log) for g in G]
 
+    def _bank_imza(self, t, p, tel, uid):
+        voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
+        if not hasattr(self, 'bwsess'): self.bwsess = {}
+        w = self.bwsess.get(voen)
+        if not w or not w.canli():
+            if not tel or not uid: raise Xeta('Asan İmza nömrəsi və ID yoxdur — FACTS-da şirkətin Asan İmza məlumatını doldurun')
+            w = BirbankWeb(self.log)
+            def bildir(k):
+                self.kod_cb(k, voen)
+                self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'Birbank-a giriş: telefonda PIN1. Yoxlama kodu: {k}'})
+            try: w.daxil_ol(tel, uid, voen, kod_bildir=bildir, dayan=dayan)
+            finally: self.kod_cb(None, voen)
+            self.bwsess[voen] = w
+        K = p.get('kocurmeler') or []
+        self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'İmza gözləyən köçürmələr oxunur…'})
+        L = w.gozleyenler(); tid = lambda y: y.get('id') or y.get('transferId')
+        var = {str(tid(y)) for y in L}
+        for x in K:
+            if x.get('id') and str(x['id']) in var: continue
+            v = re.sub(r'\D', '', str(x.get('voen') or '')); ib = str(x.get('iban') or '').replace(' ', '').upper()
+            cem, edv = float(x.get('mebleg') or 0), float(x.get('edv') or 0)
+            tam = [y for y in L if BirbankWeb._uygun(y, v, ib, cem)]
+            esas = [y for y in L if edv > 0 and BirbankWeb._uygun(y, v, ib, cem - edv)]
+            vat = [y for y in L if edv > 0 and BirbankWeb._uygun(y, v, '', edv) and y not in esas]
+            if len(tam) == 1: x['id'] = tid(tam[0]); x['edv_id'] = None
+            elif not tam and len(esas) == 1: x['id'] = tid(esas[0]); x['edv_id'] = tid(vat[0]) if len(vat) == 1 else None
+            else: raise Xeta(f"{x.get('ad') or v}: imza gözləyənlər arasında {'bir neçə uyğun köçürmə var' if (tam or esas) else 'uyğun köçürmə yoxdur'} ({cem:.2f} ₼)")
+        ids = [i for x in K for i in (x.get('id'), x.get('edv_id')) if i]
+        r_ = w.imzaya_gonder(ids)
+        self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': 'İmzaya göndərildi — telefonda PIN2', 'kod': None})
+        son, qalan = time.time() + 180, {str(i): True for i in ids}
+        while time.time() < son and any(qalan.values()):
+            if dayan(): break
+            time.sleep(6)
+            try: qalan = w.gozleyen_varmi(ids)
+            except Xeta: break
+        S = [{**x, 'ok': True, 'cavab': {'status': 'IMZA_GOZLEYIR' if qalan.get(str(x['id'])) else 'IMZALANDI'}} for x in K]
+        imz = sum(1 for z in S if z['cavab']['status'] == 'IMZALANDI')
+        self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'imza': _sade(r_), 'statuslar': S}, 'kod': None,
+                             'mesaj': f'{imz} köçürmə imzalandı' if imz else 'İmza təsdiqlənmədi — köçürmə imza gözləyir'})
+
     def _bank(self, t, p):
         if t['nov'] == 'bank_yoxla':
             N = []
@@ -793,43 +888,6 @@ class Icraci:
                 try: S.append({**x, 'cavab': _sade(b.status(x['id'])), 'ok': True})
                 except Xeta as e: S.append({**x, 'ok': False, 'xeta': str(e)})
             self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} köçürmənin statusu oxundu', 'kod': None})
-            return
-        if t['nov'] == 'bank_imza':
-            B = {b.muhit: b for b in self._bank_girisleri(voen=t['voen'])}; K = p.get('kocurmeler') or []
-            # bankda əl ilə yaradılmış köçürmə: nömrəsi FACTS-da yoxdur — imza gözləyənlər arasında alan (VÖEN/IBAN) və məbləğə görə tapılır
-            for x in [x for x in K if not x.get('id')]:
-                b = B.get(x.get('muhit') or 'real') or next(iter(B.values()))
-                self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda köçürmə axtarılır: {x.get('ad') or x.get('voen')}", 'kod': None})
-                L = b.gozleyenler(); v = re.sub(r'\D', '', str(x.get('voen') or '')); ib = str(x.get('iban') or '').replace(' ', '').upper()
-                cem, edv = float(x.get('mebleg') or 0), float(x.get('edv') or 0)
-                tam = [y for y in L if Birbank._uygun(y, v, ib, cem)]
-                esas = [y for y in L if edv > 0 and Birbank._uygun(y, v, ib, cem - edv)]
-                vat = [y for y in L if edv > 0 and Birbank._uygun(y, v, '', edv) and y not in esas]
-                tid = lambda y: y.get('id') or y.get('transferId')
-                if len(tam) == 1: x['id'] = tid(tam[0])
-                elif not tam and len(esas) == 1: x['id'] = tid(esas[0]); x['edv_id'] = tid(vat[0]) if len(vat) == 1 else None
-                else:
-                    tap = len(tam) or len(esas)
-                    raise Xeta(f"{x.get('ad') or x.get('voen')}: bankda imza gözləyən köçürmələr arasında {'bir neçə uyğun köçürmə var' if tap else 'uyğun köçürmə tapılmadı'} ({cem:.2f} ₼) — Birbank Biznesdə imzalayın")
-                if not x.get('id'): raise Xeta(f"{x.get('ad') or x.get('voen')}: bankdakı köçürmənin nömrəsi oxunmadı")
-            qrup = {}
-            for x in K: qrup.setdefault(x.get('muhit') or 'real', []).extend([i for i in (x.get('id'), x.get('edv_id')) if i])
-            N = {}
-            for muhit, ids in qrup.items():
-                b = B.get(muhit) or next(iter(B.values()))
-                self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f'{len(ids)} köçürmə imzaya göndərilir — telefonunuzda Asan İmza sorğusunu PIN2 ilə təsdiqləyin', 'kod': None})
-                r = b.imzaya_gonder(ids); N[muhit] = {'ids': ids, 'cavab': _sade(r)}
-            # sahibkarın cavabını gözlə (təxminən 3 dəqiqə): statuslar dəyişənədək
-            S, son = [], time.time() + 180
-            while time.time() < son:
-                time.sleep(6); S = []
-                for x in K:
-                    b = B.get(x.get('muhit') or 'real') or next(iter(B.values()))
-                    try: S.append({**x, 'cavab': _sade(b.status(x['id'])), 'ok': True})
-                    except Xeta as e: S.append({**x, 'ok': False, 'xeta': str(e)})
-                st = ' '.join(json.dumps(z.get('cavab'), ensure_ascii=False) for z in S)
-                if not re.search(r'WAIT|PENDING|SIGN|CREATED|NEW|STARTED', st.upper().replace('SIGNED', '')): break
-            self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'imza': N, 'statuslar': S}, 'mesaj': 'İmza sorğusu göndərildi — statuslar yeniləndi', 'kod': None})
             return
         if t['nov'] != 'bank_kocurme': raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
         test = bool(p.get('test')); B = self._bank_girisleri('test' if test else 'real', t['voen'])

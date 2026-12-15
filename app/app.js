@@ -6534,7 +6534,8 @@ async function pageOdenis(params) {
         const kn = g.bank && g.bank.id ? null : await q(sb.from('kontragentler').select('hesab').eq('voen', g.voen).maybeSingle()).catch(() => null);
         const k = g.bank && g.bank.id ? { gid: g.id, id: g.bank.id, edv_id: g.bank.edv_id || null, muhit: g.bank.test ? 'test' : 'real' }
           : { gid: g.id, voen: g.voen, ad: qisaAd(g.kontragent || ''), mebleg: cem(g), edv: r2((g.setir || []).reduce((t, x) => t + num(x.edv), 0)), iban: (kn && kn.hesab) || '', muhit: 'real' };   // bankda əl ilə yaradılıb — köməkçi alan və məbləğə görə tapır
-        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [k] } }));
+        const asn = (await vkAsanlar().catch(() => []))[0]; if (!asn) { b.disabled = false; return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)'); }
+        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_imza', parametr: { kocurmeler: [k], tel: asn.tel, uid: asn.uid } }));
         toast('İmzaya göndərildi'); } catch (er) { b.disabled = false; fail(er); } });
     $$('[data-gzs]').forEach(b => b.onclick = async () => { { const n = (L[+b.dataset.gzs].setir || []).length; if (!await tesdiq(`Bu ödəniş tapşırığı${n > 1 ? ` (${n} qaimə)` : ''} tam ləğv edilsin? Qaimə-fakturalar ödənilməmiş kimi qalacaq. Yalnız bir qaiməni ləğv etmək üçün həmin qaiməni Qaimələr bölməsində açın.`)) return; }
       try { await GOZL.sil(L[+b.dataset.gzs].id); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } });
@@ -7009,7 +7010,7 @@ function bankSecimBagla(m, f, voenFn, bh) {
   return { ibanY };
 }
 // bankdakı köçürmənin vəziyyəti: icra olunub / rədd edilib / imza gözləyir
-const bankHal = st => /execut|complet|success|done|processed|paid|icra|tamamlan|ödənil/i.test(st || '') ? 'ok' : /reject|declin|cancel|fail|error|rədd|ləğv|xəta|imtina/i.test(st || '') ? 'red' : 'gozle';
+const bankHal = st => /execut|complet|success|done|processed|paid|icra|tamamlan|ödənil|imzalandi|^signed/i.test(st || '') ? 'ok' : /reject|declin|cancel|fail|error|rədd|ləğv|xəta|imtina/i.test(st || '') ? 'red' : 'gozle';
 function bankStatusNisan(b) {
   if (!b) return '';
   const h = bankHal(b.status), [r, t] = h === 'ok' ? ['#1f8a4c', 'Bankda icra olunub — təsdiqləyə bilərsiniz'] : h === 'red' ? ['#b42318', 'Bank rədd edib'] : ['#175cd3', 'Bankda yaradılıb, imza gözləyir'];
