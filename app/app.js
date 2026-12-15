@@ -6530,7 +6530,7 @@ async function pageOdenis(params) {
   const voenOz_ = String((await ayarlar()).firma_voen || '').replace(/\D/g, '');
   const l0 = be.filter(x => ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma', 'Digər xərc', 'Digər gəlir'].includes(x.kateqoriya) && x.voen && /[1-9]/.test(x.voen) && x.voen !== voenOz_);
   const l = l0.filter(x => !(x.nov === 'Məxaric' && x.tarix.slice(0, 4) === String(il_) && tutusur(x.voen)));
-  const artiq = [...K.M.values()].filter(o => o.E > 0.004), gizli = l0.length - l.length;
+  const artiq = [...K.M.values()].filter(o => o.E > 0.05), gizli = l0.length - l.length;
   $('.topbar .sub').textContent = `${l.length} bağlanmamış əməliyyat`;
   $('#page').innerHTML = `${D.html}${artiq.length ? `<div class="banner b-amber-bg" style="margin-bottom:10px"><b>Avans: ${artiq.length} kontragentə ${fmt(artiq.reduce((t, o) => t + o.E, 0), 2)} ₼</b> — ödənilib, qarşılığında açıq qaimə yoxdur. Qaimə gələndə avtomatik bağlanacaq.</div>` : ''}
     ${gizli ? `<p class="muted" style="font-size:12.5px">${gizli} bank əməliyyatı göstərilmir: həmin kontragentlərə bankdan ödənilən məbləğ qaimə ödənişləri ilə tam tutuşur.</p>` : ''}
@@ -6561,6 +6561,9 @@ async function kontr222(il) {
     all(() => sb.from('qaime_odenisleri').select('id,qaime_id,tarix,mebleg,hesab_id').is('hesab_id', null).gte('tarix', a).lte('tarix', b).order('id'))]);
   const QV = new Map(qm.map(x => [x.id, x])), tech = new Set(qm.filter(x => x.voen).map(x => x.voen)), M = new Map();
   const al = v => { if (!M.has(v)) M.set(v, { voen: v, ad: '', bo: 0, np: 0, son: a, ops: [], dig: [] }); return M.get(v); };
+  // təchizatçının geri qaytardığı vəsait (artıq ödənişin qaytarılması) ödənişi azaldır
+  be.forEach(x => { if (x.nov !== 'Mədaxil' || !x.voen || !tech.has(x.voen) || ['Alıcıdan daxilolma', 'Hesablar arası', 'Kredit / borc', 'POS satışı', 'Kreditlə satış'].includes(x.kateqoriya)) return;
+    const o = al(x.voen); o.bo -= num(x.mebleg); o.ad = o.ad || x.kontragent || ''; });
   be.forEach(x => { if (x.nov !== 'Məxaric' || !x.voen || !tech.has(x.voen) || !['Təchizatçıya ödəniş', 'Digər xərc'].includes(x.kateqoriya)) return;
     const o = al(x.voen); o.bo += num(x.mebleg); o.ops.push(x.id); if (x.kateqoriya === 'Digər xərc') o.dig.push(x.id); if (x.tarix > o.son) o.son = x.tarix; o.ad = o.ad || x.kontragent || ''; });
   od.forEach(p => { const x = QV.get(p.qaime_id); if (!x || !x.voen) return; const o = al(x.voen); o.np += num(p.mebleg); o.ad = x.kontragent || o.ad; });
