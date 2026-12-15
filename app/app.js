@@ -3920,7 +3920,7 @@ async function pageEmekOdenis(params) {
       <div style="font-size:13px">${A.firma_voen ? 'VÖEN: ' + esc(A.firma_voen) + ' · ' : ''}${fs ? 'Fərdi sahibkar' : 'Hüquqi şəxs'}</div>
       <div style="font-size:15px;font-weight:600;margin-top:8px">${esc(dovrYazi)} — ödəniləcək vergi və sığorta məbləğləri</div></div>
     <div class="no-print" style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px"><button class="btn" id="oxls">${ico('down')}Excel</button><button class="btn" onclick="window.print()">${ico('print')}PDF</button></div>
-    <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>№</th><th>Büdcə səviyyə kodu</th><th>Büdcə təsnifat kodu</th><th>Təyinatı</th><th class="n">Məbləğ</th></tr></thead>
+    <div class="tbl-wrap"><table class="t" data-flt="0" style="table-layout:fixed"><colgroup><col style="width:48px"><col style="width:150px"><col style="width:160px"><col><col style="width:140px"></colgroup><thead><tr><th>№</th><th>Büdcə səviyyə kodu</th><th>Büdcə təsnifat kodu</th><th>Təyinatı</th><th class="n">Məbləğ</th></tr></thead>
       <tbody>${K.map((x, i) => `<tr style="${M[x.k] > 0 ? '' : 'opacity:.45'}"><td class="muted">${i + 1}</td><td>${x.sev}</td><td><b>${x.kod}</b></td><td>${esc(x.ad)}${izah(x) ? `<div class="muted" style="font-size:12.5px">${izah(x)}</div>` : ''}</td><td class="n"><b>${fmt(M[x.k], 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n sabit">${fmt(CEM, 2)}</td></tr></tfoot></table></div>
     <div class="od-xul"><table><tbody>${qrup.map(([q_, t]) => `<tr><td>${t}</td><td class="n">${fmt(C(q_), 2)} ₼</td></tr>`).join('')}
