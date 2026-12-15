@@ -3945,24 +3945,25 @@ async function pageEmek(params, nav) {
   if (params.get('t') === 'sah') { location.replace('#/msatis'); return; }   // köhnə keçidlər
   if (params.get('t') === 'od') { location.replace('#/budce'); return; }
   shell(nav || (tab === 'isci' ? 'ir' : 'emek'), tab === 'isci' ? 'Əməkdaşlar' : 'Əmək haqqı', tab === 'ay' ? ayAdi(ay) : 'İnsan resursları', `<div class="seg" id="et">${EMEK_TABLAR.map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    ${tab === 'ay' ? `<input class="in" type="month" id="eay" value="${ay.slice(0, 7)}" style="width:auto">${w ? `<label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap" title="Ay tam deyil: məsələn şirkət ayın ortasında fəaliyyətini dayandırır">Tarixədək <input class="in" type="date" id="eson" min="${ay}" max="${ayinSonu(ay)}" style="width:150px"></label><button class="btn primary" id="ehes">Hesabla</button>` : ''}` : `<input class="in" type="month" id="eay2" value="${ay.slice(0, 7)}" style="width:auto" title="Ay seçin">${w ? `<label class="btn" style="cursor:pointer">${ico('down')}e-sosial Excel<input type="file" id="esx" accept=".xls,.xlsx" hidden></label><button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : ''}`}`);
+    ${tab === 'ay' ? `<input class="in" type="month" id="eay" value="${ay.slice(0, 7)}" style="width:auto">${w ? `<label class="muted" style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap" title="Ay tam deyil: məsələn şirkət ayın ortasında fəaliyyətini dayandırır">Tarixədək <input class="in" type="date" id="eson" min="${ay}" max="${ayinSonu(ay)}" style="width:150px"></label><button class="btn primary" id="ehes">Hesabla</button>` : ''}` : `<input class="in" type="date" id="eda" value="${/^\d{4}-\d{2}-\d{2}$/.test(params.get('a') || '') ? params.get('a') : ay}" style="width:auto" title="Tarixdən"><span class="muted">—</span><input class="in" type="date" id="edb" value="${/^\d{4}-\d{2}-\d{2}$/.test(params.get('b') || '') ? params.get('b') : ayinSonu(ay)}" style="width:auto" title="Tarixədək">${w ? `<label class="btn" style="cursor:pointer">${ico('down')}e-sosial Excel<input type="file" id="esx" accept=".xls,.xlsx" hidden></label><button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : ''}`}`);
   $$('#et button').forEach(b => b.onclick = () => { location.hash = b.dataset.t === 'isci' ? '#/ir' : `#/emek?t=${b.dataset.t}&ay=${ay}`; });
   const isci = await all(() => sb.from('emekdaslar').select('*').order('ad'));
   if (tab === 'isci') {
     if ($('#eyeni')) $('#eyeni').onclick = () => emekdasForm(null);
     if ($('#esx')) $('#esx').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) esosialIdxal(f, isci); };
-    $('#eay2').onchange = e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) location.hash = `#/ir?ay=${e.target.value}-01&s=${params.get('s') || 'isl'}`; };
-    const son = ayinSonu(ay), sec = ['isl', 'gir', 'cix', 'hamisi'].includes(params.get('s')) ? params.get('s') : 'isl';
-    const isl = x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= ay);
-    const gir = x => x.ise_qebul && x.ise_qebul >= ay && x.ise_qebul <= son, cix = x => x.cixis && x.cixis >= ay && x.cixis <= son;
+    const dA = $('#eda').value || ay, dB = $('#edb').value || ayinSonu(ay), get_ = s_ => `#/ir?ay=${dA.slice(0, 7)}-01&a=${dA}&b=${dB}&s=${s_}`;
+    $('#eda').onchange = $('#edb').onchange = () => { const a_ = $('#eda').value, b_ = $('#edb').value; if (a_ && b_) location.hash = `#/ir?ay=${a_.slice(0, 7)}-01&a=${a_}&b=${b_}&s=${params.get('s') || 'isl'}`; };
+    const son = dB, sec = ['isl', 'gir', 'cix', 'hamisi'].includes(params.get('s')) ? params.get('s') : 'isl';
+    const isl = x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= dA);
+    const gir = x => x.ise_qebul && x.ise_qebul >= dA && x.ise_qebul <= son, cix = x => x.cixis && x.cixis >= dA && x.cixis <= son;
     const F = { isl, gir, cix, hamisi: () => true }, say = k => isci.filter(F[k]).length, L = isci.filter(F[sec]);
     const seg = `<div class="seg" id="esg" style="margin-bottom:12px">${[['isl', 'İşləyənlər'], ['gir', 'Girənlər'], ['cix', 'Çıxanlar'], ['hamisi', 'Hamısı']].map(([k, t]) => `<button data-s="${k}" class="${sec === k ? 'on' : ''}">${t} <span class="muted">${say(k)}</span></button>`).join('')}</div>`;
     $('#page').innerHTML = seg + (L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Ad Soyad</th><th>FİN</th><th>Vəzifə</th><th class="n">Maaş</th><th>İş yeri</th><th>İşə qəbul</th><th>Çıxış</th></tr></thead>
-      <tbody>${L.map(x => `<tr class="click" data-i="${x.id}" style="${x.cixis && x.cixis < today() ? 'opacity:.55' : ''}"><td>${esc(x.ad)}</td><td>${esc(x.fin || '')}</td><td>${esc(x.vezife || '')}</td><td class="n"><b>${fmt(maasAy(x, ay), 2)}</b>${(x.maas_tarixce || []).length > 1 ? `<div class="cell-sub">${(x.maas_tarixce || []).map(t => fmt(t.maas, 0)).join(' → ')}</div>` : ''}</td>
+      <tbody>${L.map(x => `<tr class="click" data-i="${x.id}" style="${x.cixis && x.cixis < today() ? 'opacity:.55' : ''}"><td>${esc(x.ad)}</td><td>${esc(x.fin || '')}</td><td>${esc(x.vezife || '')}</td><td class="n"><b>${fmt(maasAy(x, son), 2)}</b>${(x.maas_tarixce || []).length > 1 ? `<div class="cell-sub">${(x.maas_tarixce || []).map(t => fmt(t.maas, 0)).join(' → ')}</div>` : ''}</td>
         <td>${x.esas_is ? 'Əsas' : 'Əlavə'}</td><td>${fd(x.ise_qebul)}</td><td>${fd(x.cixis)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>${L.length} nəfər</td><td></td><td></td><td class="n">${fmt(L.reduce((t, x) => t + maasAy(x, ay), 0), 2)}</td><td></td><td></td><td></td></tr></tfoot></table></div>`
-      : `<div class="card empty">${sec === 'gir' ? `${ayAdi(ay)} ayında işə girən yoxdur` : sec === 'cix' ? `${ayAdi(ay)} ayında işdən çıxan yoxdur` : 'Əməkdaş yoxdur'}</div>`);
-    $$('#esg button').forEach(b => b.onclick = () => { location.hash = `#/ir?ay=${ay}&s=${b.dataset.s}`; });
+      <tfoot><tr><td>${L.length} nəfər</td><td></td><td></td><td class="n">${fmt(L.reduce((t, x) => t + maasAy(x, son), 0), 2)}</td><td></td><td></td><td></td></tr></tfoot></table></div>`
+      : `<div class="card empty">${sec === 'gir' ? `${fd(dA)} – ${fd(dB)} arası işə girən yoxdur` : sec === 'cix' ? `${fd(dA)} – ${fd(dB)} arası işdən çıxan yoxdur` : 'Əməkdaş yoxdur'}</div>`);
+    $$('#esg button').forEach(b => b.onclick = () => { location.hash = get_(b.dataset.s); });
     $$('[data-i]').forEach(tr => tr.onclick = () => w && emekdasForm(isci.find(x => x.id === +tr.dataset.i)));
     return;
   }
