@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.7'
+VERSIYA = '1.9.8'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -842,6 +842,8 @@ class Icraci:
             try: w.daxil_ol(tel, uid, voen, kod_bildir=bildir, dayan=dayan)
             finally: self.kod_cb(None, voen)
             self.bwsess[ks] = w
+            self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'Daxil olundu — imzaya hazırlanır…'})
+            time.sleep(8)   # Asan İmza PIN1 sessiyasını bağlasın, sonra PIN2 sorğusu getsin
         K = p.get('kocurmeler') or []
         self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'İmza gözləyən köçürmələr oxunur…'})
         L = w.gozleyenler(); tid = lambda y: y.get('id') or y.get('transferId')
