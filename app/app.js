@@ -3852,7 +3852,7 @@ async function pageEmekOdenis(params) {
   const sonT = rej === 'ay' && params.get('son') && params.get('son') >= ay && params.get('son') < ayinSonu(ay) ? params.get('son') : '';
   const RUM = ['I', 'II', 'III', 'IV'];
   const dovrYazi = rej === 'rub' ? `${RUM[Math.floor((+aylar[0].slice(5, 7) - 1) / 3)]} rüb ${aylar[0].slice(0, 4)}` : rej === 'ara' ? (aylar.length > 1 ? `${ayAdi(aylar[0])} — ${ayAdi(aylar[aylar.length - 1])}` : ayAdi(aylar[0])) : ayAdi(ay) + (sonT ? ` (${fd(sonT)}-dək)` : '');
-  shell('budce', 'Büdcə ödənişləri', dovrYazi, `<button class="btn" id="oxls">${ico('down')}Excel</button><button class="btn" onclick="window.print()">${ico('print')}PDF / Çap</button>`);
+  shell('budce', 'Büdcə ödənişləri', dovrYazi, '');
   { // dövr seçimi: ay / rüb / aralıq (+ ay üçün tarixədək)
     const pg = $('#page'), d = document.createElement('div'); d.className = 'ust-filtr no-print';
     const rublar = []; for (let x = rubBas(ayBasi(today())), k = 0; k < 8; k++, x = ayArt(x, -3)) rublar.push(x);
@@ -3903,6 +3903,7 @@ async function pageEmekOdenis(params) {
   $('#page').innerHTML = `<div class="print-only" style="margin-bottom:12px"><div style="font-size:18px;font-weight:700">${esc(A.firma_adi || S.magaza.ad)}</div>
       <div style="font-size:13px">${A.firma_voen ? 'VÖEN: ' + esc(A.firma_voen) + ' · ' : ''}${fs ? 'Fərdi sahibkar' : 'Hüquqi şəxs'}</div>
       <div style="font-size:15px;font-weight:600;margin-top:8px">${esc(dovrYazi)} — ödəniləcək vergi və sığorta məbləğləri</div></div>
+    <div class="no-print" style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px"><button class="btn" id="oxls">${ico('down')}Excel</button><button class="btn" onclick="window.print()">${ico('print')}PDF</button></div>
     <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>№</th><th>Büdcə səviyyə kodu</th><th>Büdcə təsnifat kodu</th><th>Təyinatı</th><th class="n">Məbləğ</th></tr></thead>
       <tbody>${K.map((x, i) => `<tr style="${M[x.k] > 0 ? '' : 'opacity:.45'}"><td class="muted">${i + 1}</td><td>${x.sev}</td><td><b>${x.kod}</b></td><td>${esc(x.ad)}${izah(x) ? `<div class="muted" style="font-size:12.5px">${izah(x)}</div>` : ''}</td><td class="n"><b>${fmt(M[x.k], 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n sabit">${fmt(CEM, 2)}</td></tr></tfoot></table></div>
@@ -11201,7 +11202,7 @@ function pdfDovrMetni() {
 let _capBas = null;
 window.addEventListener('beforeprint', () => { try {
   const main = $('.main'); if (!main || _capBas || document.body.classList.contains('pt')) return;
-  if (/^#\/(cek|qebz|muqavile|kredit|etiket|barkod|sened)/.test(location.hash) || $('.main .cek, .main .a4, .main .etk-vereq, .main .qebz') || !$('.main table.t, .main .kpis, .main .card')) return;   // rəsmi sənədlərə başlıq əlavə olunmur
+  if (/^#\/(cek|qebz|muqavile|kredit|etiket|barkod|sened)/.test(location.hash) || $('.main .cek, .main .a4, .main .etk-vereq, .main .qebz') || !$('.main table.t, .main .kpis, .main .card') || $('.main .print-only')) return;   // rəsmi sənədlərə başlıq əlavə olunmur
   const A = S.cache && S.cache.ayar ? S.cache.ayar : {}, dovr = pdfDovrMetni(), alt = $('.topbar .sub') && $('.topbar .sub').innerText.trim();
   _capBas = document.createElement('div'); _capBas.className = 'cap-bas';
   _capBas.innerHTML = `<div><div class="f">${esc(A.firma_adi || firmaAdi())}${A.firma_voen ? ` · VÖEN ${esc(A.firma_voen)}` : ''}</div><h1>${esc(sehifeBasligi())}</h1>${alt ? `<div>${esc(alt)}</div>` : ''}</div>
