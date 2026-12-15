@@ -12,7 +12,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-VERSIYA = '1.9.10'
+VERSIYA = '1.9.11'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -246,6 +246,13 @@ class BirbankWeb:
             L += [x for x in l if isinstance(x, dict)]
             if len(l) < 50: break
         return L
+
+    @staticmethod
+    def _deyer_var(x, deyer):
+        """Köçürmə qeydinin hər hansı sahəsində dəqiq bu dəyər var? (sənəd nömrəsi)"""
+        if isinstance(x, dict): return any(BirbankWeb._deyer_var(v, deyer) for v in x.values())
+        if isinstance(x, list): return any(BirbankWeb._deyer_var(v, deyer) for v in x)
+        return str(x).strip() == deyer
 
     @staticmethod
     def _uygun(x, voen, iban, mebleg):
@@ -853,6 +860,13 @@ class Icraci:
             v = re.sub(r'\D', '', str(x.get('voen') or '')); ib = str(x.get('iban') or '').replace(' ', '').upper()
             cem, edv = round(float(x.get('mebleg') or 0), 2), round(float(x.get('edv') or 0), 2); esas = round(cem - edv, 2)
             ad = x.get('ad') or v
+            ref = str(x.get('ref') or '').strip()
+            if ref:   # bankdakı sənəd nömrəsi: əsas — "MVrQ8Jr7", ƏDV — "MVrQ8Jr7EDV"
+                def refde(rv):
+                    R = [y for y in L if BirbankWeb._deyer_var(y, rv)]
+                    if len(R) != 1: raise Xeta(f"{ad}: {rv} — imza gözləyənlər arasında {'bir neçə köçürmədə var' if R else 'yoxdur'}")
+                    return tid(R[0])
+                x['id'] = refde(ref); x['edv_id'] = refde(ref + 'EDV') if edv > 0 else None
             for k in ('id', 'edv_id'):   # əl ilə yazılmış bank nömrəsi — imza gözləyənlər arasında olmalıdır
                 if x.get(k) and str(x[k]) not in var: raise Xeta(f"{ad}: № {x[k]} imza gözləyən köçürmələr arasında yoxdur")
             # bankda əsas və ƏDV ayrı köçürmələrdir: əsas — alanın cari hesabına, ƏDV — ƏDV depozitinə (alanın VÖEN-i ilə)
