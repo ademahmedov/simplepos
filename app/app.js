@@ -3735,12 +3735,13 @@ async function pageSahibkarMdss(params) {
   const kodu = (k, s) => `<div class="muted" style="font-weight:400;font-size:11px">kod ${k} · səviyyə ${s}</div>`;
   const inp = (attr, k, v, ph) => `<input class="in" style="text-align:right;padding:5px 8px;width:120px" ${attr}="${k}" value="${v != null && v !== '' ? esc(v) : ''}" placeholder="${ph}">`;
   const alt = t => `<div class="muted" style="font-weight:400;font-size:11px">${t}</div>`;
-  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n" style="width:1%;white-space:nowrap">Qaimədən satış</th><th class="n" style="width:1%;white-space:nowrap">ƏDV</th><th class="n">Kassa satışı</th><th class="n">Yekun satış</th>${sade ? '' : '<th class="n">o cümlədən ƏDV</th>'}
+  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n" style="width:1%;white-space:nowrap">Qaimədən satış</th><th class="n" style="width:1%;white-space:nowrap">ƏDV</th><th class="n">Kassa satışı</th>${sade ? '' : '<th class="n">ƏDV</th>'}<th class="n">Yekun satış</th>${sade ? '' : '<th class="n">Cəmi ƏDV</th>'}
       <th class="n">Nağdsız (bankdan)</th><th class="n">${sade ? 'Digər gəlir (satış xaricində)' : 'ƏDV-dən azad satış'}</th>
       ${!sade ? '' : `<th class="n">${sade ? `Sadələşdirilmiş vergi (${fmt(sadeDerece(A), 2)}%)${A.sade_kod ? kodu(A.sade_kod, 1) : ''}` : `Ödəniləcək ƏDV (${fmt(rent, 2)}%)${kodu(fsMi(A) ? 114118 : 114117, 1)}`}</th>`}
       ${fs ? `<th class="n">Sahibkarın MDSS-i (2%)${kodu(FS_SAHE_KOD[A.fs_sahe || 'Ticarət'], 4)}</th><th class="n">Sahibkarın İTS-i${kodu(124300, 7)}</th>` : ''}${sade || fs ? '<th class="n">Cəmi</th>' : ''}</tr></thead>
       <tbody>${setir.map(x => `<tr><td>${ayAdi(x.a)}</td><td class="n">${x.qs ? fmt(x.qs, 2) : ''}</td><td class="n muted">${x.qe ? fmt(x.qe, 2) : ''}</td>
         <td class="n">${w ? inp('data-ks', x.a.slice(0, 7), x.el, '0,00') : fmt(x.gelir, 2)}</td>
+        ${sade ? '' : `<td class="n muted">${x.edv18 ? fmt(x.edv18, 2) : ''}</td>`}
         <td class="n"><b>${x.yek ? fmt(x.yek, 2) : ''}</b></td>
         ${sade ? '' : `<td class="n muted">${x.yedv ? fmt(x.yedv, 2) : ''}</td>`}
         <td class="n muted" title="POS: ${fmt(x.ps, 2)} · Kreditlə satış: ${fmt(x.kr, 2)}">${x.nds ? fmt(x.nds, 2) : ''}</td>
@@ -3748,7 +3749,7 @@ async function pageSahibkarMdss(params) {
         ${sade ? `<td class="n">${fmt(x.edv, 2)}</td>` : ''}
         ${fs ? `<td class="n">${fmt(x.mdss, 2)}</td><td class="n">${fmt(x.its, 2)}</td>` : ''}
         ${sade || fs ? `<td class="n"><b>${fmt(x.cem, 2)}</b></td>` : ''}</tr>`).join('')}</tbody>
-      <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('qe'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td><td class="n sabit">${fmt(cem('yek'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('yedv'), 2)}</td>`}<td class="n sabit">${fmt(cem('nds'), 2)}</td><td class="n sabit">${fmt(cem('azad'), 2)}</td>${sade ? `<td class="n sabit">${fmt(cem('edv'), 2)}</td>` : ''}${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}${sade || fs ? `<td class="n sabit">${fmt(cem('cem'), 2)}</td>` : ''}</tr></tfoot></table></div>
+      <tfoot><tr><td>Cəmi</td><td class="n sabit">${fmt(cem('qs'), 2)}</td><td class="n sabit">${fmt(cem('qe'), 2)}</td><td class="n sabit">${fmt(cem('gelir'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('edv18'), 2)}</td>`}<td class="n sabit">${fmt(cem('yek'), 2)}</td>${sade ? '' : `<td class="n sabit">${fmt(cem('yedv'), 2)}</td>`}<td class="n sabit">${fmt(cem('nds'), 2)}</td><td class="n sabit">${fmt(cem('azad'), 2)}</td>${sade ? `<td class="n sabit">${fmt(cem('edv'), 2)}</td>` : ''}${fs ? `<td class="n sabit">${fmt(cem('mdss'), 2)}</td><td class="n sabit">${fmt(cem('its'), 2)}</td>` : ''}${sade || fs ? `<td class="n sabit">${fmt(cem('cem'), 2)}</td>` : ''}</tr></tfoot></table></div>
     `;
 
   $$('[data-ks]').forEach(inp => inp.onchange = async () => {
