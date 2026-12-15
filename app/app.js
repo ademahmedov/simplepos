@@ -6521,14 +6521,33 @@ async function pageOdenis(params) {
     const bnInp = (i, k, v) => w ? `<input class="in" data-gbn="${i}" data-k="${k}" value="${esc(v || '')}" placeholder="bank №" style="width:120px;padding:3px 6px;font-size:12px;text-align:right;margin-top:4px">` : (v ? `<div class="cell-sub">№ ${esc(v)}</div>` : '');
     const dym = i => `<td style="white-space:nowrap"><button class="btn sm" data-gzt="${i}">Təsdiqlə</button> <button class="btn sm" data-gzs="${i}" title="Ödəniş tapşırığı bankda ləğv edilib">Ləğv et</button></td>`;
     $('.topbar .sub').textContent = L.length ? `${L.length} ödəniş təsdiq gözləyir · ${man(L.reduce((t, g) => t + cem(g), 0))}` : 'Təsdiq gözləyən ödəniş yoxdur';
-    $('#page').innerHTML = `<p class="muted" style="font-size:13px;margin-top:0">Bankda tərtib edilmiş və rəhbərin təsdiqini gözləyən ödəniş tapşırıqları. Ödəniş bankda təsdiqləndikdən sonra <b>Təsdiqlə</b> düyməsini seçin; ödəniş göstərilən tarixlə müvafiq qaimə-fakturalara aid edilir. Yeni tapşırıq əlavə etmək üçün <b>Yeni gözləyən ödəniş</b> düyməsini seçin.</p>${w ? `<button class="btn primary" id="gzyeni" style="margin-bottom:12px">${ico('plus')}Yeni gözləyən ödəniş</button>` : ''}
-      ${L.length && w ? `<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button></div>` : ''}
-      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w ? '<th style="width:28px"></th>' : ''}${w && mob ? '<th></th>' : ''}<th>Yaradılıb</th><th>Təchizatçı</th><th>Qaimələr</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəmi</th><th>Hesab</th><th>Qeyd</th>${w && !mob ? '<th></th>' : ''}</tr></thead>
-        <tbody>${L.map((g, i) => `<tr>${w ? `<td>${bOk(g) ? `<input type="checkbox" data-gzc="${i}">` : ''}</td>` : ''}${w && mob ? dym(i) : ''}<td>${fd(g.tarix)}<div class="cell-sub">${g.vaxt ? new Date(g.vaxt).toLocaleDateString('az') : ''}${g.yaradan ? ' · ' + esc(girisAd(g.yaradan)) : ''}</div></td>
-          <td>${esc(qisaAd(g.kontragent || ''))}<div class="cell-sub">${esc(g.voen || '')}</div></td><td style="font-size:12.5px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
-          <td class="n">${fmt(r2(cem(g) - edvG(g)), 2)}${bOk(g) ? bnInp(i, 'ref', g.bank && g.bank.ref) : ''}</td><td class="n">${fmt(edvG(g), 2)}${edvG(g) > 0 && g.bank && g.bank.ref ? `<div class="cell-sub">${esc(g.bank.ref)}EDV</div>` : ''}</td><td class="n"><b>${fmt(cem(g), 2)}</b></td><td>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}${g.bank ? `${bankStatusNisan(g.bank)}` : ''}</td><td>${esc(g.qeyd || '')}</td>
-          ${w && !mob ? dym(i) : ''}</tr>`).join('')}</tbody>
-        <tfoot><tr>${w ? '<td></td>' : ''}${w && mob ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td>${w && !mob ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+    const sat = (g, i, nv) => { const e = nv === 'edv', b_ = g.bank || {}, ilk = !e, iki = edvG(g) > 0, rs = iki ? ' rowspan="2"' : '';
+      return `<tr${e ? ' class="gz-edv"' : ''}>${w && ilk ? `<td${rs}>${bOk(g) ? `<input type="checkbox" data-gzc="${i}">` : ''}</td>` : ''}
+        <td class="muted">${esc((e ? b_.edv_id : b_.id) || '')}</td>
+        <td>${e ? (b_.ref ? esc(b_.ref) + 'EDV' : '') : (bOk(g) ? bnInp(i, 'ref', b_.ref) : esc(b_.ref || ''))}</td>
+        <td>${fd(g.tarix)}</td><td>${e ? 'ƏDV' : 'Əsas'}</td>
+        <td>${esc(qisaAd(g.kontragent || ''))}</td><td>${esc(g.voen || '')}</td>
+        <td style="font-size:12px">${esc((e ? b_.edv_hesab : b_.hesab) || '')}</td>
+        <td class="n">${fmt(e ? edvG(g) : r2(cem(g) - edvG(g)), 2)}</td>
+        ${ilk ? `<td${rs} style="font-size:12px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
+        <td${rs}>${esc(g.hesab_id ? hAd(g.hesab_id) : '—')}${g.bank && g.bank.status ? bankStatusNisan(g.bank) : ''}</td>${w ? dym(i).replace('<td ', `<td${rs} `) : ''}` : ''}</tr>`; };
+    $('#page').innerHTML = `${L.length && w ? `<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px"><label class="btn" style="cursor:pointer">Bankdan yüklə<input type="file" id="gzxls" accept=".xls,.xlsx,.csv" hidden></label><button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button></div>` : ''}
+      ${L.length ? `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr>${w ? '<th style="width:28px"></th>' : ''}<th>№</th><th>Köçürmə nömrəsi</th><th>Tarix</th><th>Növ</th><th>Alanın adı</th><th>Alanın VÖEN-i</th><th>Alanın hesabı</th><th class="n">Məbləğ</th><th>Qaimələr</th><th>Göndərənin hesabı</th>${w ? '<th></th>' : ''}</tr></thead>
+        <tbody>${L.map((g, i) => sat(g, i, 'esas') + (edvG(g) > 0 ? sat(g, i, 'edv') : '')).join('')}</tbody>
+        <tfoot><tr>${w ? '<td></td>' : ''}<td>${L.length}</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((t, g) => t + cem(g), 0), 2)}</td><td></td><td></td>${w ? '<td></td>' : ''}</tr></tfoot></table></div>` : '<div class="card empty">Təsdiq gözləyən ödəniş yoxdur.</div>'}`;
+    // Birbank Biznes → İmzalanmalı əməliyyatlar → Excel: köçürmə nömrələri (əsas və ƏDV) ödənişlərə yazılır
+    if ($('#gzxls')) $('#gzxls').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+      try { const R = await excelOxu(f), h = R.findIndex(r => r.some(c => /köçürmə nömrəsi/i.test(c))); if (h < 0) return toast('Faylda "Köçürmə nömrəsi" sütunu yoxdur');
+        const H = R[h].map(c => azLow(c)), ix = k => H.findIndex(c => c.includes(k));
+        const c = { id: ix('№'), ref: ix('köçürmə nömrəsi'), voen: ix('vöen'), hesab: ix('alanın hesabı'), mebleg: ix('məbləğ') };
+        const B = R.slice(h + 1).filter(r => r[c.ref]).map(r => ({ id: String(r[c.id] || '').replace(/\D/g, ''), ref: String(r[c.ref]).trim(), voen: String(r[c.voen] || '').replace(/\D/g, ''), hesab: String(r[c.hesab] || '').trim(), m: num(String(r[c.mebleg]).replace(',', '.')) }));
+        let ok = 0, cox = 0, yox = 0;
+        for (const g of L.filter(bOk)) { const es = r2(cem(g) - edvG(g)), ev = edvG(g);
+          const E = B.filter(b => b.voen === String(g.voen) && !/EDV$/i.test(b.ref) && Math.abs(b.m - (ev > 0 ? es : cem(g))) < 0.011 && !(g.bank && g.bank.ref && g.bank.ref !== b.ref));
+          if (E.length !== 1) { E.length ? cox++ : yox++; continue; }
+          const V = ev > 0 ? B.find(b => b.ref === E[0].ref + 'EDV') : null;
+          await GOZL.deyis(g.id, { bank: { ...(g.bank || {}), ref: E[0].ref, id: E[0].id, hesab: E[0].hesab, ...(V ? { edv_id: V.id, edv_hesab: V.hesab } : {}) } }); ok++; }
+        toast(`${ok} ödənişə bank nömrəsi yazıldı${cox ? ` · ${cox} ödənişdə bir neçə uyğun köçürmə` : ''}${yox ? ` · ${yox} ödəniş bankda tapılmadı` : ''}`, 6000); route(); } catch (er) { fail(er); } };
     if ($('#gzyeni')) $('#gzyeni').onclick = () => topluOdenis('gelen', null, { gz: true });
     $$('[data-gzt]').forEach(b => b.onclick = () => gozlTesdiqModal(L[+b.dataset.gzt], route));
     // bankdakı köçürmə nömrələri (əsas / ƏDV) — əl ilə yazılır
