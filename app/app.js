@@ -4088,12 +4088,13 @@ async function maasBankKart(rows, isci, net, ay, w) {
   $('#page').appendChild(d);
   if ($('#ebk')) $('#ebk').onclick = async () => {
     const C = $$('[data-es]:checked').map(c => rows.find(r => r.id === +c.dataset.es)), G = C.length ? C : rows;
-    const L = G.map(r => ({ r, e: isci.find(z => z.id === r.emekdas_id) })).filter(x => x.e && x.e.hesab && net(x.r) > 0), yox = G.filter(r => !L.some(x => x.r === r));
+    const L = G.map(r => ({ r, e: isci.find(z => z.id === r.emekdas_id) })).filter(x => x.e && x.e.hesab && net(x.r) > 0), yox = G.filter(r => net(r) > 0 && !(isci.find(z => z.id === r.emekdas_id) || {}).hesab);
+    if (yox.length) return toast(`Bank hesabı yoxdur: ${yox.map(r => (isci.find(z => z.id === r.emekdas_id) || {}).ad || '—').join(', ')}. Hesabı yazın və ya seçimdən çıxarın.`, 8000);
     if (!L.length) return toast('Hesabı olan işçi yoxdur');
     const h = BH.find(x => String(x.id) === ($('#ebh') || {}).value); if (!h) return toast('Kapital Bank hesabı seçin');
     const x_ = asan('eas'); if (!x_) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
     const cem = r2(L.reduce((t, x) => t + net(x.r), 0));
-    if (!await tesdiq(`${L.length} işçiyə ${fmt(cem, 2)} ₼ əmək haqqı paketi bankda imzasız yaradılsın?${yox.length ? `\n\nHesabı olmayanlar daxil edilmir: ${yox.map(r => (isci.find(z => z.id === r.emekdas_id) || {}).ad).join(', ')}` : ''}`)) return;
+    if (!await tesdiq(`${L.length} işçiyə ${fmt(cem, 2)} ₼ əmək haqqı paketi bankda imzasız yaradılsın?`)) return;
     try { localStorage.setItem('hop_hesab', String(h.id)); } catch (_) {}
     const fayl = await blobB64(xlsxYarat([{ ad: 'İşçi məlumatları', rows: [['Hesab nömrəsi', 'Soyad, Ad, Ata Adı', 'Məbləğ'], ...L.map(x => [String(x.e.hesab), x.e.hesab_ad || String(x.e.ad || '').toLocaleUpperCase('az'), net(x.r)])] }]));
     try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_maas', parametr: { iban: String(h.hesab_no).replace(/\s/g, '').toUpperCase(), fayl, cem, say: L.length, ay, tel: x_.tel, uid: x_.uid } }));
