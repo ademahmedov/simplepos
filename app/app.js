@@ -197,14 +197,15 @@ function sorus(msg, o = {}) {
   return new Promise(res => {
     let root = document.getElementById('dlg-root'); if (!root) { root = document.createElement('div'); root.id = 'dlg-root'; document.body.appendChild(root); }
     const sil = o.danger != null ? o.danger : /silin|ləğv|həmişəlik/i.test(msg);
-    root.innerHTML = `<div class="overlay dlg-ov"><div class="modal dlg"><div class="mb" style="padding-top:20px"><div class="dlg-t">${esc(msg)}</div>
+    root.innerHTML = `<div class="overlay dlg-ov"><div class="modal dlg"${o.ucuncu ? ' style="max-width:600px;width:600px"' : ''}><div class="mb" style="padding-top:20px"><div class="dlg-t">${esc(msg)}</div>
       ${o.input != null ? `<input class="in" id="dlgi" type="${o.tip || 'text'}" style="margin-top:12px" value="${esc(o.input)}" autocomplete="off">` : ''}</div>
-      <div class="mf"><button class="btn" id="dlgx">${o.legv || 'Xeyr'}</button><button class="btn ${sil ? 'danger-f' : 'primary'}" id="dlgo">${o.ok || (sil ? 'Bəli, sil' : 'Bəli')}</button></div></div></div>`;
+      <div class="mf">${o.ucuncu ? `<button class="btn" id="dlg3" style="margin-right:auto">${esc(o.ucuncu)}</button>` : ''}<button class="btn" id="dlgx">${o.legv || 'Xeyr'}</button><button class="btn ${sil ? 'danger-f' : 'primary'}" id="dlgo">${o.ok || (sil ? 'Bəli, sil' : 'Bəli')}</button></div></div></div>`;
     const inp = document.getElementById('dlgi');
     const bit = v => { document.removeEventListener('keydown', kb, true); root.innerHTML = ''; res(v); };
-    const kb = e => { if (e.key === 'Escape') { e.stopPropagation(); bit(o.input != null ? null : false); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); bit(o.input != null ? inp.value : true); } };
+    const kb = e => { if (e.key === 'Escape') { e.stopPropagation(); bit(o.input != null || o.ucuncu ? null : false); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); bit(o.input != null ? inp.value : true); } };
     document.addEventListener('keydown', kb, true);
     document.getElementById('dlgx').onclick = () => bit(o.input != null ? null : false);
+    if (o.ucuncu) document.getElementById('dlg3').onclick = () => bit(null);
     document.getElementById('dlgo').onclick = () => bit(o.input != null ? inp.value : true);
     $('.dlg-ov', root).addEventListener('mousedown', e => { if (e.target.classList.contains('dlg-ov')) bit(o.input != null ? null : false); });
     setTimeout(() => (inp || document.getElementById(o.fokusX ? 'dlgx' : 'dlgo')).focus(), 30);
@@ -3838,7 +3839,7 @@ const HOP = { hamisi: async () => (await all(() => sb.from('ayarlar').select('ac
   yaz: async x => { const v = { ...x }; delete v._a; await q(sb.from('ayarlar').delete().eq('acar', 'hop:' + x.id)); await q(sb.from('ayarlar').insert({ acar: 'hop:' + x.id, deyer: JSON.stringify(v) })); },
   sil: async id => { await q(sb.from('ayarlar').delete().eq('acar', 'hop:' + id)); } };
 async function budceBankKart(L, dovrYazi, A) {
-  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id).in('nov', ['bank_budce', 'bank_budce_imza']).eq('idxal', false).order('id')).catch(() => []);
+  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id).in('nov', ['bank_budce', 'bank_budce_imza', 'bank_budce_sil']).eq('idxal', false).order('id')).catch(() => []);
   await vkBankBagla(TT || []).catch(e => console.warn(e));
   if ((TT || []).some(t => !['bitdi', 'xeta', 'legv'].includes(t.status))) { const h0 = location.hash, iv = setInterval(async () => {
     if (location.hash !== h0) return clearInterval(iv);
@@ -3889,8 +3890,12 @@ async function budceBankKart(L, dovrYazi, A) {
         toast('İmzaya göndərildi — telefonda PIN1, sonra PIN2', 6000); refresh(); } catch (er) { fail(er); } };
   }
   $$('[data-hx]', d).forEach(b => b.onclick = async () => { const x = HL[+b.dataset.hx];
-    if (!await tesdiq(`${x.no || x.id} FACTS siyahısından silinsin? Bankdakı ödəniş qalır — onu Birbank-da silin.`)) return;
-    try { await HOP.sil(x.id); refresh(); } catch (er) { fail(er); } });
+    const r = x.status === 'CREATED' ? await sorus(`${x.no || x.id} (${fmt(x.mebleg, 2)} ₼) bankda da silinsin?`, { ok: 'Bəli, bankda da sil', legv: 'Xeyr, yalnız saytda', ucuncu: 'Ləğv et', danger: true })
+      : (await tesdiq(`${x.no || x.id} FACTS siyahısından silinsin?`) ? false : null);
+    if (r == null) return;
+    try { if (r) { const x_ = asan('hias') || asan('hpas'); if (!x_) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
+        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_budce_sil', parametr: { ids: [x.id], tel: x_.tel, uid: x_.uid } }));
+        toast('Bankda silinməsi köməkçiyə göndərildi — telefonda PIN1', 6000); } else await HOP.sil(x.id); refresh(); } catch (er) { fail(er); } });
 }
 async function pageEmekOdenis(params) {
   const A = await ayarlar(), fs = fsMi(A), sahe = A.fs_sahe || 'Ticarət';
@@ -4066,9 +4071,10 @@ const MAASB = { hamisi: async () => (await all(() => sb.from('ayarlar').select('
 const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
 // əmək haqqı Kapital Bankın əmək haqqı layihəsi ilə: köməkçi paketi imzasız yaradır, imzanı sahibkar telefonda verir
 async function maasBankKart(rows, isci, net, ay, w) {
-  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id).in('nov', ['bank_maas', 'bank_maas_imza']).eq('idxal', false).order('id')).catch(() => []);
+  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id).in('nov', ['bank_maas', 'bank_maas_imza', 'bank_maas_sil']).eq('idxal', false).order('id')).catch(() => []);
   for (const t of (TT || []).filter(t => ['bitdi', 'xeta'].includes(t.status))) { const n = t.netice || {};
     if (t.nov === 'bank_maas' && n.paket && n.paket.id) await MAASB.yaz({ ...n.paket, ay, status: 'CREATED', tarix: t.yaradilib || new Date().toISOString() }).catch(() => {});
+    if (t.nov === 'bank_maas_sil') for (const x of (n.silinen || []).filter(x => x.ok)) await MAASB.sil(x.id).catch(() => {});
     if (t.nov === 'bank_maas_imza') { const H = new Map((await MAASB.hamisi()).map(x => [String(x.id), x])); for (const x of n.statuslar || []) { const o = H.get(String(x.id)); if (o) await MAASB.yaz({ ...o, status: x.status }); } }
     await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {}); }
   if ((TT || []).some(t => !['bitdi', 'xeta', 'legv'].includes(t.status))) { const h0 = location.hash, iv = setInterval(async () => { if (location.hash !== h0) return clearInterval(iv);
@@ -4105,7 +4111,13 @@ async function maasBankKart(rows, isci, net, ay, w) {
     $$('[data-ep]').forEach(c => c.onchange = say); $('#epall').onchange = e => { $$('[data-ep]').forEach(c => { c.checked = e.target.checked; }); say(); };
     $('#epok').onclick = async () => { const G = sec(); if (!G.length) return; const x_ = asan('epas'); if (!x_) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
       try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_maas_imza', parametr: { ids: G.map(x => x.id), tel: x_.tel, uid: x_.uid } })); toast('İmzaya göndərildi — telefonda PIN1, sonra PIN2', 6000); refresh(); } catch (er) { fail(er); } }; }
-  $$('[data-ex]').forEach(b => b.onclick = async () => { const x = PL[+b.dataset.ex]; if (!await tesdiq(`${x.no || x.id} FACTS siyahısından silinsin? Bankdakı paket qalır.`)) return; try { await MAASB.sil(x.id); refresh(); } catch (er) { fail(er); } });
+  $$('[data-ex]').forEach(b => b.onclick = async () => { const x = PL[+b.dataset.ex];
+    const r = x.status === 'CREATED' ? await sorus(`${x.no || x.id} (${fmt(x.cem, 2)} ₼) bankda da silinsin?`, { ok: 'Bəli, bankda da sil', legv: 'Xeyr, yalnız saytda', ucuncu: 'Ləğv et', danger: true })
+      : (await tesdiq(`${x.no || x.id} FACTS siyahısından silinsin?`) ? false : null);
+    if (r == null) return;
+    try { if (r) { const x_ = asan('epas') || asan('eas'); if (!x_) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
+        await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_maas_sil', parametr: { ids: [x.id], tel: x_.tel, uid: x_.uid } }));
+        toast('Bankda silinməsi köməkçiyə göndərildi — telefonda PIN1', 6000); } else await MAASB.sil(x.id); refresh(); } catch (er) { fail(er); } });
 }
 // bankın əmək haqqı faylından (Hesab nömrəsi · Soyad, Ad, Ata Adı · Məbləğ) işçilərin maaş hesablarını doldur — ada görə tutuşdurulur
 async function emekHesabIdxal(f, isci) {
@@ -6981,7 +6993,7 @@ async function vergidenMallar(var_, tidVar) {
   };
 }
 // FACTS Köməkçinin arxa plandakı işləri: aşağı sol küncdə kiçik nişan (pəncərə bağlansa da iş görünür, bitəndə nəticə bir kliklə açılır)
-const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
+const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_budce_sil: 'Büdcə ödənişinin silinməsi', bank_maas_sil: 'Əmək haqqı paketinin silinməsi', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
 async function kmNisan() {
   clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
   let el = document.getElementById('km-nisan');
@@ -7401,8 +7413,9 @@ function vkBankSetir(t, w) {
 }
 // bankda yaradılmış köçürmələri gözləyən ödəniş qeydlərinə bağla (bir dəfə); statusları qeydə yaz
 async function vkBankBagla(L) {
-  for (const t of L.filter(t => ['bitdi', 'xeta'].includes(t.status) && !t.idxal && ['bank_budce', 'bank_budce_imza'].includes(t.nov))) {
+  for (const t of L.filter(t => ['bitdi', 'xeta'].includes(t.status) && !t.idxal && ['bank_budce', 'bank_budce_imza', 'bank_budce_sil'].includes(t.nov))) {
     const n = t.netice || {};
+    if (t.nov === 'bank_budce_sil') for (const x of (n.silinen || []).filter(x => x.ok)) await HOP.sil(x.id);
     if (t.nov === 'bank_budce') for (const x of (n.odenisler || []).filter(x => x.ok && x.id)) await HOP.yaz({ id: x.id, no: x.no, kod: x.kod, ad: x.ad, dovr: x.dovr, mebleg: x.mebleg, fee: x.fee, iban: x.iban, status: x.status || 'CREATED', tarix: t.yaradilib || new Date().toISOString() });
     if (t.nov === 'bank_budce_imza') { const H = new Map((await HOP.hamisi()).map(x => [String(x.id), x]));
       for (const x of n.statuslar || []) { const o = H.get(String(x.id)); if (o && x.status) await HOP.yaz({ ...o, _a: undefined, status: x.status }); } }

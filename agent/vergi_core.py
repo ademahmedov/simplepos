@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.17'
+VERSIYA = '1.9.18'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -471,6 +471,12 @@ class BirbankWeb:
         c = (j.get('response') or {})
         if c.get('code') not in (None, 'SUCCESS'): raise Xeta(f"Birbank: {c.get('message') or c.get('code')}" + (' — balansda kifayət qədər məbləğ yoxdur' if c.get('code') == 'NOT_ENOUGH_BALANCE' else ''))
         return j
+
+    def gpp_sil(self, i):
+        return self._s('DELETE', f'/w/gpp/transfer/{int(i)}', ne='ödənişin silinməsi')
+
+    def maas_sil(self, i):
+        return self._s('DELETE', f'/w/salary/delete?batchId={int(i)}', ne='paketin silinməsi')
 
     def maas_imza_tesdiq(self, ids, tid):
         return self._s('POST', '/w/salary/cards/asan-auth', {'operationIdList': [int(i) for i in ids], 'transactionId': tid}, ne='imza')
@@ -1019,8 +1025,8 @@ class Icraci:
             n += 1
             try:
                 if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
-                if t['nov'] in ('bank_budce', 'bank_budce_imza'): self._bank_budce(t, p, tel, uid); continue
-                if t['nov'] in ('bank_maas', 'bank_maas_imza'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
+                if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil'): self._bank_budce(t, p, tel, uid); continue
+                if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
@@ -1070,6 +1076,15 @@ class Icraci:
         """Büdcə ödənişləri bankın daxili HÖP xidməti ilə: yaratma (imzasız) və ya imzaya göndərmə (PIN2 sahibkarda)."""
         voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
         w = self._bw(t, tel, uid)
+        if t['nov'] in ('bank_budce_sil', 'bank_maas_sil'):
+            S = []
+            for i in [int(x) for x in p.get('ids') or []]:
+                try: (w.gpp_sil if t['nov'] == 'bank_budce_sil' else w.maas_sil)(i); S.append({'id': i, 'ok': True})
+                except Xeta as e: S.append({'id': i, 'ok': False, 'xeta': str(e)}); self.log(str(e))
+            ok = sum(1 for x in S if x['ok'])
+            self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'silinen': S},
+                                 'mesaj': f'{ok} ödəniş bankda silindi' if ok else (S[0]['xeta'] if S else 'Silinəcək ödəniş yoxdur')})
+            return
         if t['nov'] == 'bank_budce':
             iban = str(p.get('iban') or '').replace(' ', '').upper()
             if not iban: raise Xeta('Göndərənin hesabı seçilməyib')
@@ -1110,6 +1125,15 @@ class Icraci:
         """Əmək haqqı: Kapital Bank əmək haqqı layihəsində kartlara mədaxil paketi (imzasız) və ya onun imzası (PIN2 sahibkarda)."""
         voen = re.sub(r'\D', '', str(t['voen'] or ''))
         w = self._bw(t, tel, uid)
+        if t['nov'] in ('bank_budce_sil', 'bank_maas_sil'):
+            S = []
+            for i in [int(x) for x in p.get('ids') or []]:
+                try: (w.gpp_sil if t['nov'] == 'bank_budce_sil' else w.maas_sil)(i); S.append({'id': i, 'ok': True})
+                except Xeta as e: S.append({'id': i, 'ok': False, 'xeta': str(e)}); self.log(str(e))
+            ok = sum(1 for x in S if x['ok'])
+            self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'silinen': S},
+                                 'mesaj': f'{ok} ödəniş bankda silindi' if ok else (S[0]['xeta'] if S else 'Silinəcək ödəniş yoxdur')})
+            return
         if t['nov'] == 'bank_maas':
             iban = str(p.get('iban') or '').replace(' ', '').upper()
             if not iban: raise Xeta('Göndərənin hesabı seçilməyib')
