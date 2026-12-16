@@ -4254,11 +4254,16 @@ async function mzMelumat(il) {
   // bir ilin məlumatı
   const ilVer = async y => {
     const a = `${y}-01-01`, b = `${y}-12-31`;
-    const [qm, eh, gm, be] = await Promise.all([
+    const [qm, eh, gm, be, isc] = await Promise.all([
       all(() => sb.from('qaimeler').select('istiqamet,tarix,esas,edvsiz,voen,nov,kontragent,qeyd,qaytarma,status').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || ''))),
       all(() => sb.from('emek_haqqi').select('ay,hesablanan,dsmf_isveren,issizlik_isveren,tibbi_isveren').gte('ay', a).lte('ay', b).order('id')),
       all(() => sb.from('gomruk').select('nov,tarix,rusum,diger,gomruk_deyeri,valyuta,mebleg_valyuta,mezenne,usd_mezenne').gte('tarix', a).lte('tarix', b).order('id')),
-      all(() => sb.from('bank_emeliyyatlari').select('tarix,nov,mebleg,kateqoriya').gte('tarix', a).lte('tarix', b).order('id'))]);
+      all(() => sb.from('bank_emeliyyatlari').select('tarix,nov,mebleg,kateqoriya').gte('tarix', a).lte('tarix', b).order('id')),
+      all(() => sb.from('emekdaslar').select('*').order('id')).catch(() => [])]);
+    // əmək haqqı: ay hesablanıbsa ondan, yoxdursa işçilərin giriş/çıxış tarixi və maaş tarixçəsinə görə
+    const emekAy = f => { const L = eh.filter(x => String(x.ay).slice(0, 7) === f.slice(0, 7)); if (L.length) return L.reduce((t, x) => t + num(x.hesablanan) + num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren), 0);
+      if (f > today()) return 0; const son = ayinSonu(f);
+      return isc.filter(x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= f)).reduce((t, x) => t + emekHesabla(emekGun(x, f).maas, +f.slice(0, 4), x.esas_is).xerc, 0); };
     // idxal malın dəyəri (manatla): invoys × gömrük məzənnəsi (yoxdursa gömrük dəyəri) + rüsum + yığımlar — mühasibat yazılışı ilə eyni (Dt 205)
     const idxDey = x => { const inv = num(x.mebleg_valyuta) > 0 ? r2(num(x.mebleg_valyuta) * (num(x.mezenne) || (String(x.valyuta).toUpperCase() === 'USD' ? (num(x.usd_mezenne) || 1.7) : 0))) : 0;
       return (inv || num(x.gomruk_deyeri)) + num(x.rusum) + num(x.diger); };
@@ -4270,7 +4275,7 @@ async function mzMelumat(il) {
       const diger = S_(ayda(be, 'tarix', f).filter(x => x.nov === 'Mədaxil' && x.kateqoriya === 'Digər gəlir'), x => num(x.mebleg));
       return { f: f + '-01', satis: r2(qSat + aSat), gelir: r2(qSat + aSat + diger),
         mal: S_(gq.filter(x => x.nv === 'mal'), dey) + S_(ayda(gm, 'tarix', f).filter(x => x.nov === 'idxal'), idxDey), xid: S_(gq.filter(x => x.nv === 'xidmet'), dey), tey: S_(gq.filter(x => !x.nv), dey),
-        emek: S_(ayda(eh, 'ay', f), x => num(x.hesablanan) + num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren)),
+        emek: r2(emekAy(f + '-01')),
         gomr: 0,   // gömrük rüsumu və yığımlar idxal malın dəyərinə daxildir (mal alışı)
         bank: S_(ayda(be, 'tarix', f).filter(x => x.nov === 'Məxaric' && ['Bank xərci', 'Digər xərc'].includes(x.kateqoriya)), x => num(x.mebleg)) };
     });
@@ -4312,7 +4317,7 @@ async function pageMZ(params) {
     <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Mal qalığı · ${il}</h3>
       <table class="t" data-flt="0" style="max-width:680px"><tbody>
         <tr><td>Keçən ildən qalıq (01.01.${il})</td><td class="n">${w ? inp('mqev', A['mal_qaliq_' + il], fmt(evvel, 2)) : fmt(evvel, 2)}${evvelMenbe ? `<div class="cell-sub">${evvelMenbe}</div>` : ''}</td></tr>
-        <tr><td>+ Bu il mal alışı <span class="muted">(gələn qaimələr, mal, ƏDV-siz)</span></td><td class="n">${fmt(MQ.alis, 2)}</td></tr>
+        <tr><td>+ Bu il mal alışı <span class="muted">(gələn qaimələr və idxal, ƏDV-siz)</span></td><td class="n">${fmt(MQ.alis, 2)}</td></tr>
         <tr><td>Bu il satış <span class="muted">(ƏDV-siz: aylıq satış + göndərilən qaimələr)</span></td><td class="n">${fmt(MQ.satis, 2)}</td></tr>
         <tr><td>− Satılmış malın maya dəyəri <span class="muted">(satış × ${fmt(100 - MQ.r, 2)}%)</span></td><td class="n">${fmt(MQ.maya, 2)}</td></tr>
         <tr><td><b>Növbəti ilə mal qalığı (31.12.${il})</b>${MQ.faktiki ? ' <span class="badge b-blue">faktiki</span>' : ''}</td><td class="n">${w ? inp('mqson', A['mal_qaliq_son_' + il], fmt(MQ.son, 2)) : `<b>${fmt(MQ.son, 2)}</b>`}</td></tr>
