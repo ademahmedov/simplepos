@@ -4009,10 +4009,10 @@ async function pageEmek(params, nav) {
     const gir = x => x.ise_qebul && x.ise_qebul >= dA && x.ise_qebul <= son, cix = x => x.cixis && x.cixis >= dA && x.cixis <= son;
     const F = { isl, gir, cix, hamisi: () => true }, say = k => isci.filter(F[k]).length, L = isci.filter(F[sec]);
     const seg = `<div class="seg" id="esg" style="margin-bottom:12px">${[['isl', 'İşləyənlər'], ['gir', 'Girənlər'], ['cix', 'Çıxanlar'], ['hamisi', 'Hamısı']].map(([k, t]) => `<button data-s="${k}" class="${sec === k ? 'on' : ''}">${t} <span class="muted">${say(k)}</span></button>`).join('')}</div>`;
-    $('#page').innerHTML = seg + (L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Ad Soyad</th><th>FİN</th><th>Vəzifə</th><th class="n">Maaş</th><th>İş yeri</th><th>İşə qəbul</th><th>Çıxış</th></tr></thead>
-      <tbody>${L.map(x => `<tr class="click" data-i="${x.id}" style="${x.cixis && x.cixis < today() ? 'opacity:.55' : ''}"><td>${esc(x.ad)}</td><td>${esc(x.fin || '')}</td><td>${esc(x.vezife || '')}</td><td class="n"><b>${fmt(maasAy(x, son), 2)}</b>${(x.maas_tarixce || []).length > 1 ? `<div class="cell-sub">${(x.maas_tarixce || []).map(t => fmt(t.maas, 0)).join(' → ')}</div>` : ''}</td>
+    $('#page').innerHTML = seg + (L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Ad Soyad</th><th>FİN</th><th>Bank hesabı</th><th>Vəzifə</th><th class="n">Maaş</th><th>İş yeri</th><th>İşə qəbul</th><th>Çıxış</th></tr></thead>
+      <tbody>${L.map(x => `<tr class="click" data-i="${x.id}" style="${x.cixis && x.cixis < today() ? 'opacity:.55' : ''}"><td>${esc(x.ad)}</td><td>${esc(x.fin || '')}</td><td>${x.hesab ? esc(x.hesab) : '<span class="muted">—</span>'}</td><td>${esc(x.vezife || '')}</td><td class="n"><b>${fmt(maasAy(x, son), 2)}</b>${(x.maas_tarixce || []).length > 1 ? `<div class="cell-sub">${(x.maas_tarixce || []).map(t => fmt(t.maas, 0)).join(' → ')}</div>` : ''}</td>
         <td>${x.esas_is ? 'Əsas' : 'Əlavə'}</td><td>${fd(x.ise_qebul)}</td><td>${fd(x.cixis)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>${L.length} nəfər</td><td></td><td></td><td class="n">${fmt(L.reduce((t, x) => t + maasAy(x, son), 0), 2)}</td><td></td><td></td><td></td></tr></tfoot></table></div>`
+      <tfoot><tr><td>${L.length} nəfər</td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((t, x) => t + maasAy(x, son), 0), 2)}</td><td></td><td></td><td></td></tr></tfoot></table></div>`
       : `<div class="card empty">${sec === 'gir' ? `${fd(dA)} – ${fd(dB)} arası işə girən yoxdur` : sec === 'cix' ? `${fd(dA)} – ${fd(dB)} arası işdən çıxan yoxdur` : 'Əməkdaş yoxdur'}</div>`);
     $$('#esg button').forEach(b => b.onclick = () => { location.hash = get_(b.dataset.s); });
     $$('[data-i]').forEach(tr => tr.onclick = () => w && emekdasForm(isci.find(x => x.id === +tr.dataset.i)));
@@ -4067,7 +4067,8 @@ async function emekHesabIdxal(f, isci) {
   const nrm = t => azLow(String(t || '')).replace(/[^a-zəüöğıiışç ]/g, ' ').replace(/\b(oğlu|qızı|oglu|qizi)\b/g, ' ').replace(/\s+/g, ' ').trim();
   const M = new Map(isci.map(x => [nrm(x.ad), x])), tap = [], yox = [];
   R.slice(h + 1).forEach(r => { const hs = String(r[ch] || '').replace(/\s/g, '').toUpperCase(); if (!/^[0-9A-Z]{10,28}$/.test(hs)) return;
-    const n = nrm(r[ca]), x = M.get(n) || (() => { const b = n.split(' '); if (b.length < 2) return null; const T = isci.filter(z => { const a = new Set(nrm(z.ad).split(' ')); return a.has(b[0]) && a.has(b[1]); }); return T.length === 1 ? T[0] : null; })();
+    const n = nrm(r[ca]), x = M.get(n) || (() => { const b = n.split(' '); if (b.length < 2) return null; const ac = t => { const k = t.split(' '); return [k[0], k[1]].sort().join(' ') + '|' + (k[2] || ''); };
+      const T3 = isci.filter(z => ac(nrm(z.ad)) === ac(n)); if (T3.length === 1) return T3[0]; const T = isci.filter(z => { const a = new Set(nrm(z.ad).split(' ')); return a.has(b[0]) && a.has(b[1]); }); return T.length === 1 ? T[0] : null; })();
     if (x) tap.push([x, hs, String(r[ca] || '').trim()]); else yox.push(String(r[ca] || hs)); });
   const dey = tap.filter(([x, hs, a]) => x.hesab !== hs || (x.hesab_ad || '') !== a);
   if (!dey.length && !yox.length) return toast('Bütün hesablar artıq yazılıb');
