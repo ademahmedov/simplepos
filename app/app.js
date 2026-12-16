@@ -4038,7 +4038,7 @@ async function pageEmek(params, nav) {
   const ver = r => r2(num(r.dsmf_isveren) + num(r.issizlik_isveren) + num(r.tibbi_isveren));
   const sum = f => rows.reduce((a, r) => a + (typeof f === 'function' ? f(r) : num(r[f])), 0);
   $('#page').innerHTML = (rows.length && (sonT || basT) ? `<div class="banner b-amber-bg" style="margin-bottom:12px">Bu ay <b>${fd(basT || ay)} – ${fd(sonT || son)}</b> üzrə hesablanıb: ${isGunleri(basT || ay, sonT || son)} / ${isGunleri(ay, son)} iş günü.</div>` : '') + (rows.length ? `<div class="no-print" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span id="esay" class="muted"></span><span style="flex:1"></span>
-      ${w ? `<label class="btn" style="cursor:pointer">${ico('down')}Hesablar Excel-dən<input type="file" id="ehx" accept=".xls,.xlsx" hidden></label>` : ''}<button class="btn" id="ebf">${ico('down')}Bank faylı (Excel)</button>${w ? '<button class="btn primary" id="ebk">Bankda yarat</button>' : ''}</div>
+      ${w ? `<label class="btn" style="cursor:pointer">${ico('down')}Hesablar Excel-dən<input type="file" id="ehx" accept=".xls,.xlsx" hidden></label>` : ''}<button class="btn" id="ebf" disabled>${ico('down')}Bank faylı (Excel)</button>${w ? '<button class="btn primary" id="ebk" disabled>Bankda yarat</button>' : ''}</div>
     <div class="tbl-wrap"><table class="t"><thead><tr><th class="cb no-print"><input type="checkbox" id="eall"></th><th>Əməkdaş</th><th class="n">Hesablanan</th><th class="n">Gəlir vergisi</th><th class="n">DSMF (işçi)</th><th class="n">İşsizlik (işçi)</th><th class="n">Tibbi (işçi)</th><th class="n">Ödəniləcək</th>
       <th class="n">DSMF (işəgötürən)</th><th class="n">İşsizlik (işəgötürən)</th><th class="n">Tibbi (işəgötürən)</th><th class="n">Cəm xərc</th><th>Ödənilib</th></tr></thead>
     <tbody>${rows.map(r => `<tr class="${w ? 'click' : ''}" data-e="${r.id}"><td class="cb no-print"><input type="checkbox" data-es="${r.id}"></td><td>${esc(ad(r.emekdas_id))}${(() => { const e = isci.find(z => z.id === r.emekdas_id); return e && !e.hesab ? '<span class="badge b-amber" style="margin-left:6px">hesab yoxdur</span>' : ''; })()}${(() => { const e = isci.find(z => z.id === r.emekdas_id); if (!e) return ''; const G = emekGun(e, ay, sonT, basT); return G.tam ? '' : `<div class="cell-sub">${G.is} / ${G.cem} iş günü · aylıq ${fmt(G.aylik, 2)}</div>`; })()}</td><td class="n">${fmt(r.hesablanan, 2)}</td><td class="n">${fmt(r.gelir_vergisi, 2)}</td><td class="n">${fmt(r.dsmf_isci, 2)}</td><td class="n">${fmt(r.issizlik_isci, 2)}</td><td class="n">${fmt(r.tibbi_isci, 2)}</td>
@@ -4050,9 +4050,9 @@ async function pageEmek(params, nav) {
   $$('[data-e]').forEach(tr => tr.onclick = e => { if (e.target.closest('.cb')) return; w && emekSetirForm(rows.find(r => r.id === +tr.dataset.e), ad); });
   if (rows.length) {
     const sec = () => $$('[data-es]:checked').map(c => rows.find(r => r.id === +c.dataset.es));
-    const say = () => { const G = sec(), c = r2(G.reduce((t, r) => t + net(r), 0)); $('#esay').innerHTML = G.length ? `Seçilib: <b>${G.length}</b> · <b>${fmt(c, 2)} ₼</b>` : ''; $('#eall').checked = G.length === rows.length; };
+    const say = () => { const G = sec(), c = r2(G.reduce((t, r) => t + net(r), 0)); $('#esay').innerHTML = G.length ? `Seçilib: <b>${G.length}</b> · <b>${fmt(c, 2)} ₼</b>` : ''; $('#ebf').disabled = !G.length; if ($('#ebk')) $('#ebk').disabled = !G.length; $('#eall').checked = G.length === rows.length; };
     $$('[data-es]').forEach(c => c.onchange = say); $('#eall').onchange = e => { $$('[data-es]').forEach(c => { c.checked = e.target.checked; }); say(); }; say();
-    $('#ebf').onclick = () => { const G = sec().length ? sec() : rows, yox = G.filter(r => !(isci.find(z => z.id === r.emekdas_id) || {}).hesab);
+    $('#ebf').onclick = () => { const G = sec(); if (!G.length) return; const yox = G.filter(r => !(isci.find(z => z.id === r.emekdas_id) || {}).hesab);
       if (yox.length) toast(`Hesabı olmayanlar fayla düşmədi: ${yox.map(r => ad(r.emekdas_id)).join(', ')}`, 7000);
       const L = G.filter(r => !yox.includes(r)); if (!L.length) return;
       xlsxEndir(`${S.magaza.ad} - əmək haqqı - ${ayAdi(ay)}`, [{ ad: 'İşçi məlumatları', rows: [['Hesab nömrəsi', 'Soyad, Ad, Ata Adı', 'Məbləğ'], ...L.map(r => { const e = isci.find(z => z.id === r.emekdas_id); return [String(e.hesab), e.hesab_ad || String(e.ad || '').toLocaleUpperCase('az'), net(r)]; })] }]); };
@@ -4087,7 +4087,7 @@ async function maasBankKart(rows, isci, net, ay, w) {
       <tbody>${PL.map((x, i) => { const st = ST[x.status] || [x.status || '—', 'b-gray']; return `<tr><td class="cb">${x.status === 'CREATED' ? `<input type="checkbox" data-ep="${i}">` : ''}</td><td>${fd(String(x.tarix || '').slice(0, 10))}</td><td>${esc(x.no || x.id)}</td><td>${esc(x.ay ? ayAdi(x.ay) : '')}</td><td class="n">${x.say || ''}</td><td class="n">${fmt(x.cem, 2)}</td><td class="n">${fmt(x.fee || 0, 2)}</td><td><span class="badge ${st[1]}">${esc(st[0])}</span></td><td>${w ? `<button class="btn sm" data-ex="${i}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : '');
   $('#page').appendChild(d);
   if ($('#ebk')) $('#ebk').onclick = async () => {
-    const C = $$('[data-es]:checked').map(c => rows.find(r => r.id === +c.dataset.es)), G = C.length ? C : rows;
+    const G = $$('[data-es]:checked').map(c => rows.find(r => r.id === +c.dataset.es)); if (!G.length) return;
     const L = G.map(r => ({ r, e: isci.find(z => z.id === r.emekdas_id) })).filter(x => x.e && x.e.hesab && net(x.r) > 0), yox = G.filter(r => net(r) > 0 && !(isci.find(z => z.id === r.emekdas_id) || {}).hesab);
     if (yox.length) return toast(`Bank hesabı yoxdur: ${yox.map(r => (isci.find(z => z.id === r.emekdas_id) || {}).ad || '—').join(', ')}. Hesabı yazın və ya seçimdən çıxarın.`, 8000);
     if (!L.length) return toast('Hesabı olan işçi yoxdur');
