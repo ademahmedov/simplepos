@@ -11,8 +11,9 @@
 Yalnız Python standart kitabxanası istifadə olunur.
 """
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
+KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.15'
+VERSIYA = '1.9.16'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -361,6 +362,63 @@ class BirbankWeb:
         """Köçürmələr hələ imza gözləyirmi (imzalanıbsa / rədd edilibsə siyahıdan çıxır)."""
         L = self.gozleyenler(); var = {str(x.get('id') or x.get('transferId')) for x in L}
         return {str(i): str(i) in var for i in ids}
+
+
+    # ---- Dövlət xidmətləri ödənişi (HÖP, bankın daxili "Dövlət Vergi Xidməti" xidməti) — büdcə ödənişləri
+    GPP_XIDMET = {'id': 363, 'ad': 'Dövlət Vergi Xidməti', 'kateqoriya': 'Dövlət'}
+
+    def _gpp(self, yol, body, ne):
+        return self._s('POST', '/w/gpp/paylogic/' + yol, body, ne=ne) or {}
+
+    def budce_yarat(self, voen, iban, kod, mebleg, xerite=None, log=None):
+        """Bankın HÖP xidmətində bir büdcə ödənişi yaradır (imzasız). Qaytarır: bankın cavabı (id, transferNo, chargeAmount…).
+        kod — büdcə təsnifat kodu (məs. 121111). Ödəniş növü bankın siyahısında bu kodu saxlayan bölmədən tapılır."""
+        kod = str(kod).strip(); iban = iban.replace(' ', '').upper(); xerite = xerite if xerite is not None else {}
+        X = self.GPP_XIDMET
+        s = self._gpp('start', {'locale': 'az-AZ', 'service': str(X['id']), 'validate': True}, 'HÖP ödənişinin başlanması'); S = s.get('session')
+        if not S: raise Xeta('Birbank: HÖP ödənişi başlamadı')
+        addim = [{'id1': {'title': 'VÖEN', 'value': voen}}]
+        r = self._gpp('action', {'action': 'next', 'session': S, 'fieldRequests': [{'code': 'id1', 'value': voen}]}, 'VÖEN-in yoxlanışı')
+        F = (r.get('fields') or [{}])[0]
+        if F.get('code') != 'select-pre-paid-type': raise Xeta(f"Birbank: {voen} VÖEN-i üzrə ödəniş növləri gəlmədi — {r.get('title') or r.get('code')}")
+        novler = [v['value'] for v in F.get('values') or []]
+        sira = ([xerite[kod]] if xerite.get(kod) in novler else []) + [n for n in novler if n != xerite.get(kod)]
+        secim = None
+        for nov in sira:
+            r2_ = self._gpp('action', {'action': 'next', 'session': S, 'fieldRequests': [{'code': 'select-pre-paid-type', 'value': nov}]}, 'ödəniş növü')
+            F2 = next((f for f in r2_.get('fields') or [] if f.get('code') == 'select-pre-paid'), None)
+            v = next((x['value'] for x in (F2 or {}).get('values') or [] if str(x.get('value') or '').startswith(kod)), None)
+            if v: secim = (nov, v, F.get('title') or 'Ödəniş növü', F2.get('title') or 'Təyinat'); break
+            self._gpp('action', {'action': 'prev', 'session': S, 'fieldRequests': None}, 'geri')
+        if not secim: raise Xeta(f'Birbank: {kod} kodu bankın HÖP siyahısında tapılmadı')
+        xerite[kod] = secim[0]
+        addim += [{'select-pre-paid-type': {'title': secim[2], 'value': secim[0]}}, {'select-pre-paid': {'title': secim[3], 'value': secim[1]}}]
+        r = self._gpp('action', {'action': 'next', 'session': S, 'fieldRequests': [{'code': 'select-pre-paid', 'value': secim[1]}]}, 'təyinat')
+        if (r.get('action') or {}).get('current') != 'SHOW_PAYMENT_ITEM': raise Xeta(f"Birbank: {kod} — ödəniş məlumatı gəlmədi ({r.get('title') or r.get('code')})")
+        v = self._gpp('validate', {'action': 'next', 'session': S, 'totalPurchaseSum': round(float(mebleg), 2), 'source': {'code': 'CURRENT_ACCOUNT', 'params': [{'code': 'IBAN', 'value': iban}]}}, 'məbləğin yoxlanışı')
+        if v.get('code') != 'SUCCESS_FINAL': raise Xeta(f"Birbank: {kod} — {v.get('title') or v.get('message') or v.get('code')}")
+        due = (v.get('payment') or {}).get('totalDueAmount') or {}
+        ad = (((v.get('customer') or {}).get('info') or [{}])[0]).get('value') or ''
+        no = self._s('GET', '/w/transfers/next-transfer-no', ne='köçürmə nömrəsi')
+        if isinstance(no, dict): no = no.get('transferNo') or no.get('number') or next(iter(no.values()), None)
+        sahe = [{'title': d['title'], 'name': k, 'value': d['value'], 'sequence': i + 1} for i, a in enumerate(addim) for k, d in a.items()]
+        t = self._s('POST', '/w/gpp/transfer', {'transferNo': no, 'amount': round(float(mebleg), 2), 'chargeAmount': float(due.get('feeSum') or 0),
+            'payer': {'sourceCode': 'CURRENT_ACCOUNT', 'iban': iban, 'accountNumber': iban[8:], 'cardUuid': None, 'customerName': ad},
+            'gppExtra': {'categoryName': X['kateqoriya'], 'serviceName': X['ad'], 'serviceId': X['id']}, 'fields': sahe}, ne='ödənişin yaradılması') or {}
+        t['_nov'], t['_teyinat'] = secim[0], secim[1]
+        return t
+
+    def gpp_siyahi(self, n=100):
+        j = self._s('GET', f'/w/gpp/transfer?sort=id%2Cdesc&size={n}', ne='HÖP ödənişləri')
+        return [x for x in _ilk_siyahi(j) if isinstance(x, dict)]
+
+    def gpp_imza_info(self, ids):
+        """HÖP ödənişlərini Asan İmza ilə imzaya hazırlayır: yoxlama kodu qaytarır. İmzanı sahibkar telefonda PIN2 ilə verir."""
+        return self._s('POST', '/w/gpp/sign/asan/info', {'ids': [int(i) for i in ids]}, ne='imzaya hazırlıq') or {}
+
+    def gpp_imza(self, ids, tid):
+        """Sahibkarın telefonuna PIN2 sorğusu gedir; o təsdiqləyənə (və ya rədd edənə) qədər gözləyir."""
+        return self._s('POST', '/w/gpp/sign/asan', {'ids': [int(i) for i in ids], 'transactionId': str(tid)}, ne='imza')
 
 
 # ---------------------------------------------------------------- e-taxes
@@ -905,7 +963,8 @@ class Icraci:
             if not self.f.yaz(t['id'], {'status': 'isleyir', 'parametr': p, 'mesaj': 'Köməkçi işə başladı'}, sert='gozleyir'): continue
             n += 1
             try:
-                if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
+                if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
+                if t['nov'] in ('bank_budce', 'bank_budce_imza'): self._bank_budce(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
@@ -926,6 +985,70 @@ class Icraci:
         G = [g for g in self.banklar() if (not muhit or g.get('muhit') == muhit) and (not voen or not g.get('voen') or g.get('voen') == voen)]
         if not G: raise Xeta('Köməkçidə ' + ({'test': 'test ', 'real': 'real '}.get(muhit, '')) + 'bank girişi yoxdur — köməkçi pəncərəsində "Bank girişləri" düyməsi ilə əlavə edin')
         return [Birbank(g, self.log) for g in G]
+
+    def _bw(self, t, tel, uid):
+        """Birbank veb-kabinet sessiyası (Asan İmza PIN1 ilə). Hər imzalayanın öz sessiyası saxlanılır."""
+        voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
+        if not hasattr(self, 'bwsess'): self.bwsess = {}
+        ks = f'{voen}:{uid or ""}'; w = self.bwsess.get(ks)
+        if not w or not w.canli():
+            if not tel or not uid: raise Xeta('Asan İmza nömrəsi və ID yoxdur — FACTS-da şirkətin Asan İmza məlumatını doldurun')
+            w = BirbankWeb(self.log)
+            def bildir(k):
+                self.kod_cb(k, voen)
+                self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'Birbank-a giriş: telefonda PIN1. Yoxlama kodu: {k}'})
+            try: w.daxil_ol(tel, uid, voen, kod_bildir=bildir, dayan=dayan)
+            finally: self.kod_cb(None, voen)
+            self.bwsess[ks] = w
+            self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'Daxil olundu'})
+            time.sleep(8)
+        return w
+
+    def _gpp_xerite(self):
+        if not hasattr(self, 'gppx'):
+            try: self.gppx = json.load(open(os.path.join(KONF_DIR, 'hop_kodlar.json'), encoding='utf-8'))
+            except Exception: self.gppx = {}
+        return self.gppx
+
+    def _bank_budce(self, t, p, tel, uid):
+        """Büdcə ödənişləri bankın daxili HÖP xidməti ilə: yaratma (imzasız) və ya imzaya göndərmə (PIN2 sahibkarda)."""
+        voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
+        w = self._bw(t, tel, uid)
+        if t['nov'] == 'bank_budce':
+            iban = str(p.get('iban') or '').replace(' ', '').upper()
+            if not iban: raise Xeta('Göndərənin hesabı seçilməyib')
+            X = self._gpp_xerite(); N = []; L = p.get('setirler') or []
+            for i, x in enumerate(L, 1):
+                if dayan(): break
+                self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda yaradılır {i}/{len(L)}: {x.get('kod')} · {float(x.get('mebleg') or 0):.2f}"})
+                try:
+                    r = w.budce_yarat(voen, iban, x['kod'], x['mebleg'], X)
+                    N.append({**x, 'ok': True, 'id': r.get('id'), 'no': r.get('transferNo'), 'fee': r.get('chargeAmount'), 'status': r.get('frontState'), 'nov': r.get('_nov'), 'teyinat': r.get('_teyinat'), 'iban': iban})
+                except Xeta as e:
+                    N.append({**x, 'ok': False, 'xeta': str(e)}); self.log(str(e))
+            try:
+                os.makedirs(KONF_DIR, exist_ok=True); json.dump(X, open(os.path.join(KONF_DIR, 'hop_kodlar.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            except Exception: pass
+            ok = sum(1 for x in N if x['ok'])
+            self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'odenisler': N},
+                                 'mesaj': (f'{ok} büdcə ödənişi bankda yaradıldı — imza gözləyir' + (f' · {len(N) - ok} alınmadı' if ok < len(N) else '')) if ok else (N[0]['xeta'] if N else 'Ödəniş yoxdur')})
+            return
+        ids = [int(i) for i in p.get('ids') or []]
+        if not ids: raise Xeta('Ödəniş seçilməyib')
+        info = w.gpp_imza_info(ids); tid = info.get('transactionId'); k = info.get('verificationCode') or ''
+        if not tid: raise Xeta('Birbank: imzaya hazırlıq alınmadı')
+        self.kod_cb(k, voen); self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'Telefonda PIN2. Yoxlama kodu: {k}'})
+        xeta = None
+        try: w.h.zaman = 200; w.gpp_imza(ids, tid)
+        except Xeta as e: xeta = str(e)
+        finally: w.h.zaman = 40; self.kod_cb(None, voen)
+        try: L = {str(x.get('id')): x for x in w.gpp_siyahi()}
+        except Xeta: L = {}
+        st = lambda y: (y or {}).get('state') or (y or {}).get('frontState')
+        S = [{'id': i, 'status': st(L.get(str(i))), 'no': (L.get(str(i)) or {}).get('transferNo')} for i in ids]
+        imz = sum(1 for x in S if x['status'] and x['status'] != 'CREATED')
+        self.f.yaz(t['id'], {'status': 'bitdi' if imz or not xeta else 'xeta', 'kod': None, 'netice': {'statuslar': S},
+                             'mesaj': f'{imz} ödəniş imzalandı' if imz else (xeta or 'İmza təsdiqlənmədi — ödəniş imza gözləyir')})
 
     def _bank_imza(self, t, p, tel, uid):
         voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
