@@ -3717,6 +3717,20 @@ function emekGun(x, ay, sonT, basT) {
   return { is, cem, tam: is >= cem, maas: cem ? r2(mA * Math.min(is, cem) / cem) : mA, aylik: mA };
 }
 const sT0 = d => d;
+// hesablanmamış ay üçün əmək haqqı sətirləri: işçilərin giriş/çıxış tarixi və maaş tarixçəsinə görə (Əmək haqqı səhifəsindəki "Hesabla" ilə eyni)
+function emekAyAvto(isc, f) {
+  const son = ayinSonu(f), il = +f.slice(0, 4);
+  return isc.filter(x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= f)).map(x => { const R = emekHesabla(emekGun(x, f).maas, il, x.esas_is);
+    return { ay: f, emekdas_id: x.id, hesablanan: emekGun(x, f).maas, gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v, avto: true }; });
+}
+// hesablanmış aylar + qalan aylar (ilk işə qəbuldan "son" ayınadək) avtomatik
+function emekHamisi(eh, isc, son) {
+  const var_ = new Set(eh.map(x => String(x.ay).slice(0, 7))), L = [...eh], bas = isc.map(x => x.ise_qebul).filter(Boolean).sort()[0];
+  if (!bas) return L;
+  const nAy = f => { const d = new Date(f + 'T00:00:00'); d.setMonth(d.getMonth() + 1); return iso(d).slice(0, 8) + '01'; };
+  for (let f = ayBasi(bas); f <= son; f = nAy(f)) { if (!var_.has(f.slice(0, 7))) L.push(...emekAyAvto(isc, f)); if (L.length > 50000) break; }
+  return L;
+}
 function emekHesabla(g, il, esas) {
   g = num(g); const R = {};
   if (il < 2026) R.gv = g <= 8000 ? 0 : 0.14 * (g - 8000);
@@ -4263,7 +4277,7 @@ async function mzMelumat(il) {
     // əmək haqqı: ay hesablanıbsa ondan, yoxdursa işçilərin giriş/çıxış tarixi və maaş tarixçəsinə görə
     const emekAy = f => { const L = eh.filter(x => String(x.ay).slice(0, 7) === f.slice(0, 7)); if (L.length) return L.reduce((t, x) => t + num(x.hesablanan) + num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren), 0);
       if (f > today()) return 0; const son = ayinSonu(f);
-      return isc.filter(x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= f)).reduce((t, x) => t + emekHesabla(emekGun(x, f).maas, +f.slice(0, 4), x.esas_is).xerc, 0); };
+      void son; return emekAyAvto(isc, f).reduce((t, x) => t + num(x.hesablanan) + num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren), 0); };
     // idxal malın dəyəri (manatla): invoys × gömrük məzənnəsi (yoxdursa gömrük dəyəri) + rüsum + yığımlar — mühasibat yazılışı ilə eyni (Dt 205)
     const idxDey = x => { const inv = num(x.mebleg_valyuta) > 0 ? r2(num(x.mebleg_valyuta) * (num(x.mezenne) || (String(x.valyuta).toUpperCase() === 'USD' ? (num(x.usd_mezenne) || 1.7) : 0))) : 0;
       return (inv || num(x.gomruk_deyeri)) + num(x.rusum) + num(x.diger); };
@@ -8299,8 +8313,9 @@ async function defterQur(b) {
       return; }
     const kv_ = x._xv || bVoen(x), mzv = x._val != null ? `${mz} (${fmt(x._val, 2)} valyuta)` : mz;
     if (x.nov === 'Mədaxil') y(x.tarix, pul, k, num(x.mebleg), mzv, 'Bank', kv_); else y(x.tarix, k, pul, r2(num(x.mebleg) - bx), mzv, 'Bank', kv_); });
-  // əmək haqqı (ayın sonu)
-  eh.forEach(x => { const t = ayinSonu(x.ay), ay = ayAdi(x.ay);
+  // əmək haqqı (ayın sonu): hesablanmış aylar + hesablanmamış aylar işçilərin tarixləri və maaşına görə
+  const isc_ = await all(() => sb.from('emekdaslar').select('*').order('id')).catch(() => []);
+  emekHamisi(eh, isc_, [ayBasi(b), ayBasi(today())].sort()[0]).forEach(x => { const t = ayinSonu(x.ay), ay = ayAdi(x.ay);
     y(t, '721.1', '533', num(x.hesablanan), `Əmək haqqı hesablanıb — ${ay}`, 'Əmək haqqı');
     y(t, '721.1', '522', num(x.dsmf_isveren) + num(x.issizlik_isveren) + num(x.tibbi_isveren), `İşəgötürənin sosial ayırmaları — ${ay}`, 'Əmək haqqı');
     y(t, '533', '521.2', num(x.gelir_vergisi), `Gəlir vergisi tutulub — ${ay}`, 'Əmək haqqı');
