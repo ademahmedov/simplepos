@@ -4038,7 +4038,7 @@ async function pageEmek(params, nav) {
   const ver = r => r2(num(r.dsmf_isveren) + num(r.issizlik_isveren) + num(r.tibbi_isveren));
   const sum = f => rows.reduce((a, r) => a + (typeof f === 'function' ? f(r) : num(r[f])), 0);
   $('#page').innerHTML = (rows.length && (sonT || basT) ? `<div class="banner b-amber-bg" style="margin-bottom:12px">Bu ay <b>${fd(basT || ay)} – ${fd(sonT || son)}</b> üzrə hesablanıb: ${isGunleri(basT || ay, sonT || son)} / ${isGunleri(ay, son)} iş günü.</div>` : '') + (rows.length ? `<div class="no-print" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><span id="esay" class="muted"></span><span style="flex:1"></span>
-      ${w ? `<label class="btn" style="cursor:pointer">${ico('down')}Hesablar Excel-dən<input type="file" id="ehx" accept=".xls,.xlsx" hidden></label>` : ''}<button class="btn" id="ebf">${ico('down')}Bank faylı (Excel)</button></div>
+      ${w ? `<label class="btn" style="cursor:pointer">${ico('down')}Hesablar Excel-dən<input type="file" id="ehx" accept=".xls,.xlsx" hidden></label>` : ''}<button class="btn" id="ebf">${ico('down')}Bank faylı (Excel)</button>${w ? '<button class="btn primary" id="ebk">Bankda yarat</button>' : ''}</div>
     <div class="tbl-wrap"><table class="t"><thead><tr><th class="cb no-print"><input type="checkbox" id="eall"></th><th>Əməkdaş</th><th class="n">Hesablanan</th><th class="n">Gəlir vergisi</th><th class="n">DSMF (işçi)</th><th class="n">İşsizlik (işçi)</th><th class="n">Tibbi (işçi)</th><th class="n">Ödəniləcək</th>
       <th class="n">DSMF (işəgötürən)</th><th class="n">İşsizlik (işəgötürən)</th><th class="n">Tibbi (işəgötürən)</th><th class="n">Cəm xərc</th><th>Ödənilib</th></tr></thead>
     <tbody>${rows.map(r => `<tr class="${w ? 'click' : ''}" data-e="${r.id}"><td class="cb no-print"><input type="checkbox" data-es="${r.id}"></td><td>${esc(ad(r.emekdas_id))}${(() => { const e = isci.find(z => z.id === r.emekdas_id); return e && !e.hesab ? '<span class="badge b-amber" style="margin-left:6px">hesab yoxdur</span>' : ''; })()}${(() => { const e = isci.find(z => z.id === r.emekdas_id); if (!e) return ''; const G = emekGun(e, ay, sonT, basT); return G.tam ? '' : `<div class="cell-sub">${G.is} / ${G.cem} iş günü · aylıq ${fmt(G.aylik, 2)}</div>`; })()}</td><td class="n">${fmt(r.hesablanan, 2)}</td><td class="n">${fmt(r.gelir_vergisi, 2)}</td><td class="n">${fmt(r.dsmf_isci, 2)}</td><td class="n">${fmt(r.issizlik_isci, 2)}</td><td class="n">${fmt(r.tibbi_isci, 2)}</td>
@@ -4058,6 +4058,53 @@ async function pageEmek(params, nav) {
       xlsxEndir(`${S.magaza.ad} - əmək haqqı - ${ayAdi(ay)}`, [{ ad: 'İşçi məlumatları', rows: [['Hesab nömrəsi', 'Soyad, Ad, Ata Adı', 'Məbləğ'], ...L.map(r => { const e = isci.find(z => z.id === r.emekdas_id); return [String(e.hesab), e.hesab_ad || String(e.ad || '').toLocaleUpperCase('az'), net(r)]; })] }]); };
   }
   if ($('#ehx')) $('#ehx').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await emekHesabIdxal(f, isci); };
+  if (rows.length) maasBankKart(rows, isci, net, ay, w);
+}
+const MAASB = { hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'maasb:%').order('acar'))).map(x => { try { return JSON.parse(x.deyer); } catch (_) { return null; } }).filter(Boolean),
+  yaz: async x => { await q(sb.from('ayarlar').delete().eq('acar', 'maasb:' + x.id)); await q(sb.from('ayarlar').insert({ acar: 'maasb:' + x.id, deyer: JSON.stringify(x) })); },
+  sil: async id => { await q(sb.from('ayarlar').delete().eq('acar', 'maasb:' + id)); } };
+const blobB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(b); });
+// əmək haqqı Kapital Bankın əmək haqqı layihəsi ilə: köməkçi paketi imzasız yaradır, imzanı sahibkar telefonda verir
+async function maasBankKart(rows, isci, net, ay, w) {
+  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id).in('nov', ['bank_maas', 'bank_maas_imza']).eq('idxal', false).order('id')).catch(() => []);
+  for (const t of (TT || []).filter(t => ['bitdi', 'xeta'].includes(t.status))) { const n = t.netice || {};
+    if (t.nov === 'bank_maas' && n.paket && n.paket.id) await MAASB.yaz({ ...n.paket, ay, status: 'CREATED', tarix: t.yaradilib || new Date().toISOString() }).catch(() => {});
+    if (t.nov === 'bank_maas_imza') { const H = new Map((await MAASB.hamisi()).map(x => [String(x.id), x])); for (const x of n.statuslar || []) { const o = H.get(String(x.id)); if (o) await MAASB.yaz({ ...o, status: x.status }); } }
+    await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {}); }
+  if ((TT || []).some(t => !['bitdi', 'xeta', 'legv'].includes(t.status))) { const h0 = location.hash, iv = setInterval(async () => { if (location.hash !== h0) return clearInterval(iv);
+    const r = await q(sb.from('vergi_tapsiriqlar').select('id,status').in('id', TT.map(t => t.id))).catch(() => null); if (r && r.every(t => ['bitdi', 'xeta', 'legv'].includes(t.status))) { clearInterval(iv); refresh(); } }, 5000); }
+  const BH = (await bankHesablari()).filter(h => h.aktiv !== false && /^AZ\d{2}AIIB/i.test(String(h.hesab_no || '').replace(/\s/g, '')) && (!h.valyuta || /AZN/i.test(h.valyuta)));
+  const AS = await vkAsanlar().catch(() => []), PL = (await MAASB.hamisi()).sort((a, b) => b.id - a.id), A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, '');
+  let secH = '', secA = ''; try { secH = localStorage.getItem('hop_hesab') || ''; secA = localStorage.getItem('bimza_asan') || ''; } catch (_) {}
+  const asSel = id => AS.length > 1 ? `<select class="in" id="${id}" style="width:auto">${AS.map(x => `<option value="${esc(x.id)}"${x.id === secA ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select>` : '';
+  const asan = id => { const sl = $('#' + id), x = sl ? AS.find(z => z.id === sl.value) : AS[0]; if (x) try { localStorage.setItem('bimza_asan', x.id); } catch (_) {} return x; };
+  const ST = { CREATED: ['İmza gözləyir', 'b-amber'], SIGNED: ['İmzalanıb', 'b-green'] };
+  const d = document.createElement('div'); d.className = 'no-print'; d.style.marginTop = '14px';
+  d.innerHTML = (w ? `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="flex:1">Bankda əmək haqqı</b>
+      <select class="in" id="ebh" style="width:auto">${BH.length ? BH.map(h => `<option value="${h.id}"${String(h.id) === secH ? ' selected' : ''}>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</option>`).join('') : '<option value="">Kapital Bank hesabı yoxdur</option>'}</select>${asSel('eas')}</div>` : '')
+    + (PL.length ? `<div class="card" style="margin-top:14px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0;flex:1">Bankda yaradılmış əmək haqqı paketləri</h3>${w ? `${asSel('epas')}<button class="btn primary" id="epok" disabled>Bankda təsdiqlə</button>` : ''}</div>
+      <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th class="cb"><input type="checkbox" id="epall"></th><th>Tarix</th><th>Paket</th><th>Ay</th><th class="n">İşçi</th><th class="n">Məbləğ</th><th class="n">Komissiya</th><th>Status</th><th></th></tr></thead>
+      <tbody>${PL.map((x, i) => { const st = ST[x.status] || [x.status || '—', 'b-gray']; return `<tr><td class="cb">${x.status === 'CREATED' ? `<input type="checkbox" data-ep="${i}">` : ''}</td><td>${fd(String(x.tarix || '').slice(0, 10))}</td><td>${esc(x.no || x.id)}</td><td>${esc(x.ay ? ayAdi(x.ay) : '')}</td><td class="n">${x.say || ''}</td><td class="n">${fmt(x.cem, 2)}</td><td class="n">${fmt(x.fee || 0, 2)}</td><td><span class="badge ${st[1]}">${esc(st[0])}</span></td><td>${w ? `<button class="btn sm" data-ex="${i}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>` : '');
+  $('#page').appendChild(d);
+  if ($('#ebk')) $('#ebk').onclick = async () => {
+    const C = $$('[data-es]:checked').map(c => rows.find(r => r.id === +c.dataset.es)), G = C.length ? C : rows;
+    const L = G.map(r => ({ r, e: isci.find(z => z.id === r.emekdas_id) })).filter(x => x.e && x.e.hesab && net(x.r) > 0), yox = G.filter(r => !L.some(x => x.r === r));
+    if (!L.length) return toast('Hesabı olan işçi yoxdur');
+    const h = BH.find(x => String(x.id) === ($('#ebh') || {}).value); if (!h) return toast('Kapital Bank hesabı seçin');
+    const x_ = asan('eas'); if (!x_) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
+    const cem = r2(L.reduce((t, x) => t + net(x.r), 0));
+    if (!await tesdiq(`${L.length} işçiyə ${fmt(cem, 2)} ₼ əmək haqqı paketi bankda imzasız yaradılsın?${yox.length ? `\n\nHesabı olmayanlar daxil edilmir: ${yox.map(r => (isci.find(z => z.id === r.emekdas_id) || {}).ad).join(', ')}` : ''}`)) return;
+    try { localStorage.setItem('hop_hesab', String(h.id)); } catch (_) {}
+    const fayl = await blobB64(xlsxYarat([{ ad: 'İşçi məlumatları', rows: [['Hesab nömrəsi', 'Soyad, Ad, Ata Adı', 'Məbləğ'], ...L.map(x => [String(x.e.hesab), x.e.hesab_ad || String(x.e.ad || '').toLocaleUpperCase('az'), net(x.r)])] }]));
+    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_maas', parametr: { iban: String(h.hesab_no).replace(/\s/g, '').toUpperCase(), fayl, cem, say: L.length, ay, tel: x_.tel, uid: x_.uid } }));
+      toast('Tapşırıq köməkçiyə göndərildi — telefonda PIN1 ilə Birbank-a girişi təsdiqləyin', 6000); refresh(); } catch (er) { fail(er); }
+  };
+  if ($('#epok')) { const sec = () => $$('[data-ep]:checked').map(c => PL[+c.dataset.ep]);
+    const say = () => { const G = sec(), c = r2(G.reduce((t, x) => t + num(x.cem), 0)); $('#epok').disabled = !G.length; $('#epok').textContent = G.length ? `Bankda təsdiqlə (${G.length} · ${fmt(c, 2)} ₼)` : 'Bankda təsdiqlə'; };
+    $$('[data-ep]').forEach(c => c.onchange = say); $('#epall').onchange = e => { $$('[data-ep]').forEach(c => { c.checked = e.target.checked; }); say(); };
+    $('#epok').onclick = async () => { const G = sec(); if (!G.length) return; const x_ = asan('epas'); if (!x_) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
+      try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'bank_maas_imza', parametr: { ids: G.map(x => x.id), tel: x_.tel, uid: x_.uid } })); toast('İmzaya göndərildi — telefonda PIN1, sonra PIN2', 6000); refresh(); } catch (er) { fail(er); } }; }
+  $$('[data-ex]').forEach(b => b.onclick = async () => { const x = PL[+b.dataset.ex]; if (!await tesdiq(`${x.no || x.id} FACTS siyahısından silinsin? Bankdakı paket qalır.`)) return; try { await MAASB.sil(x.id); refresh(); } catch (er) { fail(er); } });
 }
 // bankın əmək haqqı faylından (Hesab nömrəsi · Soyad, Ad, Ata Adı · Məbləğ) işçilərin maaş hesablarını doldur — ada görə tutuşdurulur
 async function emekHesabIdxal(f, isci) {
@@ -6933,7 +6980,7 @@ async function vergidenMallar(var_, tidVar) {
   };
 }
 // FACTS Köməkçinin arxa plandakı işləri: aşağı sol küncdə kiçik nişan (pəncərə bağlansa da iş görünür, bitəndə nəticə bir kliklə açılır)
-const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
+const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
 async function kmNisan() {
   clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
   let el = document.getElementById('km-nisan');

@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.16'
+VERSIYA = '1.9.17'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -419,6 +419,61 @@ class BirbankWeb:
     def gpp_imza(self, ids, tid):
         """Sahibkarın telefonuna PIN2 sorğusu gedir; o təsdiqləyənə (və ya rədd edənə) qədər gözləyir."""
         return self._s('POST', '/w/gpp/sign/asan', {'ids': [int(i) for i in ids], 'transactionId': str(tid)}, ne='imza')
+
+    # ---- Əmək haqqı layihəsi (kartlara mədaxil): bankın öz Excel faylı ilə paket yaradılır, imzanı sahibkar verir
+    def _multipart(self, yol, sahe, fayllar, ne):
+        sinir = '----FACTS' + os.urandom(8).hex(); g = b''
+        for ad, v in sahe.items():
+            g += f'--{sinir}\r\nContent-Disposition: form-data; name="{ad}"\r\n\r\n'.encode() + str(v).encode('utf-8') + b'\r\n'
+        for ad, (fad, b, tip) in fayllar.items():
+            g += f'--{sinir}\r\nContent-Disposition: form-data; name="{ad}"; filename="{fad}"\r\nContent-Type: {tip}\r\n\r\n'.encode('utf-8') + b + b'\r\n'
+        g += f'--{sinir}--\r\n'.encode()
+        h = {'User-Agent': UA, 'Accept': 'application/json, text/plain, */*', 'Content-Type': f'multipart/form-data; boundary={sinir}', **self._bh()}
+        try:
+            r = self.h.op.open(urllib.request.Request(self.h.baza + yol, data=g, headers=h, method='POST'), timeout=120); kod = r.status; b = r.read()
+        except urllib.error.HTTPError as e: kod = e.code; b = e.read()
+        except (urllib.error.URLError, OSError) as e: raise Xeta(f'İnternet bağlantısı alınmadı: {e}')
+        try: j = json.loads(b.decode('utf-8')) if b else None
+        except Exception: j = None
+        if kod == 401: self.token = None; raise Xeta('Birbank: sessiya bitib — yenidən cəhd edin')
+        if kod >= 400:
+            x = (j or {}).get('errors') if isinstance(j, dict) else None
+            raise Xeta(f"Birbank: {ne} alınmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}" + (f' ({x})' if x else '') + f' [HTTP {kod}]')
+        return j
+
+    def maas_paketleri(self):
+        return [x for x in _ilk_siyahi(self._s('GET', '/w/salary/cards/auth?batchType=1&page=0&size=50', ne='imza gözləyən əmək haqqı paketləri')) if isinstance(x, dict)]
+
+    def maas_yarat(self, iban, fayl, cem, teyinat='1'):
+        """Kartlara mədaxil paketi (imzasız). fayl — bankın formatında xlsx (Hesab nömrəsi · Soyad, Ad, Ata Adı · Məbləğ)."""
+        iban = iban.replace(' ', '').upper(); cem = round(float(cem), 2)
+        O = [o for o in (self._s('GET', '/w/salary/cards/customer-organizations', ne='təşkilat kodu') or []) if isinstance(o, dict)]
+        if not O: raise Xeta('Birbank: əmək haqqı layihəsi üzrə təşkilat kodu yoxdur')
+        org = next((o for o in O if o.get('main') == 'Y'), O[0])
+        no = self._s('GET', '/w/salary/cards/common/document-number', ne='sənəd nömrəsi')
+        ad = 'KM' + str(no if not isinstance(no, dict) else next(iter(no.values()), ''))
+        kom = self._s('GET', f'/w/salary/batch-charge-amount?amount={cem}&account={urllib.parse.quote(iban)}&purpose={teyinat}', ne='komissiya') or {}
+        dto = {'purpose': str(teyinat), 'accountNo': iban, 'salaryName': ad, 'companyCode': org.get('orgCode'), 'amount': cem, 'commission': float(kom.get('chargeAmount') or 0)}
+        evvel = {x.get('batchId') for x in self.maas_paketleri()}
+        self._multipart('/w/salary/cards/income-by-file', {'incomeFileRequestDto': json.dumps(dto, ensure_ascii=False)},
+                        {'salaryFileName': ('emek_haqqi.xlsx', fayl, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}, 'əmək haqqı paketi')
+        for _ in range(6):
+            yeni = [x for x in self.maas_paketleri() if x.get('batchId') not in evvel]
+            p = next((x for x in yeni if x.get('custBatchNo') == ad), yeni[0] if yeni else None)
+            if p: return {**p, 'commission': dto['commission']}
+            time.sleep(2)
+        return {'custBatchNo': ad, 'fullAmount': cem, 'commission': dto['commission']}
+
+    def maas_imza(self, ids):
+        """Sahibkarın telefonuna PIN2 sorğusu. Qaytarır: bankın cavab kodu (SUCCESS / NOT_ENOUGH_BALANCE / …)."""
+        ids = [int(i) for i in ids]
+        j = self._s('POST', '/w/salary/cards/batch-sign-info', {'operationIdList': ids, 'isCardIncome': True}, ne='imzaya hazırlıq') or {}
+        c = (j.get('response') or {})
+        if c.get('code') not in (None, 'SUCCESS'): raise Xeta(f"Birbank: {c.get('message') or c.get('code')}" + (' — balansda kifayət qədər məbləğ yoxdur' if c.get('code') == 'NOT_ENOUGH_BALANCE' else ''))
+        return j
+
+    def maas_imza_tesdiq(self, ids, tid):
+        return self._s('POST', '/w/salary/cards/asan-auth', {'operationIdList': [int(i) for i in ids], 'transactionId': tid}, ne='imza')
 
 
 # ---------------------------------------------------------------- e-taxes
@@ -964,7 +1019,8 @@ class Icraci:
             n += 1
             try:
                 if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
-                if t['nov'] in ('bank_budce', 'bank_budce_imza'): self._bank_budce(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
+                if t['nov'] in ('bank_budce', 'bank_budce_imza'): self._bank_budce(t, p, tel, uid); continue
+                if t['nov'] in ('bank_maas', 'bank_maas_imza'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
@@ -1049,6 +1105,36 @@ class Icraci:
         imz = sum(1 for x in S if x['status'] and x['status'] != 'CREATED')
         self.f.yaz(t['id'], {'status': 'bitdi' if imz or not xeta else 'xeta', 'kod': None, 'netice': {'statuslar': S},
                              'mesaj': f'{imz} ödəniş imzalandı' if imz else (xeta or 'İmza təsdiqlənmədi — ödəniş imza gözləyir')})
+
+    def _bank_maas(self, t, p, tel, uid):
+        """Əmək haqqı: Kapital Bank əmək haqqı layihəsində kartlara mədaxil paketi (imzasız) və ya onun imzası (PIN2 sahibkarda)."""
+        voen = re.sub(r'\D', '', str(t['voen'] or ''))
+        w = self._bw(t, tel, uid)
+        if t['nov'] == 'bank_maas':
+            iban = str(p.get('iban') or '').replace(' ', '').upper()
+            if not iban: raise Xeta('Göndərənin hesabı seçilməyib')
+            fayl = base64.b64decode(p.get('fayl') or '')
+            if not fayl: raise Xeta('Əmək haqqı faylı yoxdur')
+            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"Bankda əmək haqqı paketi yaradılır: {p.get('say')} işçi · {float(p.get('cem') or 0):.2f}"})
+            r = w.maas_yarat(iban, fayl, p.get('cem') or 0)
+            self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'paket': {'id': r.get('batchId'), 'no': r.get('custBatchNo'), 'say': r.get('batchEntryCount') or p.get('say'), 'cem': r.get('fullAmount') or p.get('cem'), 'fee': r.get('commission'), 'iban': iban}},
+                                 'mesaj': f"Əmək haqqı paketi bankda yaradıldı ({r.get('custBatchNo') or ''}) — imza gözləyir"})
+            return
+        ids = [int(i) for i in p.get('ids') or []]
+        if not ids: raise Xeta('Paket seçilməyib')
+        info = w.maas_imza(ids); tid = info.get('transactionId'); k = info.get('verificationCode') or ''
+        if not tid: raise Xeta('Birbank: imzaya hazırlıq alınmadı')
+        self.kod_cb(k, voen); self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'Telefonda PIN2. Yoxlama kodu: {k}'})
+        xeta = None
+        try: w.h.zaman = 200; w.maas_imza_tesdiq(ids, tid)
+        except Xeta as e: xeta = str(e)
+        finally: w.h.zaman = 40; self.kod_cb(None, voen)
+        try: qalan = {x.get('batchId') for x in w.maas_paketleri()}
+        except Xeta: qalan = set(ids)
+        S = [{'id': i, 'status': 'CREATED' if i in qalan else 'SIGNED'} for i in ids]
+        imz = sum(1 for x in S if x['status'] == 'SIGNED')
+        self.f.yaz(t['id'], {'status': 'bitdi' if imz or not xeta else 'xeta', 'kod': None, 'netice': {'statuslar': S},
+                             'mesaj': f'{imz} əmək haqqı paketi imzalandı' if imz else (xeta or 'İmza təsdiqlənmədi — paket imza gözləyir')})
 
     def _bank_imza(self, t, p, tel, uid):
         voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
