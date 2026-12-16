@@ -3913,7 +3913,7 @@ async function pageEmekOdenis(params) {
   // hər ay üçün hesablama, sonra cəm
   const isci = await all(() => sb.from('emekdaslar').select('*').order('ad'));
   const KEYS = ['gelir_vergisi', 'dsmf_isci', 'issizlik_isci', 'tibbi_isci', 'dsmf_isveren', 'issizlik_isveren', 'tibbi_isveren'];
-  const M = {}; let iscSay = 0, avto = false, saxli = false; const ayliq = [];
+  const M = {}; let iscSay = 0, avto = false, saxli = false; const ayliq = [], NET = new Map();
   // ödəniləcək ƏDV: (göndərilən qaimələrin ƏDV-si + kassa satışının ƏDV-si) × təyin edilmiş faiz
   const eA = dA, eB = dB;
   const EG = sadeMi(A) ? [] : await all(() => sb.from('qaimeler').select('tarix,edv,status,qaytarma').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', eA).lte('tarix', eB).order('id')).then(L => L.filter(x => !LEGV_RE.test(x.status || '')));
@@ -3924,9 +3924,10 @@ async function pageEmekOdenis(params) {
     let eh = bT || sT ? [] : await all(() => sb.from('emek_haqqi').select('*').eq('ay', a).order('id'));
     if (eh.length) saxli = true;
     if (!eh.length) {
-      eh = isci.filter(x => (!x.ise_qebul || x.ise_qebul <= (sT || son)) && (!x.cixis || x.cixis >= (bT || a))).map(x => { const R = emekHesabla(emekGun(x, a, sT, bT).maas, ilA, x.esas_is); return { gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
+      eh = isci.filter(x => (!x.ise_qebul || x.ise_qebul <= (sT || son)) && (!x.cixis || x.cixis >= (bT || a))).map(x => { const R = emekHesabla(emekGun(x, a, sT, bT).maas, ilA, x.esas_is); return { emekdas_id: x.id, hesablanan: emekGun(x, a, sT, bT).maas, gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
       if (eh.length) avto = true;
     }
+    eh.forEach(r => { const o = NET.get(r.emekdas_id) || { id: r.emekdas_id, h: 0, t: 0, od: true }; o.h += num(r.hesablanan); o.t += num(r.gelir_vergisi) + num(r.dsmf_isci) + num(r.issizlik_isci) + num(r.tibbi_isci); o.od = o.od && !!r.odenilib; NET.set(r.emekdas_id, o); });
     const m = {}; KEYS.forEach(k => m[k] = r2(eh.reduce((t, r) => t + num(r[k]), 0)));
     const me = MIN_EMEK[ilA] || 400, satis = num(A['mdss_gelir_' + a.slice(0, 7)]), azad = num(A['satis_azad_' + a.slice(0, 7)]), rent = edvRent(A);
     if (fs) { m.sah_its = r2(me * 0.04); /* natamam ayda da tam məbləğ */ m.sah_mdss = ilA >= 2026 ? sahibkarMdss(satis + azad, ilA) : 0; }
@@ -3953,6 +3954,11 @@ async function pageEmekOdenis(params) {
     <div class="od-xul"><table><tbody>${qrup.map(([q_, t]) => `<tr><td>${t}</td><td class="n">${fmt(C(q_), 2)} ₼</td></tr>`).join('')}
       <tr class="cem"><td>Cəmi ödəniləcək <span class="muted" style="font-weight:400;font-size:12.5px">(${eh.length} işçi${fs ? ' + sahibkar' : ''})</span></td><td class="n">${fmt(CEM, 2)} ₼</td></tr></tbody></table></div>
     <ul class="od-qeyd" style="margin:10px 0 0;padding-left:18px;font-size:12.5px;line-height:1.7">${qeyd.split(/(?<=\.)\s+(?=[A-ZƏÜÖĞIİŞÇ"])/).filter(Boolean).map(t => `<li>${t}</li>`).join('')}</ul>
+    ${NET.size ? (() => { const NL = [...NET.values()].map(o => ({ ...o, ad: (isci.find(x => x.id === o.id) || {}).ad || '—', h: r2(o.h), t: r2(o.t), n: r2(o.h - o.t) })).sort((a, b) => a.ad.localeCompare(b.ad, 'az'));
+      return `<h3 style="margin:18px 0 8px">Əmək haqqı — işçilərə ödəniləcək</h3><div class="tbl-wrap"><table class="t" data-flt="0" style="table-layout:fixed"><colgroup><col style="width:48px"><col><col style="width:140px"><col style="width:140px"><col style="width:140px">${saxli ? '<col style="width:110px">' : ''}</colgroup>
+        <thead><tr><th>№</th><th>Əməkdaş</th><th class="n">Hesablanan</th><th class="n">Tutulmalar</th><th class="n">Ödəniləcək</th>${saxli ? '<th>Ödənilib</th>' : ''}</tr></thead>
+        <tbody>${NL.map((o, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(o.ad)}</td><td class="n">${fmt(o.h, 2)}</td><td class="n">${fmt(o.t, 2)}</td><td class="n"><b>${fmt(o.n, 2)}</b></td>${saxli ? `<td>${o.od ? '<span class="badge b-green">Bəli</span>' : '<span class="badge b-gray">Xeyr</span>'}</td>` : ''}</tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td>${NL.length} işçi</td><td class="n">${fmt(NL.reduce((t, o) => t + o.h, 0), 2)}</td><td class="n">${fmt(NL.reduce((t, o) => t + o.t, 0), 2)}</td><td class="n sabit">${fmt(NL.reduce((t, o) => t + o.n, 0), 2)}</td>${saxli ? '<td></td>' : ''}</tr></tfoot></table></div>`; })() : ''}
     <p class="muted no-print" style="font-size:12.5px">Mənbə: <a href="#/emek">Əmək haqqı</a>, <a href="#/msatis">Aylıq satış</a> və <a href="#/ayarlar?t=vergi">Ayarlar → Vergi və ödənişlər</a>.</p>`;
   if (aylar.length > 1) $('#page').insertAdjacentHTML('beforeend', `<details class="no-print" style="margin-top:6px"><summary class="muted" style="cursor:pointer;font-size:13px">Aylar üzrə bölgü</summary><div class="tbl-wrap" style="margin-top:8px"><table class="t" data-flt="0"><thead><tr><th>Təyinatı</th>${aylar.map(a => `<th class="n">${esc(ayAdi(a))}</th>`).join('')}<th class="n">Cəmi</th></tr></thead><tbody>${K.filter(x => M[x.k] > 0).map(x => `<tr><td>${esc(x.ad)} <span class="muted">${x.kod}</span></td>${ayliq.map(([, m]) => `<td class="n">${fmt(m[x.k] || 0, 2)}</td>`).join('')}<td class="n"><b>${fmt(M[x.k], 2)}</b></td></tr>`).join('')}</tbody></table></div></details>`);
   if (canWrite()) budceBankKart(K.filter(x => M[x.k] > 0.004 && /^\d+$/.test(String(x.kod))).map(x => ({ ...x, mebleg: M[x.k] })), dovrYazi, A);
