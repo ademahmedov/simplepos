@@ -4065,10 +4065,10 @@ async function emekHesabIdxal(f, isci) {
   const h = R.findIndex(r => r.some(c => /hesab/i.test(String(c))) && r.some(c => /ad/i.test(String(c)))); if (h < 0) return toast('Faylda "Hesab nömrəsi" və ad sütunu yoxdur');
   const H = R[h].map(c => azLow(String(c).trim())), ch = H.findIndex(c => /hesab/.test(c)), ca = H.findIndex(c => /ad/.test(c) && !/hesab/.test(c));
   const nrm = t => azLow(String(t || '')).replace(/[^a-zəüöğıiışç ]/g, ' ').replace(/\b(oğlu|qızı|oglu|qizi)\b/g, ' ').replace(/\s+/g, ' ').trim();
-  const M = new Map(isci.map(x => [nrm(x.ad), x])), tap = [], yox = [];
+  const tap = [], yox = [];
   R.slice(h + 1).forEach(r => { const hs = String(r[ch] || '').replace(/\s/g, '').toUpperCase(); if (!/^[0-9A-Z]{10,28}$/.test(hs)) return;
-    const n = nrm(r[ca]), x = M.get(n) || (() => { const b = n.split(' '); if (b.length < 2) return null; const ac = t => { const k = t.split(' '); return [k[0], k[1]].sort().join(' ') + '|' + (k[2] || ''); };
-      const T3 = isci.filter(z => ac(nrm(z.ad)) === ac(n)); if (T3.length === 1) return T3[0]; const T = isci.filter(z => { const a = new Set(nrm(z.ad).split(' ')); return a.has(b[0]) && a.has(b[1]); }); return T.length === 1 ? T[0] : null; })();
+    const n = nrm(r[ca]), x = (() => { const b = n.split(' '); if (b.length < 3) return null; const ac = t => { const k = t.split(' '); return k.length < 3 ? null : [k[0], k[1]].sort().join(' ') + '|' + k[2]; };
+      const T3 = isci.filter(z => ac(nrm(z.ad)) === ac(n)); return T3.length === 1 ? T3[0] : null; })();
     if (x) tap.push([x, hs, String(r[ca] || '').trim()]); else yox.push(String(r[ca] || hs)); });
   const dey = tap.filter(([x, hs, a]) => x.hesab !== hs || (x.hesab_ad || '') !== a);
   if (!dey.length && !yox.length) return toast('Bütün hesablar artıq yazılıb');
