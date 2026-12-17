@@ -6037,14 +6037,21 @@ ${dovrHtml(ay, son)}
       <div style="font-size:14px;font-weight:600;margin-top:4px">${hesab} — ${dovrYazi}</div></div>
     <div class="ced-ust no-print"><div class="seg" id="kf">${[['hamisi', 'Hamısı'], ['borc', 'Yalnız borcu qalanlar']].map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('')}</div>
       <span class="muted" style="font-size:13px">${L.length} kontragent</span></div>
-    ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>№</th><th>Kod</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əvvələ qalıq</th><th class="n">${xar ? 'Bəyannamələr' : ist === 'gelen' ? 'Gələn qaimələr' : 'Göndərilən qaimələr'}</th>${varQay ? '<th class="n">Digər</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Yekun borc</th>${xar ? '<th class="n">≈ USD</th>' : ''}</tr></thead>
-      <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="nw">${esc(KOD.get(o.voen) || '')}</td><td class="muted">${String(o.voen).startsWith('X:') ? 'xarici' : esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td>${xar ? `<td class="n">${v(r2(o.son / 1.7))}</td>` : ''}</tr>`).join('')}</tbody>
-      <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td>${xar ? `<td class="n">${fmt(r2(S_('son') / 1.7), 2)}</td>` : ''}</tr></tfoot></table></div>
+    ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>№</th><th>Kod</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əvvələ qalıq</th><th class="n">${xar ? 'Bəyannamələr' : ist === 'gelen' ? 'Gələn qaimələr' : 'Göndərilən qaimələr'}</th>${varQay ? '<th class="n">Digər</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Yekun borc</th>${xar ? '<th class="n">≈ USD</th>' : ''}${canWrite() ? '<th class="no-print"></th>' : ''}</tr></thead>
+      <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="nw">${esc(KOD.get(o.voen) || '')}</td><td class="muted">${String(o.voen).startsWith('X:') ? 'xarici' : esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td>${xar ? `<td class="n">${v(r2(o.son / 1.7))}</td>` : ''}${canWrite() ? `<td class="no-print">${Math.abs(o.son) > 0.004 && o.voen !== '—' ? `<button class="btn sm" data-ksil="${i}">Qalığı sil</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td>${xar ? `<td class="n">${fmt(r2(S_('son') / 1.7), 2)}</td>` : ''}${canWrite() ? '<td class="no-print"></td>' : ''}</tr></tfoot></table></div>
 `
       : `<div class="card empty">${xar ? 'Xarici təchizatçı yoxdur — gömrük bəyannamələri və valyuta hesabının çıxarışı yüklənəndə burada görünəcək.' : ist === 'gelen' ? 'Gələn qaimə yoxdur — Qaimələr bölməsində "Import: gələn" ilə yükləyin.' : 'Göndərilən qaimə yoxdur.'}</div>`}`;
   $$('#kf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
   // sətrə klik: həmin kontragentin uçotdakı bütün yazılışları (Mühasibat uçotu → Hesab yoxla)
   $$('[data-kv]').forEach(tr => tr.onclick = () => { location.hash = `#/muhuc?t=hy&h=${hk_}&kv=${encodeURIComponent(tr.dataset.kv)}&a=${ay}&b=${son}`; });
+  // qalığın silinməsi: alıcının avansı / bizim kreditor borcumuz — gəlirə (611); ümidsiz debitor borcu / təchizatçıya verilmiş avans — xərcə (731)
+  $$('[data-ksil]').forEach(bt => bt.onclick = async ev => { ev.stopPropagation(); const o = L[+bt.dataset.ksil], m = Math.abs(o.son), t = [son, today()].sort()[0], ad = qisaAd(o.ad) || o.voen;
+    const gelir = hk_ === '211' ? o.son < 0 : o.son > 0;
+    const [dt, kt, mz] = hk_ === '211' ? (gelir ? ['211', '611', `Alıcının avansının gəlirə silinməsi — ${ad}`] : ['731', '211', `Ümidsiz debitor borcunun silinməsi — ${ad}`])
+      : (gelir ? ['531', '611', `Kreditor borcunun gəlirə silinməsi — ${ad}`] : ['731', '531', `Təchizatçıya verilmiş avansın xərcə silinməsi — ${ad}`]);
+    if (!await tesdiq(`${ad}: ${fmt(m, 2)} ₼ ${fd(t)} tarixi ilə silinsin? Yazılış: Dt ${dt} — Kt ${kt} (${gelir ? 'sair gəlir' : 'sair xərc'}).`, { ok: 'Bəli, sil', danger: false })) return;
+    try { await MXDB.yaz(Date.now(), { t, dt, kt, m: r2(m), mz, v: o.voen, vad: ad }); S.cache = {}; toast('Qalıq silindi'); refresh(); } catch (er) { fail(er); } });
 }
 /* ---------- Qarşılıqlı hesablaşmaların üzləşdirilməsi aktı ----------
    Bizim tərəfdən: Debet — kontragentin bizə borcunu artırır (göndərilən qaimə, ona etdiyimiz ödəniş),
@@ -8475,7 +8482,7 @@ async function defterQur(b) {
       y(`${il}-12-31`, '721.3', ak, h.amort, `${v.ad} — amortizasiya ${il}`, 'Əsas vəsaitlər'); yig += h.amort;
       if (v.cixis && +v.cixis.slice(0, 4) === il) { y(v.cixis, ak, dk, yig, `${v.ad} — silinmə (amortizasiya)`, 'Əsas vəsaitlər'); y(v.cixis, '731', dk, h.cixan, `${v.ad} — çıxan vəsaitin qalıq dəyəri`, 'Əsas vəsaitlər'); break; } } });
   // əl ilə yazılışlar
-  MX.forEach(x => y(x.t, x.dt, x.kt, num(x.m), x.mz || 'Əl ilə yazılış', 'Əl ilə'));
+  MX.forEach(x => y(x.t, x.dt, x.kt, num(x.m), x.mz || 'Əl ilə yazılış', 'Əl ilə', x.v || ''));
   // kontragentlərdə qalan qəpik fərqləri (≤ 0,25 ₼, ƏDV yuvarlaqlaşdırması) — son əməliyyat tarixində bağlanır
   { const B_ = new Map(); Y.forEach(e => ['531', '211'].forEach(h => { const u = k => String(k) === h || String(k).startsWith(h + '.'), d = u(e.dt), k = u(e.kt); if (d === k || !e.v) return;
       const key = h + '|' + e.v, o = B_.get(key) || { h, v: e.v, s: 0, t: '' }; o.s = r2(o.s + (d ? e.m : -e.m)); if (e.t >= o.t) { o.t = e.t; o.mn = e.mn; } B_.set(key, o); }));
@@ -8664,8 +8671,8 @@ async function pageMuhuc(params) {
   } else {
     const MX = (await MXDB.hamisi()).sort((p, q_) => p.t < q_.t ? -1 : 1), w = canWrite();
     $('#page').innerHTML = `${w ? `<button class="btn primary" id="mxyeni" style="margin-bottom:12px">${ico('plus')}Yeni yazılış</button>` : ''}
-      ${MX.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Debet</th><th>Kredit</th><th class="n">Məbləğ</th><th>Məzmun</th></tr></thead><tbody>${MX.map((x, i) => `<tr class="click" data-mx="${i}"><td>${fd(x.t)}</td><td title="${esc(hpAd(x.dt))}">${esc(x.dt)}</td><td title="${esc(hpAd(x.kt))}">${esc(x.kt)}</td><td class="n">${fmt(x.m, 2)}</td><td>${esc(x.mz || '')}</td></tr>`).join('')}</tbody></table></div>`
-        : '<div class="card empty">Əl ilə yazılış yoxdur. Burada nizamnamə kapitalını, proqramdan əvvəlki qalıqları, mənfəət vergisini və digər düzəlişləri daxil edə bilərsiniz.</div>'}`;
+      ${MX.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Debet</th><th>Kredit</th><th class="n">Məbləğ</th><th>Kontragent</th><th>Məzmun</th></tr></thead><tbody>${MX.map((x, i) => `<tr class="click" data-mx="${i}"><td>${fd(x.t)}</td><td title="${esc(hpAd(x.dt))}">${esc(x.dt)}</td><td title="${esc(hpAd(x.kt))}">${esc(x.kt)}</td><td class="n">${fmt(x.m, 2)}</td><td>${esc(x.vad || x.v || '')}</td><td>${esc(x.mz || '')}</td></tr>`).join('')}</tbody></table></div>`
+        : '<div class="card empty">Əl ilə yazılış yoxdur</div>'}`;
     if ($('#mxyeni')) $('#mxyeni').onclick = () => mxForm(null);
     $$('[data-mx]').forEach(tr => tr.onclick = () => mxForm(MX[+tr.dataset.mx]));
   }
@@ -8685,13 +8692,20 @@ function mxForm(x, ilk) {
   const m = modal(x ? 'Yazılış' : 'Yeni yazılış', `<form id="mxf"><div class="row2"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${esc(o.t)}" required></div>
       <div class="field"><label class="f">Məbləğ, ₼</label><input class="in" type="number" step="0.01" min="0.01" name="m" value="${esc(o.m || '')}" required></div></div>
     <div class="field"><label class="f">Debet</label>${sec('dt', o.dt || '343')}</div><div class="field"><label class="f">Kredit</label>${sec('kt', o.kt || '301')}</div>
+    <div class="field"><label class="f">Kontragent</label><input class="in" name="kv" list="mxkdl" autocomplete="off" value="${esc(o.v ? (o.vad ? o.vad + ' · ' : '') + o.v : '')}" placeholder="VÖEN və ya ad (211, 531, 538 hesabları üçün)"><datalist id="mxkdl"></datalist></div>
     <div class="field"><label class="f">Məzmun</label><input class="in" name="mz" value="${esc(o.mz || '')}" placeholder="məs. Nizamnamə kapitalı formalaşdırılıb"></div></form>
     ${hpDlHtml()}<p class="muted" style="font-size:12.5px">Hesabı kodu və ya adı ilə axtarın. Nümunələr: nizamnamə kapitalı — Dt 223 Kt 301; mənfəət vergisi — Dt 901 Kt 521; proqramdan əvvəlki bank krediti — Dt 343 Kt 501.</p>`,
     `${x && w ? '<button class="btn danger" id="mxsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="mxok">Yadda saxla</button>' : ''}`);
-  const f = $('#mxf', m);
-  if ($('#mxok', m)) $('#mxok', m).onclick = async () => { if (!f.reportValidity()) return; const dt = hpOxu(f.dt), kt = hpOxu(f.kt);
+  const f = $('#mxf', m), KL = new Map();
+  Promise.all([all(() => sb.from('kontragentler').select('voen,ad').order('id')).catch(() => []), all(() => sb.from('qaimeler').select('voen,kontragent').order('id')).catch(() => [])]).then(([k_, q__]) => {
+    q__.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (v && !KL.has(v)) KL.set(v, x.kontragent || ''); }); k_.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (v) KL.set(v, x.ad || KL.get(v) || ''); });
+    const dl = $('#mxkdl', m); if (dl) dl.innerHTML = [...KL.entries()].map(([v, ad]) => `<option value="${esc((ad ? qisaAd(ad) + ' · ' : '') + v)}"></option>`).join(''); });
+  const kvOxu = () => { const t = (f.kv.value || '').trim(); if (!t) return { v: '' }; const x = /X:[^·]+$/.exec(t), d = /(\d{7,10})\s*$/.exec(t) || /^(\d{7,10})\b/.exec(t);
+    const v = x ? x[0].trim() : d ? d[1] : ''; return v ? { v, vad: KL.get(v) ? qisaAd(KL.get(v)) : (o.v === v ? o.vad : '') } : null; };
+  if ($('#mxok', m)) $('#mxok', m).onclick = async () => { if (!f.reportValidity()) return; const dt = hpOxu(f.dt), kt = hpOxu(f.kt), K_ = kvOxu();
+    if (!K_) return toast('Kontragenti siyahıdan seçin (VÖEN ilə)');
     if (!dt || !kt) return toast(`${!dt ? 'Debet' : 'Kredit'} hesabı tapılmadı — siyahıdan seçin`); if (dt === kt) return toast('Debet və kredit eyni hesab ola bilməz');
-    try { await MXDB.yaz(x ? x.id : Date.now(), { t: f.t.value, dt, kt, m: r2(f.m.value), mz: f.mz.value.trim() }); closeModal(); toast(ilk ? 'Yazılış verildi — qalıq bağlandı' : 'Yadda saxlanıldı'); route(); } catch (e) { fail(e); } };
+    try { await MXDB.yaz(x ? x.id : Date.now(), { t: f.t.value, dt, kt, m: r2(f.m.value), mz: f.mz.value.trim(), ...(K_.v ? { v: K_.v, vad: K_.vad || '' } : {}) }); closeModal(); S.cache = {}; toast(ilk ? 'Yazılış verildi — qalıq bağlandı' : 'Yadda saxlanıldı'); route(); } catch (e) { fail(e); } };
   if ($('#mxsil', m)) $('#mxsil', m).onclick = async () => { if (!await tesdiq('Bu yazılış silinsin?')) return; try { await MXDB.sil(x.id); closeModal(); route(); } catch (e) { fail(e); } };
 }
 // kontragentlər üzrə uçot saldosu (531 / 211) və son 30 gündə yaranan borc — panel və xəbərdarlıqlar üçün (keşlənir)
