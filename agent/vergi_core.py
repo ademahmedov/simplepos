@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.20'
+VERSIYA = '1.9.21'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -84,6 +84,8 @@ def mesaj_cixar(j, ehtiyat='naməlum xəta'):
     if isinstance(j, dict):
         m = j.get('message') or (j.get('error') if isinstance(j.get('error'), (str, dict)) else None)
         if isinstance(m, dict): m = m.get('az') or m.get('en') or next(iter(m.values()), None)
+        E = [str(e.get('message')) for e in (j.get('errors') or []) if isinstance(e, dict) and e.get('message')]
+        if m and E: return f"{m} ({'; '.join(E)})"
         if m: return str(m)
     return ehtiyat
 
@@ -413,11 +415,11 @@ class BirbankWeb:
         return [x for x in (j.get('accounts') if isinstance(j, dict) else j) or [] if isinstance(x, dict)]
 
     def cixaris(self, iban, a, b):
-        """Hesabın çıxarışı (a, b — YYYY-MM-DD): hər əməliyyat qarşı tərəfin adı, VÖEN-i və IBAN-ı ilə. Ay-ay oxunur."""
+        """Hesabın çıxarışı (a, b — YYYY-MM-DD): hər əməliyyat qarşı tərəfin adı, VÖEN-i və IBAN-ı ilə. 7 günlük hissələrlə oxunur."""
         acc = iban[8:]; R = []; ilkin = None
         d = datetime.date.fromisoformat(a); son = datetime.date.fromisoformat(b)
         while d <= son:
-            ay_son = min(son, (d.replace(day=28) + datetime.timedelta(days=4)).replace(day=1) - datetime.timedelta(days=1))
+            ay_son = min(son, d + datetime.timedelta(days=6))   # bank bir sorğuda ən çox 10 günü verir
             q = f'accountNo={acc}&dateFrom={d.isoformat()}&dateTo={ay_son.isoformat()}&type=ALL'
             st = (self._s('GET', '/w/accounts/statements?' + q, ne='çıxarış') or {}).get('accountStatements') or []
             cd = self._s('GET', '/w/accounts/statements/credit-debit?' + q, ne='çıxarışın qarşı tərəfləri') or {}
@@ -1118,6 +1120,9 @@ class Icraci:
             self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'Çıxarış oxunur {i}/{len(L)}: {iban[-4:]} · {a} — {b}'})
             try: H.append({**w.cixaris(iban, a, b), 'ok': True})
             except Xeta as e: H.append({'iban': iban, 'ok': False, 'xeta': str(e)}); self.log(str(e))
+        try: B = {str(x.get('iban') or '').upper(): x.get('balance') for x in w.hesablar()}
+        except Xeta: B = {}
+        for x in H: x['bank_qaliq'] = B.get(x.get('iban'))
         n = sum(len(x.get('setirler') or []) for x in H if x.get('ok'))
         ok = sum(1 for x in H if x.get('ok'))
         self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'hesablar': H, 'a': a, 'b': b},

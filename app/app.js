@@ -3442,10 +3442,15 @@ async function bankCixarisForm(bh, sec) {
   const AS = await vkAsanlar().catch(() => []); if (!AS.length) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
   const be = await all(() => sb.from('bank_emeliyyatlari').select('hesab_id,tarix').in('hesab_id', L.map(h => h.id)).order('tarix', { ascending: false }).limit(2000)).catch(() => []);
   const son = new Map(); be.forEach(x => { if (!son.has(x.hesab_id)) son.set(x.hesab_id, x.tarix); });
+  // FACTS-dakı qalıq (Bank və kassa səhifəsindəki kimi): ilkin qalıq + bank əməliyyatları + hesabı göstərilmiş qaimə ödənişləri
+  const [bq, qo] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('hesab_id,nov,mebleg').in('hesab_id', L.map(h => h.id)).order('id')).catch(() => []),
+    all(() => sb.from('v_qaime_odenisleri').select('hesab_id,istiqamet,mebleg').in('hesab_id', L.map(h => h.id)).order('id')).catch(() => [])]);
+  const qal = new Map(L.map(h => [h.id, num(h.ilkin_qaliq)])), art = (id, m) => qal.set(id, r2(qal.get(id) + m));
+  bq.forEach(x => art(x.hesab_id, x.nov === 'Mədaxil' ? num(x.mebleg) : -num(x.mebleg))); qo.forEach(x => art(x.hesab_id, x.istiqamet === 'geden' ? num(x.mebleg) : -num(x.mebleg)));
   const t0 = L.map(h => son.get(h.id) || ayBasi(today())).sort()[0];
   let secA = ''; try { secA = localStorage.getItem('bimza_asan') || ''; } catch (_) {}
-  const m = modal('Çıxarış al — Kapital Bank', `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th class="cb"></th><th>Hesab</th><th>Valyuta</th><th>Son əməliyyat</th></tr></thead>
-      <tbody>${L.map(h => `<tr><td class="cb"><input type="checkbox" data-cx="${h.id}" ${sec === h.id || !L.some(x => x.id === sec) ? 'checked' : ''}></td><td>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</td><td>${esc(h.valyuta || 'AZN')}</td><td>${son.get(h.id) ? fd(son.get(h.id)) : '—'}</td></tr>`).join('')}</tbody></table></div>
+  const m = modal('Çıxarış al — Kapital Bank', `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th class="cb"></th><th>Hesab</th><th>Valyuta</th><th>Son əməliyyat</th><th class="n">Qalıq (FACTS)</th></tr></thead>
+      <tbody>${L.map(h => `<tr><td class="cb"><input type="checkbox" data-cx="${h.id}" ${sec === h.id || !L.some(x => x.id === sec) ? 'checked' : ''}></td><td>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</td><td>${esc(h.valyuta || 'AZN')}</td><td>${son.get(h.id) ? fd(son.get(h.id)) : '—'}</td><td class="n">${fmt(qal.get(h.id) || 0, 2)}</td></tr>`).join('')}</tbody></table></div>
     <div class="row2" style="margin-top:12px"><div class="field"><label class="f">Tarixdən</label><input class="in" type="date" id="cxa" value="${t0}"></div><div class="field"><label class="f">Tarixədək</label><input class="in" type="date" id="cxb" value="${today()}"></div></div>
     ${AS.length > 1 ? `<div class="field"><label class="f">Asan İmza</label><select class="in" id="cxas">${AS.map(x => `<option value="${esc(x.id)}"${x.id === secA ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>` : ''}`,
     '<button class="btn" data-close>Bağla</button><button class="btn primary" id="cxok">Çıxarışı al</button>');
@@ -3467,7 +3472,12 @@ async function bankCixarisYukle(bh) {
       const h = bh.find(z => String(z.hesab_no || '').replace(/\s/g, '').toUpperCase() === x.iban); if (!h) continue;
       const cfg = bankIdxalCfg(h.id, bh); cfg.ust([['Hesab nömrəsi', x.iban, 'Hesabın valyutası', h.valyuta || 'AZN', ...(x.ilkin != null ? ['İlkin qalıq', String(x.ilkin)] : [])]]);
       const rows = (x.setirler || []).map(r => ({ tarix: r.tarix, sened: r.sened, mebleg: num(r.mebleg), eks: `${r.eiban || ''} / ${r.ad || ''} / ${r.voen || ''}`, voen: r.voen || null, eiban: r.eiban || null, teyinat: r.teyinat || '', balans: r.balans != null ? num(r.balans) : null }));
-      try { msj.push(await cfg.yaz(rows, () => {})); } catch (er) { msj.push(`${h.bank}: ${er.message || er}`); }
+      try { let t_ = await cfg.yaz(rows, () => {});
+        if (x.bank_qaliq != null) { const [bq, qo] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('nov,mebleg').eq('hesab_id', h.id).order('id')), all(() => sb.from('v_qaime_odenisleri').select('istiqamet,mebleg').eq('hesab_id', h.id).order('id')).catch(() => [])]);
+          const h2 = (await q(sb.from('bank_hesablari').select('ilkin_qaliq').eq('id', h.id).maybeSingle()).catch(() => null)) || h;
+          const fq = r2(num(h2.ilkin_qaliq) + bq.reduce((t, z) => t + (z.nov === 'Mədaxil' ? 1 : -1) * num(z.mebleg), 0) + qo.reduce((t, z) => t + (z.istiqamet === 'geden' ? 1 : -1) * num(z.mebleg), 0));
+          t_ += Math.abs(fq - num(x.bank_qaliq)) < 0.01 ? ` Qalıq bankla eynidir: ${fmt(fq, 2)}.` : ` Qalıq: bankda ${fmt(x.bank_qaliq, 2)}, FACTS-da ${fmt(fq, 2)}.`; }
+        msj.push(t_); } catch (er) { msj.push(`${h.bank}: ${er.message || er}`); }
     }
     await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {});
   }
