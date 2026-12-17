@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.25'
+VERSIYA = '1.9.26'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -351,6 +351,55 @@ class BirbankWeb:
 
     def davam(self, uuid, davam=True):
         return self._s('POST', '/w/bpmn/transfers/continue', {'uuid': uuid, 'continueProcess': bool(davam)}, ne='imzanın davamı')
+
+    # ---- Milli valyutada köçürmə (veb-kabinetin "Köçürmə yarat" forması ilə eyni sorğu) — İMZASIZ yaradılır
+    def banklar(self, iban):
+        j = self._s('GET', '/w/dictionary/banks?iban=' + urllib.parse.quote(iban), ne='alanın bankı') or {}
+        return [x for x in (j.get('banks') or []) if isinstance(x, dict) and not x.get('blackListed')]
+
+    def kocurme_tarixce(self, n=200):
+        """Əvvəlki köçürmələr (alanın IBAN-ı, adı, VÖEN-i) — kontragentlərin hesab siyahısı üçün."""
+        R = []
+        for sehife in range(max(1, n // 50)):
+            j = self._s('GET', f'/w/transfers/individuals?size=50&page={sehife}&sort=createdDate%2Cdesc', ne='köçürmə tarixçəsi') or {}
+            L = [x for x in (j.get('content') or []) if isinstance(x, dict)]
+            R += L
+            if len(L) < 50: break
+        return R
+
+    def kocurme_detal(self, tid):
+        return self._s('GET', f'/w/transfers/{int(tid)}', ne='köçürmə') or {}
+
+    def kocurme_yarat(self, payer_iban, alan, mebleg, teyinat, edv=0, edv_teyinat=None, bank_kod=None):
+        """POST bpmn/transfers/national-currency/{inland|internal}. Qaytarır: (processKey, transferNo). Nəticə bildiriş kanalı ilə gəlir."""
+        payer_iban = payer_iban.replace(' ', '').upper(); iban = str(alan['iban']).replace(' ', '').upper()
+        daxili = iban[4:8] == payer_iban[4:8]
+        bank = None
+        if not daxili:
+            B = self.banklar(iban)
+            if not B: raise Xeta(f'{iban}: bank tapılmadı')
+            bank = next((x for x in B if bank_kod and str(x.get('bankCode')) == str(bank_kod)), None) or (B[0] if len(B) == 1 else None) \
+                or next((x for x in B if not re.search(r'fil|şöb|sob|ş$|ofis|office|branch', str(x.get('name') or ''), re.I)), None) or B[0]
+        no = 'MV' + str((self._s('GET', '/w/transfers/next-transfer-no', ne='köçürmə nömrəsi') or {}).get('transferNo') or '')
+        if len(no) < 4: raise Xeta('Köçürmə nömrəsi alınmadı')
+        mebleg = round(float(mebleg), 2); edv = round(float(edv or 0), 2)
+        q_ = {'type': 'INLAND', 'amount': mebleg, 'payerIban': payer_iban, 'payeeIban': iban, 'payeeBankCode': (bank or {}).get('bankCode') or '', 'budget': 'false', 'urgent': 'false'}
+        try: meta = self._s('GET', '/w/bpmn/transfers/metadata?' + urllib.parse.urlencode(q_), ne='komissiya') or {}
+        except Xeta: meta = {}
+        body = {'transferNo': no, 'payer': {'iban': payer_iban, 'account': None, 'currency': 'AZN', 'maskedPan': None},
+                'payee': {'iban': iban, 'account': None, 'currency': None, 'maskedPan': None, 'name': alan.get('ad') or '', 'tin': alan.get('voen') or '',
+                          'email': None, 'phone': None, 'address': None,
+                          **({'bank': {'id': bank.get('id'), 'name': bank.get('name'), 'code': bank.get('bankCode'), 'label': f"{bank.get('bankCode')} - {bank.get('name')}"}} if bank else {})},
+                'amount': f'{mebleg:.2f}', 'chargeAmount': float(meta.get('chargeAmount') or 0), 'coin': None, 'description': teyinat[:190],
+                'descriptionLength': int(meta.get('descriptionLength') or 190), 'files': [], 'self': False, 'urgent': False,
+                'budgetCode': None, 'budgetLevel': None, 'transferPurpose': None,
+                'vat': {'selected': True, 'iban': payer_iban, 'amount': edv, 'payeeName': alan.get('ad') or '', 'description': (edv_teyinat or ('EDV odenisi ' + teyinat))[:130], 'descriptionLength': 130} if edv > 0 else None}
+        r = self._s('POST', '/w/bpmn/transfers/national-currency/' + ('internal' if daxili else 'inland'), body, ne='köçürmənin yaradılması') or {}
+        return str(r.get('processKey') or ''), no
+
+    def kocurme_davam(self, uuid, davam=True):
+        try: return self._s('POST', '/w/bpmn/transfers/national-currency/continue', {'uuid': uuid, 'continueProcess': bool(davam)}, ne='köçürmənin davamı')
+        except Xeta: return self.davam(uuid, davam)
 
     def kanal(self):
         try:
@@ -1098,6 +1147,7 @@ class Icraci:
                 if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil', 'bank_budce_st'): self._bank_budce(t, p, tel, uid); continue
                 if t['nov'] == 'bank_cixaris': self._bank_cixaris(t, p, tel, uid); continue
                 if t['nov'] == 'bank_kocurme_st': self._kocurme_st(t, p, tel, uid); continue
+                if t['nov'] == 'bank_kocurme_web': self._kocurme_web(t, p, tel, uid); continue
                 if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
@@ -1144,6 +1194,62 @@ class Icraci:
             try: self.gppx = json.load(open(os.path.join(KONF_DIR, 'hop_kodlar.json'), encoding='utf-8'))
             except Exception: self.gppx = {}
         return self.gppx
+
+    def _kocurme_web(self, t, p, tel, uid):
+        """Təchizatçıya köçürmə veb-kabinetdə (PIN1 girişi) İMZASIZ yaradılır: əsas — alanın hesabına, ƏDV — bank özü ayrıca ƏDV köçürməsi yaradır.
+        Balans çatmırsa bank "davam edilsin?" soruşur — cavabı FACTS-da istifadəçi verir. İmzanı sahibkar telefonda verir."""
+        import queue as _q
+        dayan = lambda: self.f.status_al(t['id']) == 'legv'
+        O = p.get('odenisler') or []
+        if not O: raise Xeta('Köçürmə yoxdur')
+        w = self._bw(t, tel, uid); N = []
+        kn = w.kanal()
+        try:
+            for i, o in enumerate(O, 1):
+                if dayan(): break
+                ad = (o.get('alan') or {}).get('ad') or ''
+                self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f"Bankda köçürmə yaradılır {i}/{len(O)}: {ad} · {float(o['mebleg']):.2f}" + (f" + ƏDV {float(o.get('edv') or 0):.2f}" if float(o.get('edv') or 0) > 0 else '')})
+                try:
+                    pk, no = w.kocurme_yarat(o['payer_iban'], o['alan'], o['mebleg'], o['teyinat'], o.get('edv') or 0, o.get('edv_teyinat'), (o.get('alan') or {}).get('bank_kod'))
+                    son, bitdi, xeta, qeyd = time.time() + 150, False, None, []
+                    while time.time() < son and not bitdi and not xeta:
+                        if dayan(): xeta = 'Ləğv edildi'; break
+                        try: msj = kn.q.get(timeout=3) if kn else None
+                        except _q.Empty: msj = None
+                        if not msj:
+                            if not kn and time.time() > son - 120: break   # kanal yoxdursa — siyahıdan yoxlanılacaq
+                            continue
+                        if pk and msj.get('processKey') and str(msj.get('processKey')) != pk: continue
+                        kod, st, ms = str(msj.get('code') or ''), str(msj.get('status') or ''), str(msj.get('message') or '')
+                        if kod == 'CONTINUE_OR_NOT' and (msj.get('data') or {}).get('uuid'):
+                            self.f.yaz(t['id'], {'status': 'sual', 'mesaj': f'{ad}: {ms or "Hesabda balans çatmır"} — davam edilsin? (pul hesaba gələndə ödəniş gedəcək)'})
+                            cv, son2 = None, time.time() + 110
+                            while time.time() < son2:
+                                time.sleep(2); st2 = self.f.status_al(t['id'])
+                                if st2 in ('davam', 'dayan', 'legv'): cv = st2; break
+                            w.kocurme_davam(msj['data']['uuid'], cv == 'davam')
+                            if cv != 'davam': xeta = 'Balans çatmır — davam edilmədi, köçürmə yaradılmadı'; break
+                            qeyd.append('balans çatmır — davam edildi, pul gələndə gedəcək')
+                            self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f'{ad}: davam edildi'})
+                        elif st == 'ERROR' or kod in ('TIMEOUT', 'ERROR'): xeta = ms or kod
+                        elif kod == 'COMPLETED' or (kod == 'TRANSFER_CREATE_SUCCESS' and not float(o.get('edv') or 0) > 0): bitdi = True
+                    # yaradılmış köçürmələri siyahıdan tap (nömrə ilə)
+                    T = {str(x.get('transferNo')): x for x in w.kocurme_tarixce(50)}
+                    e, v = T.get(no), T.get(no + 'EDV')
+                    if not e: raise Xeta(xeta or 'Köçürmə bankda tapılmadı')
+                    N.append({'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'edv': o.get('edv') or 0, 'no': no, 'id': e.get('id'),
+                              'edv_id': (v or {}).get('id'), 'payer_iban': o['payer_iban'], 'ok': True, 'muhit': 'real', 'qeyd': '; '.join(qeyd),
+                              **({'edv_xeta': 'ƏDV köçürməsi tapılmadı'} if float(o.get('edv') or 0) > 0 and not v else {})})
+                except Xeta as e:
+                    N.append({'gid': o.get('gid'), 'alan': o.get('alan'), 'mebleg': o.get('mebleg'), 'payer_iban': o.get('payer_iban'), 'ok': False, 'xeta': str(e)}); self.log(str(e))
+        finally:
+            if kn: kn.bagla()
+        try: A = [{'iban': (x.get('payee') or {}).get('iban'), 'ad': (x.get('payee') or {}).get('name'), 'voen': (x.get('payee') or {}).get('tin'), 'bank': ((x.get('payee') or {}).get('bank') or {}).get('name'), 'tarix': x.get('createdDate')} for x in w.kocurme_tarixce(200)]
+        except Xeta: A = []
+        ok = sum(1 for x in N if x['ok'])
+        msj = (f'{ok} köçürmə bankda yaradıldı — telefonda imzalayın' if ok else 'Köçürmə yaradılmadı') + (f' · {len(N) - ok} alınmadı' if 0 < ok < len(N) else '')
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'kocurmeler': N, 'alanlar': A, 'versiya': VERSIYA},
+                             'mesaj': msj if ok else (N[0].get('xeta') if N else msj)})
 
     def _kocurme_st(self, t, p, tel, uid):
         """Veb-kabinetdə yaradılmış köçürmələr hələ imza gözləyirmi (yalnız oxuyur). Siyahıda yoxdursa — imzalanıb və ya bankda silinib."""
