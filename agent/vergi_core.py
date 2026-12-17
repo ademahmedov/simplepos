@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.24'
+VERSIYA = '1.9.25'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1097,6 +1097,7 @@ class Icraci:
                 if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
                 if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil', 'bank_budce_st'): self._bank_budce(t, p, tel, uid); continue
                 if t['nov'] == 'bank_cixaris': self._bank_cixaris(t, p, tel, uid); continue
+                if t['nov'] == 'bank_kocurme_st': self._kocurme_st(t, p, tel, uid); continue
                 if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
@@ -1143,6 +1144,17 @@ class Icraci:
             try: self.gppx = json.load(open(os.path.join(KONF_DIR, 'hop_kodlar.json'), encoding='utf-8'))
             except Exception: self.gppx = {}
         return self.gppx
+
+    def _kocurme_st(self, t, p, tel, uid):
+        """Veb-kabinetdə yaradılmış köçürmələr hələ imza gözləyirmi (yalnız oxuyur). Siyahıda yoxdursa — imzalanıb və ya bankda silinib."""
+        w = self._bw(t, tel, uid); K = p.get('kocurmeler') or []
+        if not K: raise Xeta('Yoxlanılacaq köçürmə yoxdur')
+        if self.f.status_al(t['id']) == 'legv': return
+        self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'{len(K)} köçürmənin statusu oxunur'})
+        qalan = w.gozleyen_varmi([x['id'] for x in K])
+        S = [{**x, 'ok': True, 'cavab': {'status': 'IMZA_GOZLEYIR' if qalan.get(str(x['id'])) else 'IMZALANDI'}} for x in K]
+        g = sum(1 for z in S if z['cavab']['status'] == 'IMZA_GOZLEYIR')
+        self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} köçürmə yoxlandı — {g} imza gözləyir'})
 
     def _bank_cixaris(self, t, p, tel, uid):
         """Seçilmiş hesabların çıxarışı Birbank-dan (yalnız oxuyur). Nəticə FACTS-da bank çıxarışı kimi yüklənir."""
