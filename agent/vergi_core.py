@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.21'
+VERSIYA = '1.9.22'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -414,11 +414,12 @@ class BirbankWeb:
         j = self._s('GET', '/w/accounts?fetchBranchName=true', ne='hesablar') or {}
         return [x for x in (j.get('accounts') if isinstance(j, dict) else j) or [] if isinstance(x, dict)]
 
-    def cixaris(self, iban, a, b):
+    def cixaris(self, iban, a, b, dayan=None):
         """Hesabın çıxarışı (a, b — YYYY-MM-DD): hər əməliyyat qarşı tərəfin adı, VÖEN-i və IBAN-ı ilə. 7 günlük hissələrlə oxunur."""
         acc = iban[8:]; R = []; ilkin = None
         d = datetime.date.fromisoformat(a); son = datetime.date.fromisoformat(b)
         while d <= son:
+            if dayan and dayan(): raise Xeta('Ləğv edildi')
             ay_son = min(son, d + datetime.timedelta(days=6))   # bank bir sorğuda ən çox 10 günü verir
             q = f'accountNo={acc}&dateFrom={d.isoformat()}&dateTo={ay_son.isoformat()}&type=ALL'
             st = (self._s('GET', '/w/accounts/statements?' + q, ne='çıxarış') or {}).get('accountStatements') or []
@@ -1114,11 +1115,13 @@ class Icraci:
     def _bank_cixaris(self, t, p, tel, uid):
         """Seçilmiş hesabların çıxarışı Birbank-dan (yalnız oxuyur). Nəticə FACTS-da bank çıxarışı kimi yüklənir."""
         w = self._bw(t, tel, uid); a, b = p.get('a'), p.get('b'); H = []
+        if self.f.status_al(t['id']) == 'legv': return
         L = [str(x).replace(' ', '').upper() for x in p.get('hesablar') or []]
         if not L: raise Xeta('Hesab seçilməyib')
         for i, iban in enumerate(L, 1):
             self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'Çıxarış oxunur {i}/{len(L)}: {iban[-4:]} · {a} — {b}'})
-            try: H.append({**w.cixaris(iban, a, b), 'ok': True})
+            if self.f.status_al(t['id']) == 'legv': return
+            try: H.append({**w.cixaris(iban, a, b, dayan=lambda: self.f.status_al(t['id']) == 'legv'), 'ok': True})
             except Xeta as e: H.append({'iban': iban, 'ok': False, 'xeta': str(e)}); self.log(str(e))
         try: B = {str(x.get('iban') or '').upper(): x.get('balance') for x in w.hesablar()}
         except Xeta: B = {}

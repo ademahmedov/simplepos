@@ -3485,10 +3485,12 @@ async function bankCixarisYukle(bh) {
   if (msj.length) { S.cache = {}; toast(msj.join(' · '), 9000); setTimeout(() => route(), 300); return; }
   const g = TT.find(t => !['bitdi', 'xeta', 'legv'].includes(t.status)); if (!g) return;
   const d = document.createElement('div'); d.className = 'banner no-print'; d.style.marginBottom = '12px';
-  d.innerHTML = `Çıxarış alınır: ${esc(g.mesaj || 'köməkçini gözləyir')}${g.kod ? ` · yoxlama kodu <b>${esc(g.kod)}</b>` : ''}`; $$('.cx-ban').forEach(x => x.remove()); d.classList.add('cx-ban'); $('#page').parentElement.insertBefore(d, $('#page'));
+  const ban = r => `<span style="flex:1">Çıxarış alınır: ${esc(r.mesaj || 'köməkçini gözləyir')}${r.kod ? ` · yoxlama kodu <b>${esc(r.kod)}</b>` : ''}</span><button class="btn sm" id="cxlegv">Ləğv et</button>`;
+  const legv = () => { const b_ = $('#cxlegv', d); if (b_) b_.onclick = async () => { try { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'İstifadəçi ləğv etdi', parametr: {} }).eq('id', g.id)); toast('Ləğv edildi'); route(); } catch (er) { fail(er); } }; };
+  d.style.display = 'flex'; d.style.alignItems = 'center'; d.style.gap = '10px'; d.innerHTML = ban(g); legv(); $$('.cx-ban').forEach(x => x.remove()); d.classList.add('cx-ban'); $('#page').parentElement.insertBefore(d, $('#page'));
   const h0 = location.hash, iv = setInterval(async () => { if (location.hash !== h0) return clearInterval(iv);
     const r = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod').eq('id', g.id).maybeSingle()).catch(() => null); if (!r) return;
-    d.innerHTML = `Çıxarış alınır: ${esc(r.mesaj || 'köməkçini gözləyir')}${r.kod ? ` · yoxlama kodu <b>${esc(r.kod)}</b>` : ''}`;
+    d.innerHTML = ban(r); legv();
     if (['bitdi', 'xeta', 'legv'].includes(r.status)) { clearInterval(iv); route(); } }, 4000);
 }
 function bankIdxal(hesabId, bh) { idxalPencere(bankIdxalCfg(hesabId, bh)); }
@@ -7575,7 +7577,7 @@ function vkBankSetir(t, w) {
   const sayi = t.nov === 'bank_kocurme' ? `${(p.odenisler || n.kocurmeler || []).length} ödəniş${p.test || n.test ? ' · test' : ''}` : '';
   return `<tr><td>${fd(t.yaradilib.slice(0, 10))}<div class="cell-sub">${esc(t.yaradilib.slice(11, 16))}</div></td><td>${ad}</td><td>${sayi}</td>
     <td><span class="badge ${sk}">${sa}</span><div class="cell-sub" style="max-width:320px;white-space:normal">${esc(t.mesaj || '')}</div></td><td style="max-width:380px">${net}</td>
-    <td style="white-space:nowrap">${w && ['gozleyir'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`;
+    <td style="white-space:nowrap">${w && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vl="${t.id}">Ləğv et</button>` : ''}${w && !['gozleyir', 'isleyir', 'asan'].includes(t.status) ? `<button class="btn sm" data-vs="${t.id}" title="Siyahıdan sil">✕</button>` : ''}</td></tr>`;
 }
 // bankda yaradılmış köçürmələri gözləyən ödəniş qeydlərinə bağla (bir dəfə); statusları qeydə yaz
 async function vkBankBagla(L) {
