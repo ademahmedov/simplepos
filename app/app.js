@@ -2410,7 +2410,6 @@ async function pageMPanel() {
   const sum = (l, k) => l.reduce((a, x) => a + num(x[k]), 0);
   const g = buAy.filter(x => x.istiqamet === 'gelen'), d = buAy.filter(x => x.istiqamet === 'geden');
   const hesablanmis = sum(d, 'edv'), evez = sum(od.filter(x => x.istiqamet === 'gelen'), 'edv') + sum(gm.filter(x => x.nov === 'idxal'), 'edv');
-  const kred = qm.filter(x => x.istiqamet === 'gelen' && num(x.qaliq) > 0), deb = qm.filter(x => x.istiqamet === 'geden' && num(x.qaliq) > 0);
   const qIstiq = new Map(qm.map(x => [x.id, x.istiqamet]));
   const bankQ = h => { let s = num(h.ilkin_qaliq);
     be.filter(x => x.hesab_id === h.id).forEach(x => { s += x.nov === 'Mədaxil' ? num(x.mebleg) : -num(x.mebleg); });
@@ -2476,13 +2475,12 @@ async function pageMPanel() {
           <span class="np-lm">${fmt(x.cem, 2)} ₼</span><span class="np-chip ${sc}">${st}</span></a>`; }).join('')}</div>` : '<div class="np-bos">Hələ qaimə yoxdur</div>'}</div>
       <div class="np-card np-flush" style="--d:11"><div class="np-ch"><div><h2>Xəbərdarlıqlar</h2><p>${X.length ? X.length + ' məsələ diqqət istəyir' : 'Hər şey qaydasındadır'}</p></div>${X.length > 5 ? `<a href="#/xeber">Hamısı</a>` : ''}</div>${X.length ? xeberSiyahi(X.slice(0, 5)) : '<div class="np-bos">Xəbərdarlıq yoxdur</div>'}</div>
       <div class="np-card np-flush" style="--d:12"><div class="np-ch"><div><h2>Ən böyük borclar</h2></div><div class="seg" id="pkb"><button data-b="k" class="on">Təchizatçılar</button><button data-b="d">Alıcılar</button></div></div>
-        <div id="pkbl">${kontrSiyahi(kred)}</div></div>
+        <div id="pkbl"><div class="empty muted" style="padding:20px">Hesablanır…</div></div></div>
     </section></div>`;
   // rəqəmlərin sayılaraq görünməsi
   $$('.np-kv[data-say]').forEach(el => { const son_ = +el.dataset.say, t0 = performance.now(), dur = 900; if (!son_ || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const add = el.innerHTML.slice(el.innerHTML.indexOf('<small>')); const f = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       el.innerHTML = fmt(son_ * e, 2) + add; if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
-  $$('#pkb button').forEach(b => b.onclick = () => { $$('#pkb button').forEach(x => x.classList.toggle('on', x === b)); $('#pkbl').innerHTML = kontrSiyahi(b.dataset.b === 'k' ? kred : deb); });
   // qrafik üzərində ipucu
   const tip = $('#pktip'), box = $('#pkc');
   $$('[data-pm]', box).forEach(r => {
@@ -2495,9 +2493,19 @@ async function pageMPanel() {
   // borclar mühasibat uçotundan (531 / 211 kontragentlər üzrə saldo): bank ödənişləri, avanslar, ilkin qalıqlar daxil
   $$('.np-kred .np-kv, .np-deb .np-kv').forEach(e => { e.innerHTML = '…'; });
   defterQur(today()).then(Y => { if (!location.hash.startsWith('#/bugun') && location.hash !== '' && location.hash !== '#/') return;
-    const K = { 531: new Map(), 211: new Map() };
+    const K = { 531: new Map(), 211: new Map() }, AD = new Map(), nQ = { 531: new Map(), 211: new Map() };
+    qm.forEach(x => { const v = String(x.voen || '').replace(/\D/g, ''); if (v && x.kontragent) AD.set(v, x.kontragent); });
     Y.forEach(e => [['531', -1], ['211', 1]].forEach(([h, sg]) => { const u = k => String(k) === h || String(k).startsWith(h + '.'), d = u(e.dt), k = u(e.kt); if (d === k) return;
-      const v = e.v || '—', M = K[h]; M.set(v, r2((M.get(v) || 0) + (d ? sg : -sg) * num(e.m))); }));
+      const v = e.v || '—', M = K[h]; M.set(v, r2((M.get(v) || 0) + (d ? sg : -sg) * num(e.m)));
+      if (!AD.has(v)) { const mm = /:\s*([^,—]+)/.exec(e.mz || ''); if (mm) AD.set(v, mm[1].trim()); } }));
+    // ən böyük borclar — kontragentlər səhifəsi ilə eyni: uçotdakı yekun saldo (yalnız borcu qalanlar)
+    const siyahi = M => { const top = [...M.entries()].filter(([, s_]) => s_ > 0.004).sort((p, q_) => q_[1] - p[1]).slice(0, 8);
+      return top.length ? `<table class="t"><tbody>${top.map(([v, s_]) => `<tr class="click" data-pv="${esc(v)}"><td><div class="cell-main">${esc(qisaAd(AD.get(v) || '') || (v === '—' ? 'VÖEN-siz yazılışlar' : v))}</div><div class="cell-sub">${String(v).startsWith('X:') ? 'xarici' : esc(v)}</div></td><td class="n"><b>${fmt(s_, 2)}</b></td></tr>`).join('')}</tbody></table>`
+        : '<div class="empty muted" style="padding:20px">Borc yoxdur</div>'; };
+    const goster = k => { if (!$('#pkbl')) return; $('#pkbl').innerHTML = siyahi(k === 'k' ? K[531] : K[211]);
+      $$('#pkbl [data-pv]').forEach(tr => tr.onclick = () => { location.hash = `#/kontragent?ist=${String(tr.dataset.pv).startsWith('X:') ? 'xarici' : k === 'k' ? 'gelen' : 'geden'}`; }); };
+    goster('k');
+    $$('#pkb button').forEach(b => b.onclick = () => { $$('#pkb button').forEach(x => x.classList.toggle('on', x === b)); goster(b.dataset.b); });
     const yaz = (cls, M, t) => { const el = document.querySelector(`.np-kpi.${cls}`); if (!el) return; const L = [...M.values()], b = r2(L.filter(x => x > 0.004).reduce((a, x) => a + x, 0)), av = r2(L.filter(x => x < -0.004).reduce((a, x) => a - x, 0));
       const kv = el.querySelector('.np-kv'), ka = el.querySelector('.np-ka'); if (kv) { kv.dataset.say = b; kv.innerHTML = `${fmt(b, 2)}<small>₼</small>`; }
       if (ka) ka.textContent = `${L.filter(x => x > 0.004).length} ${t}${av ? ` · avans ${fmt(av, 2)} ₼` : ''} · uçotdan`; };
@@ -2520,12 +2528,6 @@ function ayQrafik(ayS) {
     s += sut(c - bw - 1, m.al, '#1660d6', 'pk-b1') + sut(c + 1, m.sat, '#c96a0c', 'pk-b2');
     s += `<text x="${c}" y="${H - 8}" text-anchor="middle" class="pk-ax">${AY[+m.a.slice(5, 7) - 1]}</text>`; });
   return s + '</svg>';
-}
-function kontrSiyahi(l) {
-  const m = new Map(); l.forEach(x => { const k = x.voen || x.kontragent; const o = m.get(k) || { ad: x.kontragent || x.voen, voen: x.voen, s: 0, n: 0 }; o.s += num(x.qaliq); o.n++; m.set(k, o); });
-  const top = [...m.values()].sort((a, b) => b.s - a.s).slice(0, 8);
-  return top.length ? `<table class="t"><tbody>${top.map(o => `<tr><td><div class="cell-main">${esc(qisaAd(o.ad) || '—')}</div><div class="cell-sub">${esc(o.voen || '')} · ${o.n} qaimə</div></td><td class="n"><b>${fmt(o.s, 2)}</b></td></tr>`).join('')}</tbody></table>`
-    : '<div class="empty muted" style="padding:20px">Borc yoxdur</div>';
 }
 
 // dövr seçimi: ay (təqvim) + tarixdən — tarixədək. Ay seçiləndə tarixlər ayın 1-i və sonu olur; tarix dəyişəndə ay boşalır
