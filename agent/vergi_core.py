@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.18'
+VERSIYA = '1.9.19'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1025,8 +1025,8 @@ class Icraci:
             n += 1
             try:
                 if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
-                if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil'): self._bank_budce(t, p, tel, uid); continue
-                if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
+                if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil', 'bank_budce_st'): self._bank_budce(t, p, tel, uid); continue
+                if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
                 if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
@@ -1085,6 +1085,11 @@ class Icraci:
             self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'silinen': S},
                                  'mesaj': f'{ok} ödəniş bankda silindi' if ok else (S[0]['xeta'] if S else 'Silinəcək ödəniş yoxdur')})
             return
+        if t['nov'] == 'bank_budce_st':   # yalnız statusları oxu (heç nə dəyişmir)
+            L = {str(x.get('id')): x for x in w.gpp_siyahi(200)}
+            S = [{'id': i, 'status': ((L.get(str(i)) or {}).get('state') or (L.get(str(i)) or {}).get('frontState') or 'YOXDUR')} for i in [int(x) for x in p.get('ids') or []]]
+            self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} ödənişin statusu yeniləndi'})
+            return
         if t['nov'] == 'bank_budce':
             iban = str(p.get('iban') or '').replace(' ', '').upper()
             if not iban: raise Xeta('Göndərənin hesabı seçilməyib')
@@ -1133,6 +1138,11 @@ class Icraci:
             ok = sum(1 for x in S if x['ok'])
             self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'silinen': S},
                                  'mesaj': f'{ok} ödəniş bankda silindi' if ok else (S[0]['xeta'] if S else 'Silinəcək ödəniş yoxdur')})
+            return
+        if t['nov'] == 'bank_maas_st':   # imza gözləyən paketlərin siyahısına görə: siyahıda yoxdursa — imzalanıb və ya silinib
+            qalan = {x.get('batchId') for x in w.maas_paketleri()}
+            S = [{'id': i, 'status': 'CREATED' if i in qalan else 'SIGNED'} for i in [int(x) for x in p.get('ids') or []]]
+            self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} paketin statusu yeniləndi'})
             return
         if t['nov'] == 'bank_maas':
             iban = str(p.get('iban') or '').replace(' ', '').upper()
