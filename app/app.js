@@ -2699,7 +2699,7 @@ async function gozlTesdiqModal(g, sonra, butov) {
 async function topluOdenis(ist, voen0, opt = {}) {
   ist = ist === 'geden' ? 'geden' : 'gelen';
   const [qm, od, bh] = await Promise.all([
-    all(() => sb.from('v_qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,cem,edv,qaliq,status').eq('istiqamet', ist).eq('qaytarma', false).gt('qaliq', 0).order('tarix').order('id')).then(aktivQ),
+    all(() => sb.from('v_qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,esas,cem,edv,qaliq,status').eq('istiqamet', ist).eq('qaytarma', false).gt('qaliq', 0).order('tarix').order('id')).then(aktivQ),
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,edv').eq('istiqamet', ist).order('id')), bankHesablari()]);
   const GZ = await GOZL.qaimeUzre();
   const pEdv = new Map(); od.forEach(o => pEdv.set(o.qaime_id, (pEdv.get(o.qaime_id) || 0) + num(o.edv)));
@@ -2711,9 +2711,10 @@ async function topluOdenis(ist, voen0, opt = {}) {
   const m = modal(ist === 'gelen' ? 'Təchizatçıya ödəniş' : 'Alıcıdan ödəniş', `<form id="tf">
     <div class="row2"><div class="field"><label class="f">${ist === 'gelen' ? 'Təchizatçı' : 'Alıcı'}</label><select class="in" name="k">${kl.map(k => `<option value="${esc(k.voen)}" ${k.voen === voen0 ? 'selected' : ''}>${esc(qisaAd(k.ad))} · ${esc(k.voen || '')} — ${fmt(k.qal, 2)} ₼ (${k.say})</option>`).join('')}</select></div>
       <div class="field"><label class="f">Ödəniş tarixi</label><input class="in" type="date" name="t" value="${today()}" required></div></div>
-    <div class="row3"><div class="field"><label class="f">Əsas hissə (₼)</label><input class="in" name="b" inputmode="decimal" style="font-weight:600"></div>
-      <div class="field"><label class="f" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" name="ev" style="margin:0"> 18% ƏDV ödənişi</label><input class="in" name="e" inputmode="decimal" style="font-weight:600"></div>
-      <div class="field"><label class="f">Yekun cəm (₼)</label><input class="in" name="m" readonly tabindex="-1" style="font-weight:700;background:var(--soft,#f4f5f9)"></div></div>
+    <div class="row3"><div class="field"><label class="f">Ödəniləcək məbləğ (₼)</label><input class="in" name="m" inputmode="decimal" style="font-weight:700"></div>
+      <div class="field"><label class="f">o cümlədən əsas</label><input class="in" name="b" readonly tabindex="-1" style="background:var(--soft,#f4f5f9)"></div>
+      <div class="field"><label class="f">o cümlədən ƏDV</label><input class="in" name="e" readonly tabindex="-1" style="background:var(--soft,#f4f5f9)"></div></div>
+    ${ist === 'gelen' && bh.some(h => h.edv_depozit) ? `<label style="display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:13.5px"><input type="checkbox" name="dep"> <span><b>ƏDV depozitdən ödənilsin</b> — bankdan yalnız əsas gedir, ƏDV hissəsi üçün vergi kabinetində depozit köçürməsi (qaralama) yaradılır</span></label>` : ''}
     <div class="row2"><div class="field"><label class="f">Bank hesabı</label><select class="in" name="h"><option value="">— seçilməyib —</option>${bh.filter(h => h.aktiv !== false).map(h => `<option value="${h.id}">${esc(h.bank)}${h.hesab_no ? ' · ' + esc(h.hesab_no.slice(-4)) : ''}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Qeyd</label><input class="in" name="q" placeholder="məs. ödəniş tapşırığı №"></div></div>
     ${ist === 'gelen' ? `<label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;font-size:13.5px"><input type="checkbox" name="gz" ${opt.gz ? 'checked' : ''}> <span><b>Gözləmədə</b> — ödəniş tapşırığı bankda tərtib edilib və rəhbərin təsdiqini gözləyir. Təsdiq edilənədək qaimə-faktura ödənilmiş hesab olunmur.</span></label><div class="field" data-kn style="display:none;max-width:260px"><label class="f">Köçürmə nömrəsi</label><input class="in" name="kn" placeholder="MVrQ8Jr7" autocomplete="off"></div>` : ''}
@@ -2749,32 +2750,29 @@ async function topluOdenis(ist, voen0, opt = {}) {
   const BS = bankSecimBagla(m, f, () => f.k.value, bh); knBagla(f);
   const yekunY = () => { f.m.value = r2((idxalEded(f.b.value) || 0) + (idxalEded(f.e.value) || 0)).toFixed(2); };
   const yukle = () => { list = qm.filter(x => x.voen === f.k.value); secim = new Set(list.map(x => x.id));
-    f.b.value = r2(list.reduce((a, x) => a + x.qal - x.edvQal, 0)); f.e.value = r2(list.reduce((a, x) => a + x.edvQal, 0)); yekunY(); paylas(); if (BS && f.bk.checked) BS.ibanY(); };
+    f.m.value = r2(list.reduce((a, x) => a + x.qal, 0)).toFixed(2); paylas(); if (BS && f.bk.checked) BS.ibanY(); };
   const paylas = () => {
-    // əsas və ƏDV ayrıca bölüşdürülür: əsas hissə qaimələrin əsas qalığına, ƏDV isə ƏDV qalığına (tarixi əvvəl olandan başlayaraq)
-    let qB = r2(idxalEded(f.b.value) || 0), qE = r2(idxalEded(f.e.value) || 0); plan = [];
+    // qaimələr BÜTÖV ödənilir (öz əsası + öz ƏDV-si, ƏDV-dən azad olanda yalnız əsas), tarixi əvvəl olandan başlayaraq;
+    // məbləğin dayandığı son qaimə öz əsas/ƏDV nisbətində bölünür — qalan hissəsi də düz nisbətdə qalır
+    let qM = r2(idxalEded(f.m.value) || 0); plan = [];
     list.forEach(x => {
-      let b = 0, e = 0;
-      if (secim.has(x.id)) { b = r2(Math.min(r2(x.qal - x.edvQal), qB)); qB = r2(qB - b); e = r2(Math.min(x.edvQal, qE)); qE = r2(qE - e); }
-      if (b < 0) b = 0;
-      plan.push({ x, a: r2(b + e), e });
+      let a_ = 0, e = 0;
+      if (secim.has(x.id) && qM > 0.004) { a_ = r2(Math.min(x.qal, qM)); qM = r2(qM - a_); e = a_ >= x.qal - 0.004 ? x.edvQal : r2(a_ * x.edvQal / x.qal); }
+      plan.push({ x, a: a_, e: Math.min(e, a_) });
     });
-    const qalan = r2(qB + qE);
+    const qB = 0, qE = 0, qalan = qM;
+    { const P_ = plan.filter(p => p.a > 0); f.e.value = r2(P_.reduce((t, p) => t + p.e, 0)).toFixed(2); f.b.value = r2(P_.reduce((t, p) => t + p.a - p.e, 0)).toFixed(2); }
     const P = plan.filter(p => p.a > 0), cA = r2(P.reduce((s, p) => s + p.a, 0)), cE = r2(P.reduce((s, p) => s + p.e, 0));
     $('#tlist', m).innerHTML = `<div style="overflow-x:auto;max-height:46vh;overflow-y:auto;margin-top:6px;border:1px solid var(--line,#e6e8ee);border-radius:10px"><table class="t" data-flt="0" style="margin:0;font-size:13px"><thead><tr><th class="cb"></th><th>Tarix</th><th>Qaimə</th><th class="n">Qalıq</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Yekun</th><th class="n">Sonra qalır</th></tr></thead>
       <tbody>${plan.map(p => `<tr style="${p.a > 0 ? '' : 'opacity:.55'}"><td class="cb"><input type="checkbox" data-t="${p.x.id}" ${secim.has(p.x.id) ? 'checked' : ''}></td><td>${fd(p.x.tarix)}</td><td style="white-space:nowrap">${esc(p.x.seriya || '')} ${esc(p.x.nomre || '')}</td>
         <td class="n">${fmt(p.x.qal, 2)}</td><td class="n">${p.a ? fmt(r2(p.a - p.e), 2) : '—'}</td><td class="n">${p.a ? fmt(p.e, 2) : ''}</td><td class="n"><b>${p.a ? fmt(p.a, 2) : ''}</b>${p.a && p.a < p.x.qal - 0.004 ? ' <span class="badge b-amber">qismən</span>' : ''}</td><td class="n">${fmt(r2(p.x.qal - p.a), 2)}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td></td><td colspan="3">Cəmi ${P.length} qaimə</td><td class="n">${fmt(r2(cA - cE), 2)}</td><td class="n">${fmt(cE, 2)}</td><td class="n"><b>${fmt(cA, 2)}</b></td><td></td></tr></tfoot></table></div>
-      ${qalan > 0.004 ? `<div class="banner b-amber-bg" style="margin-top:8px">${qB > 0.004 ? `Əsas hissədən ${fmt(qB, 2)} ₼` : ''}${qB > 0.004 && qE > 0.004 ? ' və ' : ''}${qE > 0.004 ? `ƏDV-dən ${fmt(qE, 2)} ₼` : ''} seçilmiş qaimə-fakturaların ödənilməmiş qalığını üstələyir və uçota alınmayacaq.</div>` : ''}
-      <div class="muted" style="font-size:12.5px;margin-top:6px">Əsas hissə və ƏDV ayrıca, tarixi ən əvvəl olan qaimə-fakturadan başlayaraq bölüşdürülür; sonuncu qaimə qismən ödənilə bilər. Ödənilməyəcək qaimələrin işarəsini götürün.</div>`;
-    $$('[data-t]', m).forEach(c => c.onchange = () => { c.checked ? secim.add(+c.dataset.t) : secim.delete(+c.dataset.t); if (typeof EB !== 'undefined' && EB) EB.hesabla(); paylas(); });
+      ${qalan > 0.004 ? `<div class="banner b-amber-bg" style="margin-top:8px">${fmt(qalan, 2)} ₼ seçilmiş qaimə-fakturaların ödənilməmiş qalığını üstələyir və uçota alınmayacaq.</div>` : ''}
+      <div class="muted" style="font-size:12.5px;margin-top:6px">Məbləğ tarixi ən əvvəl olan qaimə-fakturadan başlayaraq bütöv qaimələrə (əsas + ƏDV) paylanır; sonuncu qaimə öz əsas/ƏDV nisbətində qismən ödənilir. Ödənilməyəcək qaimələrin işarəsini götürün.</div>`;
+    $$('[data-t]', m).forEach(c => c.onchange = () => { c.checked ? secim.add(+c.dataset.t) : secim.delete(+c.dataset.t); paylas(); });
   };
-  f.k.onchange = () => { yukle(); EB.yeni(num(f.e.value) > 0.004); }; f.b.oninput = f.e.oninput = () => { yekunY(); clearTimeout(paylas.t); paylas.t = setTimeout(paylas, 250); };
-  // "18% ƏDV ödənişi": əsas hissəyə görə ƏDV — seçilmiş qaimələr üzrə (tarixi əvvəl olandan), hər qaimənin öz ƏDV nisbəti ilə
-  const avtoE = b => { let q_ = r2(b), e = 0, varE = false;
-    list.filter(x => secim.has(x.id)).forEach(x => { const bq = r2(x.qal - x.edvQal); if (x.edvQal > 0.004) varE = true; const bb = Math.min(bq, q_); q_ = r2(q_ - bb); if (bq > 0.004 && bb > 0) e += Math.min(x.edvQal, r2(bb * x.edvQal / bq)); else if (bq <= 0.004 && x.edvQal > 0.004 && q_ >= 0) e += x.edvQal; });
-    return varE ? r2(e) : r2(b * 0.18); };
-  yukle(); const EB = edvBagla(f, avtoE, num(f.e.value) > 0.004);
+  f.k.onchange = yukle; f.m.oninput = () => { clearTimeout(paylas.t); paylas.t = setTimeout(paylas, 250); };
+  yukle();
   $('#tok', m).onclick = async () => {
     if (!f.reportValidity()) return; paylas();
     const P = plan.filter(p => p.a > 0); if (!P.length) return toast('Ödəniləcək məbləğ yoxdur');
@@ -2783,16 +2781,29 @@ async function topluOdenis(ist, voen0, opt = {}) {
     const bank = bankSecimDeyer(f); if (bank && bank.xeta) { $('#tok', m).disabled = false; return toast(bank.xeta); }
     if (bank && r2(P.reduce((t, p) => t + p.a - p.e, 0)) < 0.01) { $('#tok', m).disabled = false; return toast('Bankda köçürmə üçün əsas hissə olmalıdır — yalnız ƏDV qalıbsa, onu ƏDV depozitindən ödəyin'); }
     const kn = knDeyer(f, bank); if (!kn.ok) { $('#tok', m).disabled = false; f.kn.focus(); return toast('Köçürmə nömrəsini yazın'); }
+    // ƏDV depozitdən: bankdan/ödənişdə yalnız əsas yazılır, ƏDV hissələri üçün vergi kabinetində depozit köçürməsinin qaralaması yaradılır
+    const dep = !!(f.dep && f.dep.checked), PE = dep ? P.filter(p => p.e > 0.004) : [];
+    if (dep) { P.forEach(p => { p.dE = p.e; p.a = r2(p.a - p.e); p.e = 0; }); }
+    const depYarat = async () => { if (!PE.length) return '';
+      const AS = await vkAsanlar().catch(() => []), x = (bank && AS.find(z => z.tel === bank.tel)) || AS.find(z => z.id === localStorage.getItem('bimza_asan')) || AS[0];
+      if (!x) return ' · ƏDV depozit qaralaması yaradılmadı: Asan İmza yoxdur';
+      const sn = z => `${z.seriya || ''}${z.nomre || ''}`.replace(/\s+/g, ''), A = await ayarlar();
+      const od = [{ tin: list[0].voen, ad: list[0].kontragent || '', mebleg: r2(PE.reduce((t, p) => t + p.dE, 0)), teyinat: ('ƏDV köçürməsi ' + PE.map(p => sn(p.x)).join(', ')).slice(0, 250),
+        qaimeler: PE.map(p => ({ serialNumber: sn(p.x), amount: Math.abs(p.dE - num(p.x.edv)) < 0.005 ? r2(num(p.x.esas)) : evezEsas(p.dE, p.x.esas), date: p.x.tarix, qid: p.x.id, edv: p.dE })) }];
+      await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: String(A.firma_voen || '').replace(/\D/g, ''), nov: 'edv_depozit', parametr: { odenisler: od, imzaya: false, tel: x.tel, uid: x.uid } }));
+      return ` · ƏDV ${fmt(od[0].mebleg, 2)} ₼ üçün depozit köçürməsinin qaralaması vergi kabinetində yaradılır (FACTS Köməkçi → ƏDV depoziti)`; };
     if (f.gz && f.gz.checked) {
       try { const g = { ist, voen: list[0].voen, kontragent: list[0].kontragent, tarix: f.t.value, hesab_id: f.h.value ? +f.h.value : null, qeyd, setir: P.map(p => ({ qaime_id: p.x.id, mebleg: p.a, edv: p.e, seriya: p.x.seriya, nomre: p.x.nomre })),
           yaradan: S.user && S.user.email, vaxt: new Date().toISOString(), ...(kn.ref ? { bank: { ref: kn.ref } } : {}) };
         g.id = await GOZL.yaz(g);
         if (bank) await bankKocurmeGonder(g, bank);
-        closeModal(); toast(bank ? `Gözləmədə qeydə alındı və bankda köçürmə tapşırığı göndərildi${bank.test ? ' (test)' : ''} — nəticə Ödənişlər → Gözləyən bölməsində görünəcək` : `Gözləmədə: ${P.length} qaimə, ${fmt(r2(P.reduce((t, p) => t + p.a, 0)), 2)} ₼ — gözləmədə statusu ilə qeydə alındı`, 6000); refresh(); } catch (er) { fail(er); $('#tok', m).disabled = false; }
+        const dm = await depYarat().catch(er => ' · ƏDV depozit qaralaması yaradılmadı: ' + (er.message || er)); if (dm) toast(dm.slice(3), 7000);
+        closeModal(); if (!dm) toast(bank ? `Gözləmədə qeydə alındı və bankda köçürmə tapşırığı göndərildi${bank.test ? ' (test)' : ''} — nəticə Ödənişlər → Gözləyən bölməsində görünəcək` : `Gözləmədə: ${P.length} qaimə, ${fmt(r2(P.reduce((t, p) => t + p.a, 0)), 2)} ₼ — gözləmədə statusu ilə qeydə alındı`, 6000); refresh(); } catch (er) { fail(er); $('#tok', m).disabled = false; }
       return;
     }
     try { await q(sb.from('qaime_odenisleri').insert(P.map(p => ({ qaime_id: p.x.id, tarix: f.t.value, mebleg: p.a, edv: p.e, hesab_id: f.h.value ? +f.h.value : null, qeyd }))));
-      closeModal(); S.cache.bh = null; toast(`${P.length} qaiməyə ${fmt(r2(P.reduce((s, p) => s + p.a, 0)), 2)} ₼ ödəniş yazıldı`); refresh();
+      const dm = await depYarat().catch(er => ' · ƏDV depozit qaralaması yaradılmadı: ' + (er.message || er));
+      closeModal(); S.cache.bh = null; toast(`${P.length} qaiməyə ${fmt(r2(P.reduce((s, p) => s + p.a, 0)), 2)} ₼ ödəniş yazıldı${dm}`, dm ? 7000 : undefined); refresh();
     } catch (er) { fail(er); $('#tok', m).disabled = false; }
   };
 }
