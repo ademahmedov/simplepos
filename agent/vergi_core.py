@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.22'
+VERSIYA = '1.9.23'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -851,6 +851,7 @@ class Vergi:
             if irəli: irəli(len(L))
             if len(p) < 50: break
             time.sleep(0.4)
+        self.son_tam = statuslar is None and tipler is None and novler is None   # süzgəcsiz oxundu — dövrdə vergidə olan bütün qaimələr
         return L if xam else [qisa(x, 'outbox' in yol) for x in L]
 
     def qaime_mallari(self, eid, menbe='avis'):
@@ -1475,7 +1476,7 @@ class Icraci:
         gon = p.get('istiqamet') == 'gonderilen'; ad = 'Göndərilən' if gon else 'Gələn'
         self.f.yaz(t['id'], {'status': 'isleyir', 'mesaj': f"{ad} qaimələr oxunur ({p.get('a')} – {p.get('b')})…", 'kod': None})
         L = (v.gonderilen_qaimeler if gon else v.gelen_qaimeler)(p['a'], p['b'], irəli=lambda k: self.f.yaz(t['id'], {'mesaj': f'Oxunur… {k} qaimə'}))
-        self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'qaimeler': L, 'say': len(L), 'voen': t['voen'], 'a': p['a'], 'b': p['b'], 'istiqamet': 'gonderilen' if gon else 'gelen'},
+        self.f.yaz(t['id'], {'status': 'bitdi', 'netice': {'qaimeler': L, 'say': len(L), 'voen': t['voen'], 'a': p['a'], 'b': p['b'], 'istiqamet': 'gonderilen' if gon else 'gelen', 'tam': bool(getattr(v, 'son_tam', False))},
                              'mesaj': f'{len(L)} {ad.lower()} qaimə oxundu', 'kod': None})
         self.log(f"Tapşırıq #{t['id']}: {len(L)} qaimə")
 

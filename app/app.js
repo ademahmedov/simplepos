@@ -2859,7 +2859,7 @@ async function qaimeKart(r) {
 }
 async function qaimeKartYenile(id) { const r = await q(sb.from('v_qaimeler').select('*').eq('id', id).maybeSingle()); refresh(); if (r) setTimeout(() => qaimeKart(r), 300); }
 
-const LEGV_RE = /passiv|ləğv edildi|silindi|canceled|deletedBySystem/i, GOZLE_RE = /gözlə|düzəlişə qaytarıl/i;
+const LEGV_RE = /passiv|ləğv edildi|silindi|silinib|canceled|deletedBySystem/i, GOZLE_RE = /gözlə|düzəlişə qaytarıl/i;
 async function qaimeIdxal(ist) {
   const gelen = ist === 'gelen';
   // harada qalmışdıq: sonuncu yükləmə vaxtı və bazadakı ən son qaimənin tarixi
@@ -2893,7 +2893,7 @@ async function bankKatQaimeyeGore(ist, voenler) {
   let n = 0; for (const h of hisse(voenler, 100)) { const r = await q(sb.from('bank_emeliyyatlari').update({ kateqoriya: yeni }).eq('nov', nov).eq('kateqoriya', kohne).in('voen', h).select('id')); n += r.length; }
   return n;
 }
-async function qaimeYaz(ist, rows, ir = () => {}) {
+async function qaimeYaz(ist, rows, ir = () => {}, dovr = null) {
   _odSinx.t = 0;
   const gelen = ist === 'gelen';
   const var_ = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,status,esas,edv,edvsiz,kontragent,tarix,xam,qaytarma,yazilib,ilkin').eq('istiqamet', ist).order('id'));
@@ -2928,6 +2928,11 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
     else if (meblegDeyisib || !!x.qaytarma !== v.qaytarma) yen.push([x.id, { esas, edv, edvsiz, xam: v.xam, qaytarma: v.qaytarma }]);
     else { eyni++; if (!x.xam && v.xam) xamYaz.push({ id: x.id, xam: v.xam }); }
   });
+  // köməkçi bütün dövrü oxuyubsa: həmin dövrdə saytda olan, vergidən gəlmiş, amma vergidə artıq olmayan qaimə — vergidə silinib
+  let silinen = 0;
+  // (yalnız köməkçi süzgəcsiz oxuyubsa; dövrün ilk və son günü saat qurşağı fərqinə görə yoxlanmır)
+  if (dovr && dovr.tam && dovr.a && dovr.b && rows.length) var_.forEach(x => { if (x.ilkin || x.yazilib || !x.xam || LEGV_RE.test(x.status || '') || x.tarix <= dovr.a || x.tarix >= dovr.b || gor.has(acar(x))) return;
+    st.push([x.id, { status: 'Vergidə silinib', kohne_status: x.status, status_deyisib: new Date().toISOString(), status_bax: false }]); silinen++; });
   const n = yeni.length + yen.length + st.length + bag.length; let i = 0;
   for (const h of hisse(yeni, 500)) { await q(sb.from('qaimeler').insert(h)); i += h.length; ir(i, n); }
   for (const [id, v] of [...st, ...yen, ...bag]) { await q(sb.from('qaimeler').update(v).eq('id', id)); i++; if (i % 10 === 0) ir(i, n); }
@@ -2942,7 +2947,7 @@ async function qaimeYaz(ist, rows, ir = () => {}) {
   await bankKatQaimeyeGore(ist, [...new Set(rows.map(r => String(r.voen || '').replace(/\D/g, '')).filter(v => v.length === 10))]).catch(() => 0);
   await ayarYaz(A2, 'son_yukleme_' + ist, new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 19).replace('T', ' ')); S.cache.ayar = null;
   try { localStorage.setItem('son_yukleme_' + S.magaza.id, new Date().toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })); } catch (_) {}
-  return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu${gozleyen ? ` · ${gozleyen} qaimə vergidə hələ təsdiq gözləyir, gətirilmədi` : ''} · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
+  return `${bag.length ? `${bag.length} saytda yazılmış qaimə e-taxes ilə bağlandı · ` : ''}${yeni.length} yeni qaimə əlavə olundu${gozleyen ? ` · ${gozleyen} qaimə vergidə hələ təsdiq gözləyir, gətirilmədi` : ''} · ${eyni} qaimə artıq var idi${st.length ? ` · ${st.length} qaimənin statusu dəyişdi (Qaimələr bölməsində bildiriş)` : ''}${yenMebleg ? ` · ${yenMebleg} qaimənin məbləği yeniləndi` : ''}${buraxildi ? ` · ${buraxildi} passiv/ləğv qaimə buraxıldı` : ''}${silinen ? ` · ${silinen} qaimə vergidə silinib — uçotdan çıxarıldı` : ''}${k ? ` · ${k} yeni kontragent` : ''}`;
 }
 
 /* ---------- İdxal / İxrac ---------- */
@@ -3447,7 +3452,7 @@ async function bankCixarisForm(bh, sec) {
     all(() => sb.from('v_qaime_odenisleri').select('hesab_id,istiqamet,mebleg').in('hesab_id', L.map(h => h.id)).order('id')).catch(() => [])]);
   const qal = new Map(L.map(h => [h.id, num(h.ilkin_qaliq)])), art = (id, m) => qal.set(id, r2(qal.get(id) + m));
   bq.forEach(x => art(x.hesab_id, x.nov === 'Mədaxil' ? num(x.mebleg) : -num(x.mebleg))); qo.forEach(x => art(x.hesab_id, x.istiqamet === 'geden' ? num(x.mebleg) : -num(x.mebleg)));
-  const t0 = L.map(h => son.get(h.id) || ayBasi(today())).sort()[0];
+  const t0 = ayBasi(today());
   let secA = ''; try { secA = localStorage.getItem('bimza_asan') || ''; } catch (_) {}
   const m = modal('Çıxarış al — Kapital Bank', `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th class="cb"></th><th>Hesab</th><th>Valyuta</th><th>Son əməliyyat</th><th class="n">Qalıq (FACTS)</th></tr></thead>
       <tbody>${L.map(h => `<tr><td class="cb"><input type="checkbox" data-cx="${h.id}" ${sec === h.id || !L.some(x => x.id === sec) ? 'checked' : ''}></td><td>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</td><td>${esc(h.valyuta || 'AZN')}</td><td>${son.get(h.id) ? fd(son.get(h.id)) : '—'}</td><td class="n">${fmt(qal.get(h.id) || 0, 2)}</td></tr>`).join('')}</tbody></table></div>
@@ -3456,8 +3461,7 @@ async function bankCixarisForm(bh, sec) {
     '<button class="btn" data-close>Bağla</button><button class="btn primary" id="cxok">Çıxarışı al</button>', true);
   m.style.maxWidth = '1080px'; m.style.width = '96vw';
   // "Tarixdən" — seçilmiş hesabların ən köhnə son əməliyyat günü
-  const tA = () => { const S_ = $$('[data-cx]', m).filter(c => c.checked).map(c => son.get(+c.dataset.cx) || ayBasi(today())).sort(); if (S_.length) $('#cxa', m).value = S_[0]; };
-  $$('[data-cx]', m).forEach(c => c.onchange = tA); tA();
+
   $('#cxok', m).onclick = async () => { const H = $$('[data-cx]', m).filter(c => c.checked).map(c => L.find(h => h.id === +c.dataset.cx)), a = $('#cxa', m).value, b = $('#cxb', m).value;
     if (!H.length) return toast('Hesab seçin'); if (!a || !b || b < a) return toast('Dövrü düzgün seçin');
     const x_ = $('#cxas', m) ? AS.find(z => z.id === $('#cxas', m).value) : AS[0]; if (x_) try { localStorage.setItem('bimza_asan', x_.id); } catch (_) {}
@@ -7106,7 +7110,7 @@ async function vergidenBanner(yer) {
   d.innerHTML = `<span style="flex:1">Vergidən alınmış <b>${T.reduce((a, t) => a + t.netice.say, 0)}</b> qaimə hələ FACTS-a yazılmayıb.</span><button class="btn primary sm">İndi yaz</button>`;
   $(yer).appendChild(d);
   d.querySelector('button').onclick = async e => { e.target.disabled = true; const r = [];
-    try { for (const t of T) { r.push(await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice))); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); }
+    try { for (const t of T) { r.push(await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice), undefined, t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); }
       S.cache = {}; toast(r.join(' · '), 7000); refresh(); } catch (er) { e.target.disabled = false; fail(er); } };
 }
 // Qaimələr səhifəsindən birbaşa: köməkçi vergi kabinetindən gələn qaimələri oxuyur, bitəndə FACTS-a özü yazılır
@@ -7205,7 +7209,7 @@ async function kmNisan() {
     if (t.nov === 'qaime_mallari') return vergidenMallar(null, t.id);
     if (t.nov === 'gomruk_gb') return gomrukIdxal(t.id);
     if (t.nov === 'qaime_paket') { await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {}); return kmNisan(); }
-    b.disabled = true; try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
+    b.disabled = true; try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice), undefined, t.netice); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) kmNisan(); });
 // bəyannamənin mal sətirləri: invoys, gömrük dəyəri, rüsum, ƏDV, yığım, maya
@@ -7405,7 +7409,7 @@ async function vergidenAl(sonra, ist0) {
       ${['bitdi', 'xeta', 'legv'].includes(t.status) ? '' : '<div class="muted" style="font-size:12.5px;margin-top:8px">Pəncərəni bağlaya bilərsiniz — iş arxa planda davam edir, bitəndə aşağı sol küncdə xəbər çıxacaq.</div>'}`;
     if (t.status === 'bitdi') {
       if (t.idxal) { h.innerHTML += '<div class="muted" style="margin-top:6px">Artıq FACTS-a yazılıb.</div>'; return; }
-      try { const n = t.netice || {}, r = n.say ? await qaimeYaz(vkIst(n), vkSetirler(n)) : `Bu dövrdə ${vkIst(n) === 'geden' ? 'göndərilən' : 'gələn'} qaimə yoxdur`;
+      try { const n = t.netice || {}, r = n.say ? await qaimeYaz(vkIst(n), vkSetirler(n), undefined, n) : `Bu dövrdə ${vkIst(n) === 'geden' ? 'göndərilən' : 'gələn'} qaimə yoxdur`;
         await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {};
         h.innerHTML = `<div class="banner b-green-bg" style="display:block">${esc(r)}</div>`; $('#vgok', m).textContent = 'Hazırdır'; $('#vgok', m).onclick = () => { closeModal(); sonra && sonra(); }; $('#vgok', m).disabled = false;
       } catch (er) { fail(er); }
@@ -7668,7 +7672,7 @@ async function pageVkomek(params) {
     $('#vkhal').innerHTML = aktiv && !L.some(t => t.status !== 'gozleyir' && ['isleyir', 'asan'].includes(t.status)) && L.some(t => t.status === 'gozleyir' && Date.now() - new Date(t.yaradilib) > 20000)
       ? `<div class="banner b-amber-bg">Tapşırıq köməkçini gözləyir. Kompüterinizdə <b>FACTS Köməkçi</b> açıqdırmı? Açıq deyilsə, işə salın — tapşırığı özü götürəcək.</div>` : '';
     $$('[data-vi]').forEach(b => b.onclick = async () => { const t = L.find(x => x.id === +b.dataset.vi); b.disabled = true; b.textContent = 'Yazılır…';
-      try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice)); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
+      try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice), undefined, t.netice); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 6000); ciz(); } catch (e) { b.disabled = false; b.textContent = 'FACTS-a yaz'; fail(e); } });
     $$('[data-vd]').forEach(b => b.onclick = () => vkDepYaz(L.find(x => x.id === +b.dataset.vd), ciz));
     $$('[data-vl]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').update({ status: 'legv', mesaj: 'İstifadəçi ləğv etdi', parametr: {} }).eq('id', +b.dataset.vl)); ciz(); });
     $$('[data-vs]').forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').delete().eq('id', +b.dataset.vs)); ciz(); });
