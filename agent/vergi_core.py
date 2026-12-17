@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.19'
+VERSIYA = '1.9.20'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -407,6 +407,42 @@ class BirbankWeb:
             'gppExtra': {'categoryName': X['kateqoriya'], 'serviceName': X['ad'], 'serviceId': X['id']}, 'fields': sahe}, ne='ödənişin yaradılması') or {}
         t['_nov'], t['_teyinat'] = secim[0], secim[1]
         return t
+
+    def hesablar(self):
+        j = self._s('GET', '/w/accounts?fetchBranchName=true', ne='hesablar') or {}
+        return [x for x in (j.get('accounts') if isinstance(j, dict) else j) or [] if isinstance(x, dict)]
+
+    def cixaris(self, iban, a, b):
+        """Hesabın çıxarışı (a, b — YYYY-MM-DD): hər əməliyyat qarşı tərəfin adı, VÖEN-i və IBAN-ı ilə. Ay-ay oxunur."""
+        acc = iban[8:]; R = []; ilkin = None
+        d = datetime.date.fromisoformat(a); son = datetime.date.fromisoformat(b)
+        while d <= son:
+            ay_son = min(son, (d.replace(day=28) + datetime.timedelta(days=4)).replace(day=1) - datetime.timedelta(days=1))
+            q = f'accountNo={acc}&dateFrom={d.isoformat()}&dateTo={ay_son.isoformat()}&type=ALL'
+            st = (self._s('GET', '/w/accounts/statements?' + q, ne='çıxarış') or {}).get('accountStatements') or []
+            cd = self._s('GET', '/w/accounts/statements/credit-debit?' + q, ne='çıxarışın qarşı tərəfləri') or {}
+            K = {}
+            for x in (cd.get('debitStatements') or []) + (cd.get('creditStatements') or []):
+                r0 = str(x.get('trnRefNo') or '').split('/')[0].strip()
+                try: am = round(float(x.get('fcyAmount') or x.get('lcyAmount') or 0), 2)
+                except Exception: am = 0
+                K.setdefault((r0, am), []).append(x); K.setdefault((r0, None), []).append(x)
+            for x in st:
+                ref = str(x.get('trnRefNo') or '').strip(); m = float(x.get('fcyAmount') or x.get('lcyAmount') or 0); r0 = ref.split('/')[0].strip()
+                lst = K.get((r0, round(m, 2))) or K.get((r0, None)) or []
+                y = lst.pop(0) if lst else {}
+                mx = m < 0 or x.get('drcrInd') == 'D'
+                ad = (y.get('beneficiaryName') if mx else y.get('payrollName')) or ''
+                voen = (y.get('receiverTaxId') if mx else y.get('payrollTaxId')) or ''
+                eiban = (y.get('contrPayingIban') if mx else y.get('contrReceiverIban')) or ''
+                bal = x.get('fcyBalance') or x.get('lcyBalance')
+                if ilkin is None and bal is not None:
+                    try: ilkin = round(float(bal) - m, 2)
+                    except Exception: pass
+                R.append({'tarix': x.get('trnDt'), 'sened': ref, 'mebleg': m if not mx else -abs(m), 'ad': ad, 'voen': re.sub(r'\D', '', str(voen)), 'eiban': eiban,
+                          'teyinat': x.get('purpose') or '', 'balans': bal, 'valyuta': x.get('acCcy')})
+            d = ay_son + datetime.timedelta(days=1)
+        return {'iban': iban, 'ilkin': ilkin, 'setirler': R}
 
     def gpp_siyahi(self, n=100):
         j = self._s('GET', f'/w/gpp/transfer?sort=id%2Cdesc&size={n}', ne='HÖP ödənişləri')
@@ -1026,6 +1062,7 @@ class Icraci:
             try:
                 if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
                 if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil', 'bank_budce_st'): self._bank_budce(t, p, tel, uid); continue
+                if t['nov'] == 'bank_cixaris': self._bank_cixaris(t, p, tel, uid); continue
                 if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
@@ -1071,6 +1108,20 @@ class Icraci:
             try: self.gppx = json.load(open(os.path.join(KONF_DIR, 'hop_kodlar.json'), encoding='utf-8'))
             except Exception: self.gppx = {}
         return self.gppx
+
+    def _bank_cixaris(self, t, p, tel, uid):
+        """Seçilmiş hesabların çıxarışı Birbank-dan (yalnız oxuyur). Nəticə FACTS-da bank çıxarışı kimi yüklənir."""
+        w = self._bw(t, tel, uid); a, b = p.get('a'), p.get('b'); H = []
+        L = [str(x).replace(' ', '').upper() for x in p.get('hesablar') or []]
+        if not L: raise Xeta('Hesab seçilməyib')
+        for i, iban in enumerate(L, 1):
+            self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'Çıxarış oxunur {i}/{len(L)}: {iban[-4:]} · {a} — {b}'})
+            try: H.append({**w.cixaris(iban, a, b), 'ok': True})
+            except Xeta as e: H.append({'iban': iban, 'ok': False, 'xeta': str(e)}); self.log(str(e))
+        n = sum(len(x.get('setirler') or []) for x in H if x.get('ok'))
+        ok = sum(1 for x in H if x.get('ok'))
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'hesablar': H, 'a': a, 'b': b},
+                             'mesaj': f'{ok} hesabın çıxarışı oxundu — {n} əməliyyat' if ok else (H[0].get('xeta') if H else 'Çıxarış yoxdur')})
 
     def _bank_budce(self, t, p, tel, uid):
         """Büdcə ödənişləri bankın daxili HÖP xidməti ilə: yaratma (imzasız) və ya imzaya göndərmə (PIN2 sahibkarda)."""

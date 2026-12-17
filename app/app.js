@@ -3030,7 +3030,7 @@ function gomrukForm(nov, r) {
 const BANK_KAT = ['POS satışı', 'Kreditlə satış', 'Alıcıdan daxilolma', 'Təchizatçıya ödəniş', 'Vergi ödənişi', 'Əmək haqqı', 'DSMF / sığorta', 'Kredit / borc', 'Təsisçi', 'Kassadan mədaxil', 'Bank xərci', 'Kredit faizi', 'Hesablar arası', 'Digər xərc', 'Digər gəlir'];
 async function pageBank(params) {
   const w = canWrite(), dep = params.get('dep') === '1';
-  shell(dep ? 'depozit' : 'bank', dep ? 'ƏDV depozit' : 'Bank və kassa', '', `${w ? `<button class="btn" id="bidx">${ico('up')}Import</button><button class="btn" id="bhyeni">${ico('plus')}Yeni hesab</button>${dep ? '' : '<button class="btn" id="bkassa">+ Kassa</button>'}<button class="btn primary" id="byeni">${ico('plus')}Əməliyyat</button>` : ''}`);
+  shell(dep ? 'depozit' : 'bank', dep ? 'ƏDV depozit' : 'Bank və kassa', '', `${w ? `${dep ? '' : `<button class="btn" id="bcix">${ico('down')}Çıxarış al</button>`}<button class="btn" id="bidx">${ico('up')}Import</button><button class="btn" id="bhyeni">${ico('plus')}Yeni hesab</button>${dep ? '' : '<button class="btn" id="bkassa">+ Kassa</button>'}<button class="btn primary" id="byeni">${ico('plus')}Əməliyyat</button>` : ''}`);
   const [bh, be, qo] = await Promise.all([bankHesablari(), all(() => sb.from('bank_emeliyyatlari').select('*').order('tarix').order('id')),
     all(() => sb.from('v_qaime_odenisleri').select('*').order('tarix').order('id')).then(l => l.filter(x => x.hesab_id != null))]);
   const sec = +(params.get('h') || (bh[0] && bh[0].id) || 0);
@@ -3044,6 +3044,8 @@ async function pageBank(params) {
   };
   if ($('#byeni')) $('#byeni').onclick = () => bh.length ? bankEmForm(null, sec) : toast('Əvvəlcə bank hesabı əlavə edin');
   if ($('#bidx')) $('#bidx').onclick = () => bankIdxal(sec, bh);
+  if ($('#bcix')) $('#bcix').onclick = () => bankCixarisForm(bh, sec);
+  if (!dep) await bankCixarisYukle(bh);
   // bank kateqoriyalarını uçot qaydalarına uyğunlaşdır (bir dəfə; import və dəyişiklikdən sonra yenidən)
   if (canWrite() && !S.cache.bkY) { S.cache.bkY = 1; bankKatYenile().then(n => { if (n && location.hash.startsWith('#/' + (dep ? 'depozit' : 'bank'))) route(); }).catch(() => {}); }
   // kassa: nağd pulun bütün hərəkəti uçotdan (221) — aylıq satış, banka mədaxil, POS, nağd ödənişlər
@@ -3432,9 +3434,57 @@ function qaimeRefler(t) {
 }
 // Təyinata 130 simvol sığdığı üçün qaimə nömrələri tam yazılmır — ödənişlər qaimələrə avtomatik bağlanmır; ödəniş vəziyyəti əvəzləşmə faylından gəlir
 const BANK_AVTO_BAGLA = false;
-function bankIdxal(hesabId, bh) {
+// Bank çıxarışını bankdan almaq (Birbank — Asan İmza PIN1 ilə, yalnız oxuyur). Nəticə Import qaydası ilə yüklənir: təkrarlar buraxılır, kateqoriyalar qaydalarla
+const kapitalMi = h => /^AZ\d{2}AIIB/i.test(String(h.hesab_no || '').replace(/\s/g, ''));
+async function bankCixarisForm(bh, sec) {
+  const L = bh.filter(h => kapitalMi(h) && h.aktiv !== false);
+  if (!L.length) return toast('Kapital Bank hesabı yoxdur — hələlik yalnız Kapital Bank hesablarının çıxarışı alınır');
+  const AS = await vkAsanlar().catch(() => []); if (!AS.length) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
+  const be = await all(() => sb.from('bank_emeliyyatlari').select('hesab_id,tarix').in('hesab_id', L.map(h => h.id)).order('tarix', { ascending: false }).limit(2000)).catch(() => []);
+  const son = new Map(); be.forEach(x => { if (!son.has(x.hesab_id)) son.set(x.hesab_id, x.tarix); });
+  const t0 = L.map(h => son.get(h.id) || ayBasi(today())).sort()[0];
+  let secA = ''; try { secA = localStorage.getItem('bimza_asan') || ''; } catch (_) {}
+  const m = modal('Çıxarış al — Kapital Bank', `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th class="cb"></th><th>Hesab</th><th>Valyuta</th><th>Son əməliyyat</th></tr></thead>
+      <tbody>${L.map(h => `<tr><td class="cb"><input type="checkbox" data-cx="${h.id}" ${sec === h.id || !L.some(x => x.id === sec) ? 'checked' : ''}></td><td>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</td><td>${esc(h.valyuta || 'AZN')}</td><td>${son.get(h.id) ? fd(son.get(h.id)) : '—'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row2" style="margin-top:12px"><div class="field"><label class="f">Tarixdən</label><input class="in" type="date" id="cxa" value="${t0}"></div><div class="field"><label class="f">Tarixədək</label><input class="in" type="date" id="cxb" value="${today()}"></div></div>
+    ${AS.length > 1 ? `<div class="field"><label class="f">Asan İmza</label><select class="in" id="cxas">${AS.map(x => `<option value="${esc(x.id)}"${x.id === secA ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>` : ''}`,
+    '<button class="btn" data-close>Bağla</button><button class="btn primary" id="cxok">Çıxarışı al</button>');
+  $('#cxok', m).onclick = async () => { const H = $$('[data-cx]', m).filter(c => c.checked).map(c => L.find(h => h.id === +c.dataset.cx)), a = $('#cxa', m).value, b = $('#cxb', m).value;
+    if (!H.length) return toast('Hesab seçin'); if (!a || !b || b < a) return toast('Dövrü düzgün seçin');
+    const x_ = $('#cxas', m) ? AS.find(z => z.id === $('#cxas', m).value) : AS[0]; if (x_) try { localStorage.setItem('bimza_asan', x_.id); } catch (_) {}
+    const A = await ayarlar();
+    try { await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: String(A.firma_voen || '').replace(/\D/g, ''), nov: 'bank_cixaris', parametr: { hesablar: H.map(h => String(h.hesab_no).replace(/\s/g, '').toUpperCase()), a, b, tel: x_.tel, uid: x_.uid } }));
+      closeModal(); toast('Tapşırıq köməkçiyə göndərildi — telefonda PIN1 ilə Birbank-a girişi təsdiqləyin', 6000); refresh(); } catch (er) { fail(er); } };
+}
+// köməkçinin oxuduğu çıxarışları yüklə; gözləyən tapşırıq varsa vəziyyətini göstər
+async function bankCixarisYukle(bh) {
+  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod,netice,idxal,yaradilib').eq('magaza_id', S.magaza.id).eq('nov', 'bank_cixaris').eq('idxal', false).order('id')).catch(() => []);
+  if (!TT || !TT.length) return;
+  const msj = [];
+  for (const t of TT.filter(t => t.status === 'bitdi')) {
+    for (const x of ((t.netice || {}).hesablar || [])) {
+      if (!x.ok) { msj.push(`${x.iban.slice(-4)}: ${x.xeta || 'alınmadı'}`); continue; }
+      const h = bh.find(z => String(z.hesab_no || '').replace(/\s/g, '').toUpperCase() === x.iban); if (!h) continue;
+      const cfg = bankIdxalCfg(h.id, bh); cfg.ust([['Hesab nömrəsi', x.iban, 'Hesabın valyutası', h.valyuta || 'AZN', ...(x.ilkin != null ? ['İlkin qalıq', String(x.ilkin)] : [])]]);
+      const rows = (x.setirler || []).map(r => ({ tarix: r.tarix, sened: r.sened, mebleg: num(r.mebleg), eks: `${r.eiban || ''} / ${r.ad || ''} / ${r.voen || ''}`, voen: r.voen || null, eiban: r.eiban || null, teyinat: r.teyinat || '', balans: r.balans != null ? num(r.balans) : null }));
+      try { msj.push(await cfg.yaz(rows, () => {})); } catch (er) { msj.push(`${h.bank}: ${er.message || er}`); }
+    }
+    await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {});
+  }
+  for (const t of TT.filter(t => ['xeta', 'legv'].includes(t.status))) { if (t.status === 'xeta') msj.push('Çıxarış alınmadı: ' + (t.mesaj || '')); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {}); }
+  if (msj.length) { S.cache = {}; toast(msj.join(' · '), 9000); setTimeout(() => route(), 300); return; }
+  const g = TT.find(t => !['bitdi', 'xeta', 'legv'].includes(t.status)); if (!g) return;
+  const d = document.createElement('div'); d.className = 'banner no-print'; d.style.marginBottom = '12px';
+  d.innerHTML = `Çıxarış alınır: ${esc(g.mesaj || 'köməkçini gözləyir')}${g.kod ? ` · yoxlama kodu <b>${esc(g.kod)}</b>` : ''}`; $$('.cx-ban').forEach(x => x.remove()); d.classList.add('cx-ban'); $('#page').parentElement.insertBefore(d, $('#page'));
+  const h0 = location.hash, iv = setInterval(async () => { if (location.hash !== h0) return clearInterval(iv);
+    const r = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod').eq('id', g.id).maybeSingle()).catch(() => null); if (!r) return;
+    d.innerHTML = `Çıxarış alınır: ${esc(r.mesaj || 'köməkçini gözləyir')}${r.kod ? ` · yoxlama kodu <b>${esc(r.kod)}</b>` : ''}`;
+    if (['bitdi', 'xeta', 'legv'].includes(r.status)) { clearInterval(iv); route(); } }, 4000);
+}
+function bankIdxal(hesabId, bh) { idxalPencere(bankIdxalCfg(hesabId, bh)); }
+function bankIdxalCfg(hesabId, bh) {
   let ust = [], gunler = [];
-  idxalPencere({
+  return ({
     // Azər-Türk: gün başlıqları ("Valyutalaşma tarixi: …") və gündəlik yekun sətirləri əməliyyat deyil — qalıqlar götürülür
     atla: r => { const t = r.map(x => String(x == null ? '' : x)).join(' ');
       if (/Günün\s+sonuna\s+qalıq/i.test(t)) { const q_ = idxalEded((t.match(/Günün\s+sonuna\s+qalıq:?\s*(-?[\d.,]+)/i) || [])[1]), e = r.map(x => idxalEded(String(x == null ? '' : x).trim())).filter(x => x != null && !isNaN(x));
@@ -7088,7 +7138,7 @@ async function vergidenMallar(var_, tidVar) {
   };
 }
 // FACTS Köməkçinin arxa plandakı işləri: aşağı sol küncdə kiçik nişan (pəncərə bağlansa da iş görünür, bitəndə nəticə bir kliklə açılır)
-const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_budce_sil: 'Büdcə ödənişinin silinməsi', bank_maas_sil: 'Əmək haqqı paketinin silinməsi', bank_budce_st: 'Büdcə ödənişlərinin statusu', bank_maas_st: 'Əmək haqqı paketlərinin statusu', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
+const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_budce_sil: 'Büdcə ödənişinin silinməsi', bank_maas_sil: 'Əmək haqqı paketinin silinməsi', bank_budce_st: 'Büdcə ödənişlərinin statusu', bank_maas_st: 'Əmək haqqı paketlərinin statusu', bank_cixaris: 'Bank çıxarışı', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
 async function kmNisan() {
   clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
   let el = document.getElementById('km-nisan');
