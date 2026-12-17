@@ -3453,7 +3453,11 @@ async function bankCixarisForm(bh, sec) {
       <tbody>${L.map(h => `<tr><td class="cb"><input type="checkbox" data-cx="${h.id}" ${sec === h.id || !L.some(x => x.id === sec) ? 'checked' : ''}></td><td>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</td><td>${esc(h.valyuta || 'AZN')}</td><td>${son.get(h.id) ? fd(son.get(h.id)) : '—'}</td><td class="n">${fmt(qal.get(h.id) || 0, 2)}</td></tr>`).join('')}</tbody></table></div>
     <div class="row2" style="margin-top:12px"><div class="field"><label class="f">Tarixdən</label><input class="in" type="date" id="cxa" value="${t0}"></div><div class="field"><label class="f">Tarixədək</label><input class="in" type="date" id="cxb" value="${today()}"></div></div>
     ${AS.length > 1 ? `<div class="field"><label class="f">Asan İmza</label><select class="in" id="cxas">${AS.map(x => `<option value="${esc(x.id)}"${x.id === secA ? ' selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>` : ''}`,
-    '<button class="btn" data-close>Bağla</button><button class="btn primary" id="cxok">Çıxarışı al</button>');
+    '<button class="btn" data-close>Bağla</button><button class="btn primary" id="cxok">Çıxarışı al</button>', true);
+  m.style.maxWidth = '1080px'; m.style.width = '96vw';
+  // "Tarixdən" — seçilmiş hesabların ən köhnə son əməliyyat günü
+  const tA = () => { const S_ = $$('[data-cx]', m).filter(c => c.checked).map(c => son.get(+c.dataset.cx) || ayBasi(today())).sort(); if (S_.length) $('#cxa', m).value = S_[0]; };
+  $$('[data-cx]', m).forEach(c => c.onchange = tA); tA();
   $('#cxok', m).onclick = async () => { const H = $$('[data-cx]', m).filter(c => c.checked).map(c => L.find(h => h.id === +c.dataset.cx)), a = $('#cxa', m).value, b = $('#cxb', m).value;
     if (!H.length) return toast('Hesab seçin'); if (!a || !b || b < a) return toast('Dövrü düzgün seçin');
     const x_ = $('#cxas', m) ? AS.find(z => z.id === $('#cxas', m).value) : AS[0]; if (x_) try { localStorage.setItem('bimza_asan', x_.id); } catch (_) {}
@@ -3543,8 +3547,10 @@ function bankIdxalCfg(hesabId, bh) {
         h = await q(sb.from('bank_hesablari').insert({ bank, hesab_no: iban || null, valyuta: val, ilkin_qaliq: ilkin != null && !isNaN(ilkin) ? ilkin : 0, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : ((String(idxalPencere.fayl || '').match(/^(\d{2})\.(\d{2})\.(\d{4})_/) || []).slice(1).reverse().join('-') || null) }).select().single());
       }
       else if (!num(h.ilkin_qaliq) && !h.ilkin_tarix && ilkin != null && !isNaN(ilkin) && Math.abs(ilkin) > 0.004) {
-        const t0 = rows.map(r => r.tarix).filter(Boolean).sort()[0] || null;
-        h = await q(sb.from('bank_hesablari').update({ ilkin_qaliq: ilkin, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : t0 }).eq('id', h.id).select().single());
+        // ilkin qalıq yalnız hesabın ilk çıxarışında yazılır: bu dövrdən əvvəl əməliyyat varsa, dövrün əvvəlinə qalıq onlardan yaranır
+        const t0 = rows.map(r => r.tarix).filter(Boolean).sort()[0] || null, t1 = dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : t0;
+        const evv = t1 ? await q(sb.from('bank_emeliyyatlari').select('id').eq('hesab_id', h.id).lt('tarix', t1).limit(1)).catch(() => [1]) : [1];
+        if (!evv.length) h = await q(sb.from('bank_hesablari').update({ ilkin_qaliq: ilkin, ilkin_tarix: t1 }).eq('id', h.id).select().single());
       }
       S.cache.bh = null;
       // --- mövcud məlumat: təkrar sənədlər, qaimələr və onların qalıqları
