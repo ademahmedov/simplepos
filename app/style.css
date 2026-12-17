@@ -1768,3 +1768,8 @@ body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
   .tbl-wrap{max-height:none!important;overflow:visible!important}
 }
 @media (min-width:761px){table.t.tsel td{white-space:nowrap}table.t.tsel td.wr{white-space:normal;min-width:180px;overflow-wrap:anywhere}}
+
+/* vergidə silinmiş / ləğv edilmiş qaimə: boz, heç bir əməliyyat yoxdur */
+.t tr.legv td{color:var(--muted);opacity:.55;text-decoration:line-through;text-decoration-color:rgba(127,127,127,.5)}
+.t tr.legv{cursor:not-allowed}
+.t tr.legv td .badge,.t tr.legv td button,.t tr.legv td input{pointer-events:none}
