@@ -7243,7 +7243,7 @@ async function vergidenMallar(var_, tidVar) {
   };
 }
 // FACTS Köməkçinin arxa plandakı işləri: aşağı sol küncdə kiçik nişan (pəncərə bağlansa da iş görünür, bitəndə nəticə bir kliklə açılır)
-const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_budce_sil: 'Büdcə ödənişinin silinməsi', bank_maas_sil: 'Əmək haqqı paketinin silinməsi', bank_budce_st: 'Büdcə ödənişlərinin statusu', bank_maas_st: 'Əmək haqqı paketlərinin statusu', bank_cixaris: 'Bank çıxarışı', bank_kocurme_st: 'Köçürmələrin statusu', bank_kocurme_web: 'Bankda köçürmə', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
+const KM_NOV = { gelen_qaimeler: 'Gələn qaimələr', qaime_mallari: 'Qaimələrdəki mallar', edv_depozit: 'ƏDV depoziti', bank_kocurme: 'Bank köçürməsi', bank_imza: 'Bankda imza', bank_budce: 'Büdcə ödənişi (bank)', bank_budce_imza: 'Büdcə ödənişinin imzası', bank_maas: 'Əmək haqqı (bank)', bank_maas_imza: 'Əmək haqqının imzası', bank_budce_sil: 'Büdcə ödənişinin silinməsi', bank_maas_sil: 'Əmək haqqı paketinin silinməsi', bank_budce_st: 'Büdcə ödənişlərinin statusu', bank_maas_st: 'Əmək haqqı paketlərinin statusu', bank_cixaris: 'Bank çıxarışı', bank_kocurme_st: 'Köçürmələrin statusu', bank_kocurme_web: 'Bankda köçürmə', edv_cixaris: 'ƏDV depozit çıxarışı', bank_yoxla: 'Bank hesabları', bank_status: 'Bank statusu', qaime_paket: 'Qaimələr vergiyə', gomruk_gb: 'Gömrük bəyannamələri' };
 async function kmNisan() {
   clearTimeout(kmNisan.t); kmNisan.t = setTimeout(kmNisan, 30000);
   let el = document.getElementById('km-nisan');
@@ -7265,6 +7265,7 @@ async function kmNisan() {
     el.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:55;max-width:420px;background:#11132a;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 14px 36px rgba(17,19,42,.35);font-size:13.5px;display:flex;flex-direction:column;gap:6px'; document.body.appendChild(el); }
   const hal = (() => { try { return localStorage.getItem('kmHal') || 'acik'; } catch { return 'acik'; } })();
   const halYaz = h => { try { localStorage.setItem('kmHal', h); } catch {} kmNisan(); };
+  { const sd = document.querySelector('.side'), r_ = sd && innerWidth > 900 ? sd.getBoundingClientRect() : null; el.style.left = (r_ && r_.width ? Math.round(r_.right + 16) : 12) + 'px'; }
   el.style.maxWidth = hal === 'boyuk' ? '560px' : '420px'; el.style.padding = hal === 'mini' ? '0' : '10px 14px'; el.style.borderRadius = hal === 'mini' ? '999px' : '14px';
   if (hal === 'mini' && !isleyen.some(t => t.status === 'sual')) {   // kiçildilmiş: yalnız nişan — basanda açılır (sual varsa açıq göstərilir)
     el.innerHTML = `<button id="km-ac" title="Aç" style="all:unset;cursor:pointer;display:flex;gap:8px;align-items:center;padding:8px 14px;color:#fff;font-size:13px">${isleyen.length ? '<span class="spinner" style="width:13px;height:13px;border-width:2px"></span>' : ''}<b>FACTS Köməkçi</b>${isleyen.length ? `<span>${isleyen.length} iş</span>` : ''}${hazir.length ? `<span style="background:#16a34a;border-radius:99px;padding:1px 7px">${hazir.length} hazır</span>` : ''}${sehv.length ? `<span style="background:#dc2626;border-radius:99px;padding:1px 7px">${sehv.length}</span>` : ''}<span style="opacity:.7">▴</span></button>`;
@@ -7275,7 +7276,17 @@ async function kmNisan() {
   const zol = t => { const g = gedis(t); return hal === 'boyuk' && g && g[1] ? `<div style="height:4px;background:#2a2d55;border-radius:3px;margin:2px 0 0 22px"><div style="height:100%;width:${Math.min(100, Math.round(g[0] / g[1] * 100))}%;background:#818cf8;border-radius:3px"></div></div>` : ''; };
   const ST_AD = { bitdi: '✓ bitdi', xeta: '! xəta', gozleyir: 'gözləyir', isleyir: 'işləyir', asan: 'Asan İmza' };
   const tarixce = hal === 'boyuk' ? `<div style="border-top:1px solid #2a2d55;margin-top:4px;padding-top:6px;font-size:12px;color:#c7cbe8"><div style="color:#9aa0c8;margin-bottom:4px">Son işlər</div>${L.filter(t => !['bank_status', 'bank_yoxla'].includes(t.nov)).slice(0, 8).map(t => `<div style="display:flex;gap:8px;padding:2px 0"><span style="width:40px;color:#9aa0c8">${esc(String(t.yenilenib || t.yaradilib).slice(11, 16))}</span><span style="width:150px"><b style="color:#fff">${esc(KM_NOV[t.nov] || t.nov)}</b></span><span style="width:70px;color:${t.status === 'bitdi' ? '#4ade80' : t.status === 'xeta' ? '#f87171' : '#c7cbe8'}">${ST_AD[t.status] || esc(t.status)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.mesaj || '')}">${esc(t.mesaj || '')}</span></div>`).join('')}</div>` : '';
-  el.innerHTML = bas + isleyen.filter(t => t.status === 'sual').map(t => `<div style="display:flex;flex-direction:column;gap:6px;background:#2a2d55;border-radius:10px;padding:8px 10px"><span><b>${esc(KM_NOV[t.nov] || t.nov)}</b> · ${esc(t.mesaj || '')}</span><span style="display:flex;gap:6px;justify-content:flex-end"><button class="btn sm" data-kmc="${t.id}" data-v="dayan">Dayandır</button><button class="btn sm primary" data-kmc="${t.id}" data-v="davam">Davam et</button></span></div>`).join('') + isleyen.filter(t => t.status !== 'sual').map(t => `<div style="display:flex;gap:8px;align-items:center"><span class="spinner" style="width:14px;height:14px;border-width:2px;flex-shrink:0"></span><span><b>${esc(KM_NOV[t.nov] || t.nov)}</b> · ${esc(t.mesaj || (t.status === 'gozleyir' ? 'köməkçi gözlənilir…' : 'işləyir…'))}${t.status === 'asan' && t.kod ? ` · telefondakı kod: <b>${esc(t.kod)}</b>` : ''}</span></div>${zol(t)}`).join('')
+  // hər iş ayrıca kartdır: ad + vəziyyət nişanı, altında aydın izah; Asan İmza kodu ayrıca böyük göstərilir
+  const PIL = { gozleyir: ['Növbədə', '#6b7280'], isleyir: ['İşləyir', '#4f46e5'], asan: ['Telefonda təsdiq', '#d97706'], sual: ['Cavabınızı gözləyir', '#dc2626'] };
+  const temiz = t => String(t.mesaj || '').replace(/\s*Yoxlama kodu:\s*\d+\.?/i, '').replace(/^Birbank-a giriş: telefonda PIN1\.?$/i, 'Birbank-a giriş üçün telefonda Asan İmza (PIN1) sorğusunu təsdiqləyin').trim()
+    || (t.status === 'gozleyir' ? 'Köməkçi işi götürməyi gözləyir — kompüterdə FACTS Köməkçi açıq olmalıdır' : t.status === 'asan' ? 'Telefonda Asan İmza sorğusunu təsdiqləyin' : 'İşləyir…');
+  const kart = t => { const [pa, pr] = PIL[t.status] || [t.status, '#6b7280'], sual = t.status === 'sual';
+    return `<div style="background:${sual ? '#3b1d2a' : '#1c1f3d'};border:1px solid ${sual ? '#7f1d1d' : '#2a2d55'};border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px">
+      <div style="display:flex;align-items:center;gap:8px">${sual ? '' : '<span class="spinner" style="width:12px;height:12px;border-width:2px;flex-shrink:0"></span>'}<b style="flex:1">${esc(KM_NOV[t.nov] || t.nov)}</b><span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:${pr}">${pa}</span></div>
+      <div style="font-size:12.5px;color:#d5d8f0;line-height:1.4">${esc(temiz(t))}</div>
+      ${t.status === 'asan' && t.kod ? `<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#c7cbe8">Telefondakı kod: <span style="font-size:18px;font-weight:800;letter-spacing:.12em;color:#fff;background:#2a2d55;border-radius:6px;padding:1px 8px">${esc(t.kod)}</span></div>` : ''}
+      ${sual ? `<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:2px"><button class="btn sm" data-kmc="${t.id}" data-v="dayan">Dayandır</button><button class="btn sm primary" data-kmc="${t.id}" data-v="davam">Davam et</button></div>` : ''}${zol(t)}</div>`; };
+  el.innerHTML = bas + [...isleyen.filter(t => t.status === 'sual'), ...isleyen.filter(t => t.status !== 'sual')].map(kart).join('')
     + sehv.map(t => `<div style="display:flex;gap:8px;align-items:center"><span style="color:#f87171">!</span><span style="flex:1"><b>${esc(KM_NOV[t.nov] || t.nov)}</b> dayandı${t.mesaj ? `<div style="font-size:12px;color:#c7cbe8">${esc(t.mesaj)}</div>` : ''}</span><button class="btn sm primary" data-kmy="${t.id}">${gedis(t) && gedis(t)[0] ? `Davam et (${gedis(t)[0]}/${gedis(t)[1]})` : 'Yenidən başlat'}</button><button class="btn sm" data-kmx="${t.id}" title="Gizlət">✕</button></div>`).join('')
     + hazir.map(t => `<div style="display:flex;gap:10px;align-items:center"><span style="color:#4ade80">✓</span><span style="flex:1">${t.nov === 'gomruk_gb' ? `Gömrükdən <b>${t.netice.say}</b> bəyannamə gətirildi` : t.nov === 'qaime_paket' ? `<b>${t.netice.say}</b> qaimə vergi kabinetində <b>qaralamadır</b> — yoxlayıb göndərin` : t.nov === 'qaime_mallari' ? `Vergidən <b>${t.netice.mallar.length}</b> mal hazırdır` : `Vergidən <b>${t.netice.say}</b> qaimə hazırdır`}</span><button class="btn sm primary" data-kmh="${t.id}">${t.nov === 'qaime_paket' ? 'Oldu' : t.nov === 'qaime_mallari' || t.nov === 'gomruk_gb' ? 'Bax' : 'FACTS-a yaz'}</button></div>`).join('') + tarixce;
   $$('[data-kmhal]', el).forEach(b => b.onclick = () => halYaz(b.dataset.kmhal));
@@ -7564,20 +7575,35 @@ async function bankHesablariAl(yenile, ir = () => {}, sorus = true) {
   if (!yenile && !((t.netice || {}).girisler || []).some(g => g.ok && g.muhit !== 'test')) return sorus ? bankHesablariAl(true, ir) : [];
   return ((t.netice || {}).girisler || []).filter(g => g.ok && g.muhit !== 'test').flatMap(g => (g.hesablar || []).map(h => ({ ...h, muhit: g.muhit, ad: g.ad }))).filter(h => String(h.valyuta).toUpperCase() === 'AZN');
 }
-const bankSecimHtml = () => `<div class="bk-blok" style="margin:0 0 8px"><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" name="bk"> <span><b>Bankda köçürmə yarat</b> — FACTS Köməkçi Birbank Biznesdə imzasız köçürmə yaradır (ƏDV hissəsi ayrıca), imzanı siz telefonda verirsiniz</span></label>
-  <div class="bkx" style="display:none;margin-top:8px"><div class="row2"><div class="field"><label class="f">Ödəyən hesab</label><select class="in" name="bacc"></select></div>
-    <div class="field"><label class="f">Alanın hesabı</label><select class="in" name="bisec"></select><input class="in" name="bi" placeholder="AZ.." style="font-family:monospace;margin-top:6px;display:none"></div></div>
-    <div class="field bkas" style="display:none"><label class="f">Asan İmza</label><select class="in" name="bas"></select></div><div class="muted bkm" style="font-size:12.5px"></div></div></div>`;
+const bankSecimHtml = () => `<div class="bk-blok" style="margin:0 0 8px"><label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" name="bk"> <span><b>Bankda köçürmə yarat</b> — imzasız yaradılır, imzanı siz telefonda verirsiniz</span></label>
+  <div class="bkx" style="display:none;margin-top:8px;border:1px solid var(--line,#e6e3dc);background:#fff;border-radius:10px;padding:10px 12px">
+    <div class="field" style="margin-bottom:8px"><label class="f">Ödəyən hesab (pul buradan gedəcək)</label><select class="in" name="bacc"></select><div class="bkq" style="font-size:12.5px;margin-top:4px"></div></div>
+    <div class="field" style="margin-bottom:8px"><label class="f">Alanın hesabı</label><select class="in" name="bisec"></select><input class="in" name="bi" placeholder="AZ.." style="font-family:monospace;margin-top:6px;display:none"></div>
+    <div class="field bkas" style="display:none;margin-bottom:8px"><label class="f">Asan İmza</label><select class="in" name="bas"></select></div><div class="muted bkm" style="font-size:12.5px"></div></div></div>`;
 function bankSecimBagla(m, f, voenFn, bh) {
   if (!f.bk) return;
   const box = $('.bkx', m), msj = $('.bkm', m), ibOk = v => /^AZ\d{2}[A-Z]{4}[A-Z0-9]{20}$/.test(v);
   // ödəyən: FACTS-dakı Kapital Bank (Birbank) AZN hesabları
   const H = (bh || []).filter(h => h.aktiv !== false && !h.edv_depozit && /^AZ\d{2}AIIB/i.test(String(h.hesab_no || '').replace(/\s/g, '')) && (!h.valyuta || /AZN/i.test(h.valyuta)));
-  const hesY = () => { let sec = ''; try { sec = localStorage.getItem('bank_hesab_web') || ''; } catch (_) {}
+  // bank seçiləndə formadakı ümumi "Bank hesabı" sahəsi gizlənir — hesab yalnız burada seçilir (iki seçim qarışmasın)
+  const hF = f.h && f.h.closest('.field');
+  const QAL = new Map(), mebl = () => r2(num(f.b && f.b.value) + num(f.e && f.e.value)), ad4 = h => `${h.bank} · …${String(h.hesab_no).replace(/\s/g, '').slice(-4)}`;
+  const qalYaz = () => { const h = H.find(x => String(x.id) === f.bacc.value), q_ = h && QAL.get(h.id), m_ = mebl(), el = $('.bkq', m); if (!el) return;
+    el.innerHTML = q_ == null ? '' : q_ + 0.004 >= m_ ? `<span style="color:#1f8a4c">Qalıq ${fmt(q_, 2)} ₼ — ödəniş üçün kifayətdir</span>` : `<span style="color:#b42318">Qalıq ${fmt(q_, 2)} ₼ — ${fmt(m_, 2)} ₼ üçün çatmır</span>`; };
+  const hesY = async () => { let sec = ''; try { sec = localStorage.getItem('bank_hesab_web') || ''; } catch (_) {}
     const cari = f.h && H.find(h => String(h.id) === String(f.h.value)); if (cari) sec = String(cari.id);
-    f.bacc.innerHTML = H.map(h => `<option value="${h.id}" ${String(h.id) === sec ? 'selected' : ''}>${esc(h.bank)} · ${esc(String(h.hesab_no).replace(/\s/g, ''))}</option>`).join('') || '<option value="">— Kapital Bank hesabı yoxdur —</option>';
-    msj.textContent = H.length ? '' : 'Bank və kassa bölməsində Kapital Bank hesabınızı (IBAN ilə) əlavə edin.'; f.bacc.onchange(); };
-  f.bacc.onchange = () => { if (f.h && f.bacc.value) f.h.value = f.bacc.value; };
+    f.bacc.innerHTML = H.map(h => `<option value="${h.id}">${esc(ad4(h))}</option>`).join('') || '<option value="">— Kapital Bank hesabı yoxdur —</option>';
+    if (sec) f.bacc.value = sec;
+    msj.textContent = H.length ? '' : 'Bank və kassa bölməsində Kapital Bank hesabınızı (IBAN ilə) əlavə edin.'; f.bacc.onchange();
+    // qalıqlar (FACTS-dakı — son çıxarışa görə): seçimdə görünür; seçilmiş hesabda pul çatmırsa, çatanı təklif olunur
+    await Promise.all(H.map(async h => QAL.set(h.id, await hesabQaligi(h.id).catch(() => null))));
+    const v0 = f.bacc.value;
+    f.bacc.innerHTML = H.map(h => `<option value="${h.id}">${esc(ad4(h))}${QAL.get(h.id) != null ? ` — qalıq ${fmt(QAL.get(h.id), 2)} ₼` : ''}</option>`).join('');
+    f.bacc.value = v0; const m_ = mebl(), sh = H.find(x => String(x.id) === v0);
+    if (sh && QAL.get(sh.id) != null && QAL.get(sh.id) + 0.004 < m_) { const ok_ = H.filter(x => (QAL.get(x.id) || 0) + 0.004 >= m_).sort((x, y) => QAL.get(y.id) - QAL.get(x.id))[0]; if (ok_) f.bacc.value = String(ok_.id); }
+    f.bacc.onchange(); };
+  f.bacc.onchange = () => { if (f.h && f.bacc.value) f.h.value = f.bacc.value; qalYaz(); };
+  [f.b, f.e].forEach(x => x && x.addEventListener('input', qalYaz));
   // alan: kontragentin hesabları (bir neçə ola bilər) — sonuncu istifadə olunan seçilir; "Yeni hesab" — əl ilə
   const ibanY = async () => { const L = await KH.al(voenFn()); f._kh = L;
     f.bisec.innerHTML = L.map(x => `<option value="${esc(x.iban)}">${esc(x.bank || (bankTap(x.iban) || {}).ad || 'Bank')} · ${esc(x.iban)}${x.qeyd ? ' — ' + esc(x.qeyd) : ''}</option>`).join('') + '<option value="">+ Yeni hesab (IBAN yazın)</option>';
@@ -7586,8 +7612,9 @@ function bankSecimBagla(m, f, voenFn, bh) {
   const asY = async () => { const AS = await vkAsanlar().catch(() => []); f._as = AS; let sa = ''; try { sa = localStorage.getItem('bimza_asan') || ''; } catch (_) {}
     f.bas.innerHTML = AS.map(x => `<option value="${esc(x.id)}" ${x.id === sa ? 'selected' : ''}>${esc(x.ad || 'Asan İmza')} · ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('');
     $('.bkas', m).style.display = AS.length > 1 ? '' : 'none'; if (!AS.length) msj.textContent = 'Asan İmza yoxdur (Ayarlar → Asan İmza)'; };
-  f.bk.onchange = () => { box.style.display = f.bk.checked ? 'block' : 'none'; if (f.bk.checked) { if (f.gz) f.gz.checked = true; hesY(); ibanY(); asY(); } };
-  if (f.gz) f.gz.addEventListener('change', () => { if (!f.gz.checked && f.bk.checked) { f.bk.checked = false; box.style.display = 'none'; } });
+  f.bk.onchange = () => { box.style.display = f.bk.checked ? 'block' : 'none'; if (hF) hF.style.display = f.bk.checked ? 'none' : '';
+    if (f.bk.checked) { if (f.gz) f.gz.checked = true; hesY(); ibanY(); asY(); } };
+  if (f.gz) f.gz.addEventListener('change', () => { if (!f.gz.checked && f.bk.checked) { f.bk.checked = false; box.style.display = 'none'; if (hF) hF.style.display = ''; } });
   return { ibanY };
 }
 // bankdakı köçürmənin vəziyyəti: icra olunub / rədd edilib / imza gözləyir
