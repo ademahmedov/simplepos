@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.26'
+VERSIYA = '1.9.27'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1234,8 +1234,13 @@ class Icraci:
                         elif st == 'ERROR' or kod in ('TIMEOUT', 'ERROR'): xeta = ms or kod
                         elif kod == 'COMPLETED' or (kod == 'TRANSFER_CREATE_SUCCESS' and not float(o.get('edv') or 0) > 0): bitdi = True
                     # yaradılmış köçürmələri siyahıdan tap (nömrə ilə)
-                    T = {str(x.get('transferNo')): x for x in w.kocurme_tarixce(50)}
-                    e, v = T.get(no), T.get(no + 'EDV')
+                    # ƏDV köçürməsini bank bir az sonra yaradır — siyahıda görünənədək bir neçə dəfə yoxla
+                    e = v = None
+                    for _ in range(8):
+                        T = {str(x.get('transferNo')): x for x in w.kocurme_tarixce(50)}
+                        e, v = T.get(no), T.get(no + 'EDV')
+                        if e and (v or not float(o.get('edv') or 0) > 0): break
+                        time.sleep(4)
                     if not e: raise Xeta(xeta or 'Köçürmə bankda tapılmadı')
                     N.append({'gid': o.get('gid'), 'alan': o['alan'], 'mebleg': o['mebleg'], 'edv': o.get('edv') or 0, 'no': no, 'id': e.get('id'),
                               'edv_id': (v or {}).get('id'), 'payer_iban': o['payer_iban'], 'ok': True, 'muhit': 'real', 'qeyd': '; '.join(qeyd),
@@ -1255,6 +1260,11 @@ class Icraci:
         """Veb-kabinetdə yaradılmış köçürmələr hələ imza gözləyirmi (yalnız oxuyur). Siyahıda yoxdursa — imzalanıb və ya bankda silinib."""
         w = self._bw(t, tel, uid); K = p.get('kocurmeler') or []
         if not K: raise Xeta('Yoxlanılacaq köçürmə yoxdur')
+        if any(not x.get('id') and x.get('ref') for x in K):   # id-si yazılmamış köçürmələr (məs. ƏDV hissəsi) — nömrəyə görə tap
+            T = {str(z.get('transferNo')): z for z in w.kocurme_tarixce(200)}
+            K = [{**x, 'id': x.get('id') or (T.get(str(x.get('ref'))) or {}).get('id')} for x in K]
+            K = [x for x in K if x.get('id')]
+            if not K: raise Xeta('Köçürmələr bankda tapılmadı')
         if self.f.status_al(t['id']) == 'legv': return
         self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'{len(K)} köçürmənin statusu oxunur'})
         qalan = w.gozleyen_varmi([x['id'] for x in K])

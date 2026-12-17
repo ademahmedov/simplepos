@@ -7018,7 +7018,7 @@ async function pageOdenis(params) {
         <td class="n">${fmt(cem(g), 2)}</td>
         <td style="font-size:12px">${(g.setir || []).map(x => esc([x.seriya, x.nomre].filter(Boolean).join(' '))).join(', ')}</td>
         <td>${hSel(g, i)}${b_.status ? bankStatusNisan(b_) : ''}</td>${w ? dym(i) : ''}</tr>`; };
-    $('#page').innerHTML = `${w ? `<div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" id="gzyeni">${ico('plus')}Yeni gözləyən ödəniş</button><span style="flex:1"></span>${L.length ? '<button class="btn" id="gzpdf">PDF</button><button class="btn" id="gzxlsx">Excel</button>' + (L.some(g => g.bank && g.bank.id && !g.bank.test) ? '<button class="btn" id="gzst">Statusları yoxla</button>' : '') + '<button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button>' : ''}</div>` : ''}
+    $('#page').innerHTML = `${w ? `<div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn" id="gzyeni">${ico('plus')}Yeni gözləyən ödəniş</button><span style="flex:1"></span>${L.length ? '<button class="btn" id="gzpdf">PDF</button><button class="btn" id="gzxlsx">Excel</button>' + (L.some(g => g.bank && (g.bank.id || g.bank.ref) && !g.bank.test) ? '<button class="btn" id="gzst">Statusları yoxla</button>' : '') + '<button class="btn primary" id="gzbank" disabled>Bankda təsdiqlə</button>' : ''}</div>` : ''}
       ${L.length ? `<style>#gzt td,#gzt th{padding:4px 6px;font-size:12px;vertical-align:middle}#gzt .in{padding:2px 5px;font-size:12px;height:auto}#gzt .btn.sm{padding:2px 7px;font-size:11.5px}#gzt .gz-edv td{background:var(--soft,#f7f8fb)}#gzt .cell-sub{font-size:11px}</style>
       <div class="tbl-wrap"><table class="t" id="gzt" data-flt="0"><thead><tr>${w ? '<th style="width:22px"><input type="checkbox" id="gzall" title="Hamısını seç"></th>' : ''}<th>№</th><th>Köçürmə nömrəsi</th><th>Tarix</th><th>Növ</th><th>Alanın adı</th><th>VÖEN</th><th>Alanın hesabı</th><th class="n">Məbləğ</th><th>Qaimələr</th><th>Göndərənin hesabı</th>${w ? '<th></th>' : ''}</tr></thead>
         <tbody>${L.map((g, i) => sat(g, i)).join('')}</tbody>
@@ -7040,7 +7040,7 @@ async function pageOdenis(params) {
       w_.document.close(); toast('Çap pəncərəsində "PDF kimi saxla" seçin', 5000); };
     // bankda yaradılmış köçürmələrin statusu: əvvəl çıxarışla tutuşdurulur (ödənilənlər avtomatik təsdiqlənir), qalanları köməkçi veb-kabinetdən yoxlayır
     if ($('#gzst')) $('#gzst').onclick = async () => {
-      await odSinx(true).catch(() => {}); const L2 = await GOZL.hamisi(), K = L2.filter(g => g.bank && g.bank.id && !g.bank.test).map(g => ({ gid: g.id, id: g.bank.id }));
+      await odSinx(true).catch(() => {}); const L2 = await GOZL.hamisi(), K = L2.filter(g => g.bank && (g.bank.id || g.bank.ref) && !g.bank.test).map(g => ({ gid: g.id, id: g.bank.id || null, ref: g.bank.ref || null }));
       if (L2.length < L.length) toast(`${L.length - L2.length} ödəniş bank çıxarışında tapıldı — ödənilib kimi təsdiqləndi`, 6000);
       if (!K.length) return route();
       const AS = await vkAsanlar().catch(() => []); if (!AS.length) return toast('Asan İmza yoxdur (Ayarlar → Asan İmza)');
@@ -7748,7 +7748,8 @@ async function vkBankBagla(L) {
     const n = t.netice || {}, G = new Map((await GOZL.hamisi()).map(g => [g.id, g]));
     for (const k of (n.kocurmeler || []).filter(k => k.ok && k.gid)) { const g = G.get(k.gid), qd = g && g.hisse === 'esas' && g.qardas && G.has(g.qardas);
       await GOZL.deyis(k.gid, { hesab_id: g && g.hesab_id, bank: { ...(g && g.bank || {}), id: k.id, ref: k.no, status: 'IMZA_GOZLEYIR', payer_iban: k.payer_iban, vaxt: new Date().toISOString(), ...(qd ? {} : { edv_id: k.edv_id || null }) } });
-      if (qd && k.edv_id) await GOZL.deyis(g.qardas, { bank: { ...(G.get(g.qardas).bank || {}), id: k.edv_id, ref: k.no + 'EDV', status: 'IMZA_GOZLEYIR', vaxt: new Date().toISOString() } }); }
+      // ƏDV hissəsinin nömrəsi bankda həmişə "<əsasın nömrəsi>EDV" olur — id hələ tapılmasa da nömrə yazılır, id "Statusları yoxla" ilə tapılır
+      if (qd) await GOZL.deyis(g.qardas, { bank: { ...(G.get(g.qardas).bank || {}), ...(k.edv_id ? { id: k.edv_id } : {}), ref: k.no + 'EDV', status: 'IMZA_GOZLEYIR', vaxt: new Date().toISOString() } }); }
     // bankdakı köçürmə tarixçəsindən kontragentlərin hesabları
     const AV = new Map(); (n.alanlar || []).forEach(a_ => { const v = String(a_.voen || '').replace(/\D/g, ''); if (v.length !== 10) return; if (!AV.has(v)) AV.set(v, []); AV.get(v).push({ iban: a_.iban, ad: a_.ad, bank: a_.bank, son: a_.tarix }); });
     for (const [v, l] of AV) await KH.yaz(v, l).catch(() => {});
