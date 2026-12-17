@@ -27,6 +27,25 @@ brendQur(GIRIS_BREND);
 const ASSET = ((document.currentScript && document.currentScript.src) || '').replace(/app\.js[^/]*$/, '');
 document.title = CFG.FIRMA_ADI;
 const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+// Məlumat versiyası (dv): hər yazı əməliyyatında dəyişir — ağır hesablamalar (mühasibat yazılışları, xəbərdarlıqlar) yalnız dv dəyişəndə yenidən qurulur.
+// Bu cihazdakı yazılar dərhal bilinir; başqa cihaz/istifadəçinin yazıları ayarlar "dv" ilə (≤15 san gecikmə ilə)
+const DV = { m: null, server: null, yerli: 0, t: 0, yaz: null };
+const _sbFrom = sb.from.bind(sb), DV_KENAR = new Set(['vergi_tapsiriqlar', 'audit', 'girisler', 'bildirisler']);
+async function dvAl() {
+  const m = S.magaza && S.magaza.id; if (!m) return 'yox';
+  if (DV.m !== m) { DV.m = m; DV.server = null; DV.t = 0; }
+  if (DV.server == null || Date.now() - DV.t > 15000) {
+    const r = await q(_sbFrom('ayarlar').select('deyer').eq('acar', 'dv').maybeSingle()).catch(() => null);
+    DV.server = String((r && r.deyer) || '0'); DV.t = Date.now(); }
+  return `${m}|${DV.server}|${DV.yerli}`;
+}
+function dvDeyis(t) {
+  if (DV_KENAR.has(t)) return; DV.yerli++;
+  clearTimeout(DV.yaz); DV.yaz = setTimeout(async () => { const v = Date.now() + '.' + Math.random().toString(36).slice(2, 6);
+    try { const u = await q(_sbFrom('ayarlar').update({ deyer: v }).eq('acar', 'dv').select('acar')); if (!u.length) await q(_sbFrom('ayarlar').insert({ acar: 'dv', deyer: v })); DV.server = v; DV.t = Date.now(); } catch (_) {} }, 1200);
+}
+{ const _rpc = sb.rpc.bind(sb), YAZAN = new Set(['dovr_bagla', 'qaime_xam_yaz', 'devet_yenile', 'kons_bagla', 'kons_ayir', 'kons_avto_bagla']); sb.rpc = (f, ...a) => { if (YAZAN.has(f)) dvDeyis(f); return _rpc(f, ...a); }; }
+sb.from = t => { const b_ = _sbFrom(t); ['insert', 'update', 'upsert', 'delete'].forEach(k => { const o = b_[k]; if (typeof o === 'function') b_[k] = (...a) => { dvDeyis(t); return o.apply(b_, a); }; }); return b_; };
 const S = { user: null, rol: null, ad: '', cache: {}, magaza: null, aktiv: false, admin: false, sistem: {} };
 const AYLAR = ['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -808,7 +827,12 @@ function lgBagla() {
   // xəbərdarlıq sayı (şirkət üzrə bir dəfə, arxa planda)
   if (S.magaza && muhFirma() && !(S.xeber && S.xeber.m === S.magaza.id) && !S.xeberYuk) {
     const m = S.magaza.id; S.xeberYuk = true;
-    xeberdarliqlar().then(X => { S.xeber = { m, n: X.length }; if ($('#lgzs') && S.magaza && S.magaza.id === m) { $('#lgzs').textContent = X.length; $('#lgzs').hidden = !X.length; } }).catch(() => {}).finally(() => { S.xeberYuk = false; });
+    const goster = n => { S.xeber = { m, n }; if ($('#lgzs') && S.magaza && S.magaza.id === m) { $('#lgzs').textContent = n; $('#lgzs').hidden = !n; } };
+    dvAl().then(dv => { let z = null; try { z = JSON.parse(localStorage.getItem('xbs:' + m) || 'null'); } catch (_) {}
+      if (z && z.dv === dv) { goster(z.n); S.xeberYuk = false; return; }
+      if (z) goster(z.n);   // köhnə say dərhal, yenisi arxa planda (səhifə açıldıqdan sonra)
+      setTimeout(() => xeberdarliqlar().then(X => { goster(X.length); dvAl().then(dv2 => { try { localStorage.setItem('xbs:' + m, JSON.stringify({ dv: dv2, n: X.length })); } catch (_) {} }); }).catch(() => {}).finally(() => { S.xeberYuk = false; }), 2500);
+    }).catch(() => { S.xeberYuk = false; });
   }
 }
 // Telefon "Geri" düyməsi: proqram daxilində gəzilən səhifələrin siyahısı
@@ -8526,7 +8550,15 @@ const MXDB = {
   hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'mx:%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(3) }; } catch (_) { return null; } }).filter(Boolean),
   yaz: async (id, row) => { const v = JSON.stringify(row), k = 'mx:' + id; const u = await q(sb.from('ayarlar').update({ deyer: v }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: v })); S.cache.ayar = null; },
   sil: async id => { await q(sb.from('ayarlar').delete().eq('acar', 'mx:' + id)); S.cache.ayar = null; } };
+// mühasibat yazılışları: məlumat dəyişməyibsə (dv eyni) əvvəlki nəticə qaytarılır
 async function defterQur(b) {
+  const dv = await dvAl(), C = defterQur.C && defterQur.C.dv === dv ? defterQur.C : (defterQur.C = { dv, L: new Map() });
+  if (C.L.has(b)) { const Y = await C.L.get(b); hpBankYukle(await bankHesablari()); return Y; }
+  const p = defterQur0(b); C.L.set(b, p); p.catch(() => C.L.delete(b));
+  const Y = await p, dv2 = await dvAl(); if (dv2 !== dv) { defterQur.C = { dv: dv2, L: new Map([[b, Promise.resolve(Y)]]) }; }
+  return Y;
+}
+async function defterQur0(b) {
   await odSinx();
   const A = await ayarlar();
   const [qm, od, be, bh, eh, gm, KN, EV, MX] = await Promise.all([
@@ -8967,13 +8999,14 @@ function mxForm(x, ilk) {
 }
 // kontragentlər üzrə uçot saldosu (531 / 211) və son 30 gündə yaranan borc — panel və xəbərdarlıqlar üçün (keşlənir)
 function kontrSaldo() {
-  if (S.cache._ks && S.cache._ks.m === S.magaza.id) return S.cache._ks.p;
+  const dvK = DV.m === S.magaza.id ? `${DV.server}|${DV.yerli}` : '';
+  if (S.cache._ks && S.cache._ks.m === S.magaza.id && S.cache._ks.dv === dvK) return S.cache._ks.p;
   const p = defterQur(today()).then(Y => { const t30 = iso(new Date(Date.now() - 30 * 864e5)), R = { 531: new Map(), 211: new Map() }, AD = new Map();
     Y.forEach(e => [['531', -1], ['211', 1]].forEach(([h, sg]) => { const u = k => String(k) === h || String(k).startsWith(h + '.'), d = u(e.dt), k = u(e.kt); if (d === k) return;
       const v = e.v || '—', M = R[h], o = M.get(v) || { s: 0, yeni: 0 }; const m = (d ? sg : -sg) * num(e.m); o.s = r2(o.s + m); if (m > 0 && e.t > t30) o.yeni = r2(o.yeni + m); M.set(v, o);
       if (!AD.has(v)) { const mm = /:\s*([^,—]+)/.exec(e.mz || ''); if (mm) AD.set(v, mm[1].trim()); } }));
     return { R, AD }; });
-  S.cache._ks = { m: S.magaza.id, p }; p.catch(() => { S.cache._ks = null; }); return p;
+  S.cache._ks = { m: S.magaza.id, p, dv: dvK }; p.catch(() => { S.cache._ks = null; }); return p;
 }
 async function xeberdarliqlar() {
   const [qm, akt, isci, eh, bh, A] = await Promise.all([all(() => sb.from('v_qaimeler').select('istiqamet,tarix,qaliq,voen,kontragent,status').order('id')).then(aktivQ),
