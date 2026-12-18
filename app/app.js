@@ -2637,7 +2637,7 @@ function qaimeForm(ist, r) {
 async function kontragentSaxla(list, ist) {
   const var_ = await all(() => sb.from('kontragentler').select('voen').order('id'));
   const v = new Set(var_.map(x => x.voen)), yeni = [];
-  list.forEach(x => { if (x.voen && !v.has(x.voen)) { v.add(x.voen); yeni.push({ voen: x.voen, ad: x.ad || x.voen }); } });
+  list.forEach(x => { if (x.voen && !v.has(x.voen) && (/^\d{10}$/.test(x.voen) || /^X:/.test(x.voen))) { v.add(x.voen); yeni.push({ voen: x.voen, ad: x.ad || x.voen }); } });
   for (const h of hisse(yeni, 500)) await q(sb.from('kontragentler').insert(h));
   if (yeni.length) await KK.kodla(ist ? Object.fromEntries(yeni.map(x => [x.voen, ist === 'gelen' ? 's' : 'a'])) : null).catch(() => 0);
   return yeni.length;
@@ -3580,6 +3580,14 @@ async function bankCixarisYukle(bh) {
     if (['bitdi', 'xeta', 'legv'].includes(r.status)) { clearInterval(iv); route(); } }, 4000);
 }
 function bankIdxal(hesabId, bh) { idxalPencere(bankIdxalCfg(hesabId, bh)); }
+// çıxarışdakı qarşı tərəf: "IBAN / AD / VÖEN" (Kapital) və ya "IBAN AD VÖEN" (ABB və s.) — VÖEN yalnız 10 rəqəm, sıfırlar VÖEN deyil
+const vTemiz = x => { const d = String(x || '').replace(/\D/g, ''), v = d.length > 10 ? d.slice(-10) : d; return /^\d{10}$/.test(v) && !/^0+$/.test(v) ? v : ''; };
+function eksAyir(eks, vc) {
+  const s_ = String(eks || '').trim(), p = s_.split('/').map(x => x.trim());
+  if (p.length >= 3) return { voen: vTemiz(vc || p[p.length - 1]), ad: p.slice(1, -1).join(' / ') || null };
+  const m = s_.match(/^(?:AZ\d{2}[A-Z0-9]{24}\s+)?(.*?)(?:\s+(\d{10}))?$/i) || [];
+  return { voen: vTemiz(vc || m[2] || ''), ad: (m[1] || s_).trim() || null };
+}
 function bankIdxalCfg(hesabId, bh) {
   let ust = [], gunler = [];
   return ({
@@ -3659,7 +3667,7 @@ function bankIdxalCfg(hesabId, bh) {
       // kontragentlərin IBAN-ları çıxarışdan (təkrar sətirlər də daxil — köhnə çıxarışı yenidən yükləmək IBAN-ları doldurur); təchizatçıya ödəniş üstündür
       const IBAN_RE = /AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/, ibanlar = new Map();
       rows.forEach(r => {
-        const p = String(r.eks || '').split('/').map(x => x.trim()), v = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, '');
+        const v = eksAyir(r.eks, r.voen).voen;
         const ib = (String(r.eiban || '').replace(/\s/g, '').toUpperCase().match(IBAN_RE) || String(r.eks || '').replace(/\s/g, '').toUpperCase().match(IBAN_RE) || [])[0];
         if (!ib || /^AZ\d{2}CTRE/.test(ib) || !/^\d{10}$/.test(v) || v === voenOz || ib === iban) return;   // CTRE — Xəzinədarlıq (ƏDV depoziti), təchizatçının hesabı deyil
         const mx = (r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric)) < 0, kh = ibanlar.get(v);
@@ -3673,8 +3681,7 @@ function bankIdxalCfg(hesabId, bh) {
         if (h.edv_depozit && nov === 'Məxaric' && /cari/i.test(String(r.hnov || ''))) { cariAtla++; return; }
         if (r.etid) { const k_ = etAcar(r.tarix, nov, m), c_ = etSay.get(k_) || 0; if (c_ > 0) { etSay.set(k_, c_ - 1); tekrar++; return; } }
         else if (sened || r.teyinat) { const k_ = tAcar(sened, r.tarix, nov, m, r.teyinat); if (kohne.has(k_) || (snOk(sened) && bagliSn.has(sened))) { tekrar++; return; } kohne.add(k_); }
-        const p = String(r.eks || '').split('/').map(x => x.trim());
-        const voen = (r.voen ? String(r.voen) : (p.length >= 3 ? p[p.length - 1] : '')).replace(/\D/g, ''), kontr = p.length >= 3 ? p.slice(1, -1).join(' / ') : (p[0] || null), tey = String(r.teyinat || '').trim();
+        const EA = eksAyir(r.eks, r.voen), voen = EA.voen, kontr = EA.ad, tey = String(r.teyinat || '').trim();
         const T = tey.toUpperCase(), R = qaimeRefler(tey), edvOd = /^EDV\s*ODEN/.test(T), esasOd = !edvOd && (/ESAS\s*ODE|QAIME|EQF|\bEQ\b/.test(T) || R.refs.length > 0);
         let kat = nov === 'Mədaxil' ? 'Digər gəlir' : 'Digər xərc';
         if (/POSK\d/i.test(tey)) kat = 'Kreditlə satış';
@@ -6117,6 +6124,7 @@ const XIDMET_AD = /kommunal|işıq|isiq|azərsu|azersu|azəriqaz|azeriqaz|qaz t�
 // avtomatik növ: əl ilə seçilməyibsə — xidmət əlaməti varsa xidmət, yoxdursa mal
 const novAvto = (ad, metn) => XIDMET_AD.test(azLow(String(ad || ''))) || novTexmin(String(ad || '') + ' ' + String(metn || '')) === 'xidmet' ? 'xidmet' : 'mal';
 async function kontragentNovYaz(voen, ad, nov) {
+  if (!/^\d{10}$/.test(String(voen || ''))) return;
   const r = await q(sb.from('kontragentler').update({ nov: nov || null }).eq('voen', voen).select('id'));
   if (!r.length) { await q(sb.from('kontragentler').insert({ voen, ad: ad || voen, nov: nov || null })); await KK.kodla({ [voen]: 's' }).catch(() => 0); }
 }
