@@ -5302,7 +5302,7 @@ async function edvAyNetice(ay) {
     all(() => sb.from('v_qaime_odenisleri').select('qaime_id,istiqamet,tarix,mebleg,edv,hesab_id').gte('tarix', ay).lte('tarix', son).order('id')),
     all(() => sb.from('gomruk').select('nov,edv').eq('nov', 'idxal').gte('tarix', ay).lte('tarix', son).order('id')), bankHesablari()]);
   const QM = new Map(qAll.map(x => [x.id, x])), S_ = (l, f) => r2(l.reduce((t, x) => t + f(x), 0)), kassa = new Set(bh.filter(h => /^Kassa/.test(h.bank || '')).map(h => h.id));
-  const odG = oAll.filter(o => o.istiqamet === 'geden').map(o => { const q_ = QM.get(o.qaime_id) || {}, baza = num(q_.esas) + num(q_.edvsiz), net = num(o.mebleg) - num(o.edv); return r2(net * (baza ? num(q_.esas) / baza : 1)); });
+  const odG = oAll.filter(o => o.istiqamet === 'geden').map(o => { const q_ = QM.get(o.qaime_id) || {}; return num(q_.esas) > 0 ? num(o.edv) / 0.18 : 0; });   // daxil olmuş = alınmış ƏDV / 0,18
   const daxil = r2(odG.reduce((t, v) => t + v, 0) + num(A['mdss_gelir_' + ak]) * 100 / 118), hes = r2(daxil * 0.18);
   const odA = oAll.filter(o => o.istiqamet === 'gelen' && !kassa.has(o.hesab_id) && num(o.edv) > 0), ev = S_(odA, o => num(o.edv)), idx = S_(gm, x => num(x.edv));
   return { hes, ev, evSay: odA.length, idx, idxSay: gm.length, net: r2(hes - ev - idx) };
@@ -5324,7 +5324,8 @@ async function pageEdvBeyan(params) {
   // göndərilən qaimələr və onlara daxil olan ödənişlər (ƏDV-siz), ƏDV-li və azad hissəyə bölünməklə
   const ged = qAll.filter(x => x.istiqamet === 'geden' && !x.ilkin && ayda(x));
   const odG = oAll.filter(o => o.istiqamet === 'geden' && ayda(o)).map(o => { const q_ = QM.get(o.qaime_id) || {}, baza = num(q_.esas) + num(q_.edvsiz), net = num(o.mebleg) - num(o.edv);
-    const pay = baza ? num(q_.esas) / baza : 1; return { xid: xidMi(q_), vt: r2(net * pay), az: r2(net * (1 - pay)) }; });
+    // ƏDV-li hissə üzrə "daxil olmuş" alınmış ƏDV-yə görə (ƏDV / 0,18) — əsas və ƏDV ayrı vaxtlarda ödənəndə də ƏDV-yə uyğun gəlir (vergi kabinetindəki kimi)
+    const pay = baza ? num(q_.esas) / baza : 1; return { xid: xidMi(q_), vt: num(q_.esas) > 0 ? num(o.edv) / 0.18 : 0, az: r2(net * (1 - pay)) }; });
   const satP = num(A['mdss_gelir_' + ak]) * 100 / 118, azP = num(A['satis_azad_' + ak]);
   const R = { malT: r2(S_(ged.filter(x => !xidMi(x)), x => num(x.esas)) + satP), malD: r2(S_(odG.filter(x => !x.xid), x => x.vt) + satP),
     xidT: S_(ged.filter(xidMi), x => num(x.esas)), xidD: S_(odG.filter(x => x.xid), x => x.vt),
