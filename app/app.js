@@ -3058,9 +3058,8 @@ const xAcarG = t => { const w = String(t || '').replace(/[ƏəÖöÜüĞğÇçŞ
 // siyahı üçün yalnız adlar oxunur; PDF-in özü düyməyə basanda yüklənir
 async function gbSenedHtml(gbIds) {
   if (!gbIds.length) return { html: '', L: [] };
-  const N = 10, sel = 'gb_id,nomre,tarix,' + Array.from({ length: N }, (_, k) => `s${k}:senedler->${k}->>ad`).join(',');
-  const F = await q(sb.from('gomruk_fayllar').select(sel).in('gb_id', gbIds)).catch(() => []), L = [];
-  F.forEach(f => { L.push({ gb_id: f.gb_id, gb: f.nomre, t: f.tarix, ad: 'Bəyannamə', p: true }); for (let k = 0; k < N; k++) if (f['s' + k]) L.push({ gb_id: f.gb_id, gb: f.nomre, t: f.tarix, ad: f['s' + k], i: k }); });
+  const F = await q(sb.from('gomruk_fayllar').select('gb_id,nomre,tarix,sened_adlar').in('gb_id', gbIds)).catch(() => []), L = [];
+  F.forEach(f => { L.push({ gb_id: f.gb_id, gb: f.nomre, t: f.tarix, ad: 'Bəyannamə', p: true }); (f.sened_adlar || []).forEach((ad, k) => ad && L.push({ gb_id: f.gb_id, gb: f.nomre, t: f.tarix, ad, i: k })); });
   return { L, html: L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${L.length > 1 ? `<button type="button" class="btn sm primary" data-snall="${esc(F.map(f => f.nomre).join(' '))}">${ico('down')}Hamısı bir PDF</button>` : ''}${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}" title="${esc(z.gb || '')}">${ico('doc')}${esc(z.ad)}${gbIds.length > 1 ? ` · ${esc(z.gb || '')}` : ''}</button>`).join('')}</div>` : '<span class="muted">Sənəd yoxdur</span>' };
 }
 // seçilən sənədlərin PDF-lərini (base64) bazadan gətirir: [{ad, gb, b}]
