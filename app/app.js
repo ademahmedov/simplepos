@@ -3553,10 +3553,13 @@ async function pageShv(params) {
   // bankdan büdcəyə ödənişlər ↔ vərəqədəki ödənişlər: eyni məbləğ, tarix ±5 gün
   const [bh, be] = await Promise.all([bankHesablari(), all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,kateqoriya,teyinat,sened').eq('nov', 'Məxaric').in('kateqoriya', ['Vergi ödənişi', 'DSMF / sığorta']).gte('tarix', a).lte('tarix', b).order('tarix').order('id')).catch(() => [])]);
   const HA = new Map(bh.map(h => [h.id, h.bank])), OD = [];
-  V.forEach((v, i) => v.setirler.forEach(r => { if (r.nov === 'Ödəniş') OD.push({ v: i, r, t: shvT(r.odeme) || shvT(r.yazilis), m: shvEd(r.mebleg), b: null }); }));
+  // vərəqədə bir ödəniş (sərəncam) bir neçə sətrə bölünə bilər — eyni sənəd nömrəsi bir ödəniş sayılır
+  const ODs = new Map(); V.forEach((v, i) => v.setirler.forEach(r => { if (r.nov !== 'Ödəniş') return; const sn = (/ - ([A-Z0-9]{8,}) - /.exec(r.ad || '') || [])[1] || null, t = shvT(r.odeme) || shvT(r.yazilis), k = sn || `${i}|${r.yazilis}|${r.ad}|${r.mebleg}|${ODs.size}`;
+    const o = ODs.get(k) || { v: i, rs: [], r, sn, t, m: 0, b: null }; o.rs.push(r); o.m = r2(o.m + shvEd(r.mebleg)); if (t < o.t) o.t = t; ODs.set(k, o); })); OD.push(...ODs.values());
   const gun = (x, y) => Math.abs(new Date(x) - new Date(y)) / 864e5;
   // gömrüyə ödənişlər vərəqəyə düşmür; bank ödənişi vərəqədəkindən komissiya qədər (≤ 1 ₼) çox ola bilər
   const BX = be.filter(e => !/g[öo]mr[üu]k|VID=506\b/i.test(e.teyinat || '')).map(e => ({ e, o: null })), tut = (sert, g) => BX.forEach(x => { if (x.o) return; const o = OD.find(o => !o.b && sert(r2(num(x.e.mebleg) - o.m)) && gun(o.t, x.e.tarix) <= g); if (o) { o.b = x; x.o = o; } });
+  BX.forEach(x => { const o = OD.find(o => !o.b && o.sn && String(x.e.sened || '').includes(o.sn)); if (o) { o.b = x; x.o = o; } });
   [0, 1, 2, 3, 5].forEach(g => tut(f => Math.abs(f) < 0.005, g)); [0, 1, 2, 3, 5].forEach(g => tut(f => f > 0 && f <= 1, g));
   const bYox = BX.filter(x => !x.o), vYox = OD.filter(o => !o.b);
   // sosial: rüb üzrə FACTS-ın əmək haqqından hesabladığı MDSS / işsizlik / İTS — vərəqədə bölüşdürülməmiş ödənişlər və İTS artıq ödəməsi ilə
@@ -3583,7 +3586,7 @@ async function pageShv(params) {
       ${EA.map(x => `<tr><td>${ayAdi(x.k)}</td><td class="n">${fmt(x.v, 2)}</td><td class="n">${isNaN(x.f) ? '—' : fmt(x.f, 2)}</td><td class="n">${!isNaN(x.f) && Math.abs(x.v - x.f) >= 0.01 ? `<b class="neg">${fmt(r2(x.f - x.v), 2)}</b>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <div class="seg" style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap">${V.map((v, i) => `<a class="btn sm ${v === cari ? 'primary' : ''}" href="#/shv?v=${i}">${esc(v.ad.replace(/ üzrə.*$/, '').replace(/^Muzdlu işlə əlaqədar /, ''))}</a>`).join('')}</div>
     <div class="card" style="padding:0"><table class="t"><thead><tr><th>Yazılış tarixi</th><th>Əməliyyat</th><th>Növ</th><th>Ödəmə tarixi</th><th class="n">Miqdar</th><th class="n">Qalıq</th><th class="n">Artıq ödəmə</th><th>Bank</th></tr></thead><tbody>
-      ${cari.setirler.map(r => { const o = OD.find(z => z.r === r); return `<tr><td>${esc(r.yazilis)}</td><td>${esc(r.ad)}</td><td>${esc(r.nov)}</td><td>${esc(r.odeme)}</td><td class="n">${esc(r.mebleg)}</td><td class="n">${esc(r.qaliq)}</td><td class="n">${esc(r.artiq)}</td><td>${o ? (o.b ? fd(o.b.e.tarix) : '<b class="neg">yoxdur</b>') : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
+      ${cari.setirler.map(r => { const o = OD.find(z => z.rs.includes(r)); return `<tr><td>${esc(r.yazilis)}</td><td>${esc(r.ad)}</td><td>${esc(r.nov)}</td><td>${esc(r.odeme)}</td><td class="n">${esc(r.mebleg)}</td><td class="n">${esc(r.qaliq)}</td><td class="n">${esc(r.artiq)}</td><td>${o ? (o.b ? fd(o.b.e.tarix) : '<b class="neg">yoxdur</b>') : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 async function depCixarisForm(bh) {
   const d = bh.find(h => h.edv_depozit); if (!d) return toast('ƏDV depozit hesabı yoxdur — "Yeni hesab"da "ƏDV depozit hesabıdır" seçin');
