@@ -831,7 +831,7 @@ function lgBagla() {
     dvAl().then(dv => { let z = null; try { z = JSON.parse(localStorage.getItem('xbs:' + m) || 'null'); } catch (_) {}
       if (z && z.dv === dv) { goster(z.n); S.xeberYuk = false; return; }
       if (z) goster(z.n);   // köhnə say dərhal, yenisi arxa planda (səhifə açıldıqdan sonra)
-      setTimeout(() => xeberdarliqlar().then(X => { goster(X.length); dvAl().then(dv2 => { try { localStorage.setItem('xbs:' + m, JSON.stringify({ dv: dv2, n: X.length })); } catch (_) {} }); }).catch(() => {}).finally(() => { S.xeberYuk = false; }), 2500);
+      setTimeout(() => xeberdarliqlar().then(X => { goster(X.length); dvAl().then(dv2 => { try { localStorage.setItem('xbs:' + m, JSON.stringify({ dv: dv2, n: X.length })); } catch (_) {} }); }).catch(() => {}).finally(() => { S.xeberYuk = false; }), 6000);
     }).catch(() => { S.xeberYuk = false; });
   }
 }
@@ -3965,7 +3965,7 @@ function bankIdxalCfg(hesabId, bh) {
       }
       const n = emel.length + oden.length; let i = 0;
       _odSinx.t = 0;
-      for (const x of hisse(emel, 500)) { await q(sb.from('bank_emeliyyatlari').insert(x)); i += x.length; ir(i, n); }
+      S.komForce = true; for (const x of hisse(emel, 500)) { await q(sb.from('bank_emeliyyatlari').insert(x)); i += x.length; ir(i, n); }
       for (const x of hisse(oden, 500)) { await q(sb.from('qaime_odenisleri').insert(x)); i += x.length; ir(i, n); }
       // --- yoxlama: hesablanan son qalıq bankın son qalığı ilə
       let yoxla = '';
@@ -4009,7 +4009,8 @@ async function yuvarlaqQaimeler() {
    — Kapital-da gömrük ödənişi (VID=506) bəyannamənin ödənişindən artıqdırsa, artıq hissə komissiyadır;
    — vergi orqanının sərəncamı ilə tutulma — "Vergi ödənişi". Məlumat dəyişəndə (dv) bir dəfə işləyir. */
 async function komSinx() {
-  const A = await ayarlar(), dv = String(A.dv || ''), ak = 'kom2:' + S.magaza.id; try { if (dv && localStorage.getItem(ak) === dv) return; } catch (_) {}
+  // gündə bir dəfə və ya çıxarış / gömrük yüklənəndən sonra (S.komForce)
+  const ak = 'kom3:' + S.magaza.id; try { if (!S.komForce && localStorage.getItem(ak) === today()) return; } catch (_) {} S.komForce = false;
   const BUD = /^\s*VID=\d+|g[öo]mr[üu]k|budcesine olan borc|büdcəsinə olan borc|serencam|sərəncam|tax order/i;
   const R = await all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,kateqoriya,teyinat,sened,kontragent').eq('nov', 'Məxaric').not('sened', 'is', null)
     .or('kateqoriya.in.("Vergi ödənişi","DSMF / sığorta","Bank xərci"),teyinat.ilike.VID=*,teyinat.ilike.*mr*k*,teyinat.ilike.*budcesine*,teyinat.ilike.*serencam*,teyinat.ilike.*tax order*').order('id'));
@@ -4031,7 +4032,7 @@ async function komSinx() {
   for (const { e, t, f } of bol) { await q(sb.from('bank_emeliyyatlari').insert({ magaza_id: S.magaza.id, hesab_id: e.hesab_id, tarix: e.tarix, nov: 'Məxaric', mebleg: f, kateqoriya: 'Bank xərci', kontragent: e.kontragent, teyinat: 'Bank xidmət haqqı: ' + String(e.teyinat || '').slice(0, 60), sened: e.sened }));
     await q(sb.from('bank_emeliyyatlari').update({ mebleg: t }).eq('id', e.id)); }
   if (kat.length || bol.length || yen.length) { S.cache = {}; S.cache.ayar = null; }
-  try { localStorage.setItem(ak, String((await ayarlar()).dv || dv)); } catch (_) {}
+  try { localStorage.setItem(ak, today()); } catch (_) {}
 }
 let _odSinx = { m: null, t: 0, p: null };
 async function odSinx(mecburi) {
@@ -7816,6 +7817,7 @@ async function gomrukIdxal(tid) {
   $('#gixok', m).onclick = async () => {
     const sec = $$('[data-gi]', m).filter(c => c.checked).map(c => R[+c.dataset.gi]); $('#gixok', m).disabled = true;
     try {
+      if (sec.length) S.komForce = true;
       if (sec.length) await q(sb.from('gomruk').insert(sec.map(({ x, g }) => ({ nov: nov(x), tarix: x.tarix || today(), beyanname: x.nomre, olke: g.olke || null, terefdas: (x.siyahi || {}).gonderen || null, valyuta: g.valyuta || 'USD',
         mebleg_valyuta: g.faktura != null ? r2(g.faktura) : null, mezenne: g.mezenne || null, usd_mezenne: g.usd_mezenne || null, gomruk_deyeri: r2(g.gomruk_deyeri || 0), rusum: r2(g.rusum || 0), edv: r2(g.edv || 0), diger: r2(g.diger || 0),
         qeyd: (x.siyahi || {}).broker ? 'Təmsilçi: ' + x.siyahi.broker : null, gb_id: x.gb_id, mallar: g.mallar || [], odenisler: g.odenisler || {} }))));
@@ -9315,7 +9317,7 @@ function kontrSaldo() {
     return { R, AD }; });
   S.cache._ks = { m: S.magaza.id, p, dv: dvK }; p.catch(() => { S.cache._ks = null; }); return p;
 }
-async function xeberdarliqlar() {
+async function xeberdarliqlar(tam) {
   const [qm, akt, isci, eh, bh, A] = await Promise.all([all(() => sb.from('v_qaimeler').select('istiqamet,tarix,qaliq,voen,kontragent,status').order('id')).then(aktivQ),
     all(() => sb.from('alis_aktlari').select('mebleg,odenilib,tarix').order('id')), all(() => sb.from('emekdaslar').select('id,cixis').order('id')),
     all(() => sb.from('emek_haqqi').select('ay').eq('ay', ayBasi(today())).order('id')), bankHesablari(), ayarlar()]);
@@ -9342,9 +9344,9 @@ async function xeberdarliqlar() {
   if (aktivIsci.length && !eh.length) X.push(['diqqet', `${ayAdi(today())} üçün əmək haqqı hesablanmayıb`, `${aktivIsci.length} əməkdaş`, '#/emek']);
   vergiMuddetleri(A, aktivIsci.length).forEach(([t, son, h]) => { const g = Math.round((new Date(son + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
     if (g >= 0 && g <= 20) X.push([g <= 3 ? 'diqqet' : 'melumat', `${t} — son gün ${fd(son)}`, g ? `${g} gün qalıb` : 'bu gün', h]); });
-  { const mq = []; for (const h of bh.filter(h => !h.arxiv)) { const v = await hesabQaligi(h.id).catch(() => 0); if (v < -0.005) mq.push([h, v]); }
+  if (tam) { const mq = []; for (const h of bh.filter(h => !h.arxiv)) { const v = await hesabQaligi(h.id).catch(() => 0); if (v < -0.005) mq.push([h, v]); }
     mq.forEach(([h, v]) => X.push(['xeta', `${h.bank || 'Bank'}${h.hesab_no ? ' …' + String(h.hesab_no).slice(-4) : ''} hesabının qalığı mənfidir`, man(v), '#/bank'])); }
-  { const BL = await baglanmamislar().catch(() => []); if (BL.length) X.push(['diqqet', `${BL.length} bank ödənişi qaiməyə bağlanmayıb`, man(BL.reduce((t, x) => t + x.qal, 0)), '#/bagla']); }
+  if (tam) { const BL = await baglanmamislar().catch(() => []); if (BL.length) X.push(['diqqet', `${BL.length} bank ödənişi qaiməyə bağlanmayıb`, man(BL.reduce((t, x) => t + x.qal, 0)), '#/bagla']); }
   if (!sadeMi(A) && !bh.some(h => h.edv_depozit)) X.push(['melumat', 'ƏDV depozit hesabı qeyd olunmayıb', '', '#/depozit']);
   if (!bh.length) X.push(['melumat', 'Bank hesabı əlavə olunmayıb', '', '#/bank']);
   if (!A.firma_voen) X.push(['diqqet', 'Şirkətin VÖEN-i və rekvizitləri doldurulmayıb', '', '#/ayarlar']);
@@ -9354,7 +9356,7 @@ async function xeberdarliqlar() {
 const xeberSiyahi = X => X.length ? `<div class="xeber">${X.map(([n, t, v, h]) => `<a href="${h}" class="xb ${n}"><i></i><span>${esc(t)}</span><b>${esc(v)}</b></a>`).join('')}</div>` : '<div class="empty muted" style="padding:20px">Xəbərdarlıq yoxdur 👍</div>';
 async function pageXeber() {
   shell('xeber', 'Xəbərdarlıqlar', '', '');
-  const X = await xeberdarliqlar(); S.xeber = { m: S.magaza.id, n: X.length };
+  const X = await xeberdarliqlar(true); S.xeber = { m: S.magaza.id, n: X.length };
   $('.topbar .sub').textContent = X.length ? `${X.length} xəbərdarlıq` : '';
   $('#page').innerHTML = `<div class="card" style="padding:0">${xeberSiyahi(X)}</div>`;
 }
