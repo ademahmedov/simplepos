@@ -3618,10 +3618,15 @@ async function pageShv(params) {
 /* ---------- Bağlanmamış ödənişlər: təchizatçıya / alıcıdan bank ödənişinin qaimələrə bağlanmamış hissəsi — VÖEN təyin etmək və ya qaiməni seçib bağlamaq ---------- */
 async function baglanmamislar() {
   await odSinx().catch(() => {});
-  const [B, O, BH] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kontragent,kateqoriya,teyinat').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).order('tarix').order('id')),
-    all(() => sb.from('qaime_odenisleri').select('mebleg,qeyd').like('qeyd', 'bank #%').order('id')), bankHesablari()]);
-  const dep = new Set(BH.filter(h => h.edv_depozit).map(h => h.id)), L = new Map(); O.forEach(o => { const k = +(/^bank #(\d+)/.exec(o.qeyd || '') || [])[1]; if (k) L.set(k, r2((L.get(k) || 0) + num(o.mebleg))); });
-  return B.filter(b => !dep.has(b.hesab_id)).map(b => ({ ...b, qal: r2(num(b.mebleg) - (L.get(b.id) || 0)) })).filter(b => b.qal > 0.01);
+  const A = await ayarlar(), BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? A.ucot_basla : '1900-01-01';
+  const [B, O, BH] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kontragent,kateqoriya,teyinat').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).gte('tarix', BAS).order('tarix').order('id')),
+    all(() => sb.from('v_qaime_odenisleri').select('mebleg,qeyd,hesab_id,istiqamet,voen').order('tarix').order('id')), bankHesablari()]);
+  const dep = new Set(BH.filter(h => h.edv_depozit).map(h => h.id)), kas = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), vn = v => String(v || '').replace(/\D/g, '');
+  const L = new Map(), ortu = new Map();
+  O.forEach(o => { const k = +(/^bank #(\d+)/.exec(o.qeyd || '') || [])[1]; if (k) L.set(k, r2((L.get(k) || 0) + num(o.mebleg))); else if (!o.hesab_id) { const v = o.istiqamet + vn(o.voen); ortu.set(v, r2((ortu.get(v) || 0) + num(o.mebleg))); } });
+  // odSinx kimi: VÖEN üzrə başqa yolla (əvəzləşmə faylı və s.) bağlanmış ödənişlər bank ödənişlərini tarix sırası ilə örtür
+  return B.filter(b => !dep.has(b.hesab_id) && !kas.has(b.hesab_id)).map(b => { const ok = (b.nov === 'Mədaxil' ? 'geden' : 'gelen') + vn(b.voen), o_ = ortu.get(ok) || 0, k = Math.min(o_, num(b.mebleg)); if (k > 0) ortu.set(ok, r2(o_ - k));
+    return { ...b, qal: r2(num(b.mebleg) - k - (L.get(b.id) || 0)) }; }).filter(b => b.qal > 0.01);
 }
 async function pageBagla(params) {
   const w = canWrite(), a = params.get('a') || '', b = params.get('b') || '', nv = params.get('n') || '';
