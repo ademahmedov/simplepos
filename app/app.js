@@ -3059,15 +3059,28 @@ async function gbSenedHtml(gbIds) {
   if (!gbIds.length) return { html: '', L: [] };
   const F = await q(sb.from('gomruk_fayllar').select('gb_id,nomre,tarix,pdfler,senedler').in('gb_id', gbIds)).catch(() => []), L = [];
   F.forEach(f => { (f.pdfler || []).forEach((b, i) => L.push({ gb: f.nomre, t: f.tarix, ad: i ? `Bəyannamə (vərəq ${i + 1})` : 'Bəyannamə', b })); (f.senedler || []).forEach(z => L.push({ gb: f.nomre, t: f.tarix, ad: z.ad, b: z.b64 })); });
-  return { L, html: L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}" title="${esc(z.gb || '')}">${ico('doc')}${esc(z.ad)}${gbIds.length > 1 ? ` · ${esc(z.gb || '')}` : ''}</button>`).join('')}</div>` : '<span class="muted">Sənəd yoxdur</span>' };
+  return { L, html: L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${L.length > 1 ? `<button type="button" class="btn sm primary" data-snall="${esc(F.map(f => f.nomre).join(' '))}">${ico('down')}Hamısı bir PDF</button>` : ''}${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}" title="${esc(z.gb || '')}">${ico('doc')}${esc(z.ad)}${gbIds.length > 1 ? ` · ${esc(z.gb || '')}` : ''}</button>`).join('')}</div>` : '<span class="muted">Sənəd yoxdur</span>' };
 }
-function gbSenedBagla(kok, L) { $$('[data-sn]', kok).forEach(el => el.onclick = () => { const z = L[+el.dataset.sn]; const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(z.b), c => c.charCodeAt(0))], { type: 'application/pdf' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); }); }
+// bir neçə PDF-i bir faylda birləşdirir (pdf-lib, lazım olanda yüklənir); sıra: bəyannamə, invoys, müqavilə, CMR, digərləri
+async function pdfBirlesdir(L) {
+  const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'), out = await PDFDocument.create();
+  const s_ = z => /^Bəyannamə/.test(z.ad) ? 0 : /invoys|invoice|faktura/i.test(z.ad) ? 1 : /müqavil|contract/i.test(z.ad) ? 2 : /cmr/i.test(z.ad) ? 3 : 4;
+  for (const z of L.slice().sort((a, b) => (a.gb || '').localeCompare(b.gb || '') || s_(a) - s_(b))) {
+    try { const d = await PDFDocument.load(Uint8Array.from(atob(z.b), c => c.charCodeAt(0)), { ignoreEncryption: true }); (await out.copyPages(d, d.getPageIndices())).forEach(p => out.addPage(p)); } catch (e) { console.warn('pdf', z.ad, e); } }
+  return out.save();
+}
+async function pdfBirAc(L, ad) { try { toast('PDF hazırlanır…'); const b = await pdfBirlesdir(L), u = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
+  const a = document.createElement('a'); a.href = u; a.download = (ad || 'senedler').replace(/[\\/:*?"<>|]/g, ' ') + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (er) { fail(er); } }
+function gbSenedBagla(kok, L) {
+  $$('[data-snall]', kok).forEach(el => el.onclick = () => pdfBirAc(L, el.dataset.snall)); $$('[data-sn]', kok).forEach(el => el.onclick = () => { const z = L[+el.dataset.sn]; const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(z.b), c => c.charCodeAt(0))], { type: 'application/pdf' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); }); }
 async function xariciSenedler(acar, ad) {
   const G = (await all(() => sb.from('gomruk').select('id,tarix,beyanname,terefdas,gb_id').not('gb_id', 'is', null).order('tarix'))).filter(x => xAcarG(x.terefdas) === acar);
   const m = modal(`Sənədlər — ${ad}`, '<div class="muted">Yüklənir…</div>', '<button class="btn" data-close>Bağla</button>', true);
   const H = []; for (const g of G) { const S_ = await gbSenedHtml([g.gb_id]); H.push({ g, S_ }); }
   const body = m.querySelector('.mb') || m; const hl = H.map(({ g, S_ }, k) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-gk="${k}"><b>${fd(g.tarix)} · ${esc(g.beyanname || '')}</b><div style="margin-top:6px">${S_.html}</div></div>`).join('') || '<div class="muted">Bu satıcı üzrə gömrükdən gətirilmiş bəyannamə yoxdur</div>';
-  const yer = body.querySelector('.muted'); if (yer) yer.outerHTML = hl; H.forEach(({ S_ }, k) => gbSenedBagla(m.querySelector(`[data-gk="${k}"]`), S_.L));
+  const hep = H.flatMap(({ S_ }) => S_.L), yer = body.querySelector('.muted');
+  if (yer) yer.outerHTML = (hep.length > 1 ? `<div style="margin-bottom:8px"><button type="button" class="btn primary" id="xsall">${ico('down')}Bütün bəyannamələr və sənədlər bir PDF</button></div>` : '') + hl;
+  H.forEach(({ S_ }, k) => gbSenedBagla(m.querySelector(`[data-gk="${k}"]`), S_.L)); if ($('#xsall', m)) $('#xsall', m).onclick = () => pdfBirAc(hep, ad);
 }
 function gomrukForm(nov, r) {
   const m = modal(r ? 'Bəyannaməni düzəlt' : (nov === 'idxal' ? 'Yeni idxal bəyannaməsi' : 'Yeni ixrac bəyannaməsi'), `<form id="gf">
