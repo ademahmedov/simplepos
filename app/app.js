@@ -3058,7 +3058,7 @@ const xAcarG = t => { const w = String(t || '').replace(/[ƏəÖöÜüĞğÇçŞ
 async function gbSenedHtml(gbIds) {
   if (!gbIds.length) return { html: '', L: [] };
   const F = await q(sb.from('gomruk_fayllar').select('gb_id,nomre,tarix,pdfler,senedler').in('gb_id', gbIds)).catch(() => []), L = [];
-  F.forEach(f => { (f.pdfler || []).forEach((b, i) => L.push({ gb: f.nomre, t: f.tarix, ad: i ? `Bəyannamə (vərəq ${i + 1})` : 'Bəyannamə', b })); (f.senedler || []).forEach(z => L.push({ gb: f.nomre, t: f.tarix, ad: z.ad, b: z.b64 })); });
+  F.forEach(f => { (f.pdfler || []).forEach((b, i) => L.push({ gb: f.nomre, t: f.tarix, ad: i ? `Bəyannamə (vərəq ${i + 1})` : 'Bəyannamə', b })); (f.senedler || []).filter(z => z.b64).forEach(z => L.push({ gb: f.nomre, t: f.tarix, ad: z.ad, b: z.b64 })); });
   return { L, html: L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${L.length > 1 ? `<button type="button" class="btn sm primary" data-snall="${esc(F.map(f => f.nomre).join(' '))}">${ico('down')}Hamısı bir PDF</button>` : ''}${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}" title="${esc(z.gb || '')}">${ico('doc')}${esc(z.ad)}${gbIds.length > 1 ? ` · ${esc(z.gb || '')}` : ''}</button>`).join('')}</div>` : '<span class="muted">Sənəd yoxdur</span>' };
 }
 // bir neçə PDF-i bir faylda birləşdirir (pdf-lib, lazım olanda yüklənir); sıra: bəyannamə, invoys, müqavilə, CMR, digərləri

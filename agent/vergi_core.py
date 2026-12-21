@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.29'
+VERSIYA = '1.9.30'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -730,6 +730,27 @@ class Gomruk:
             k = (ad, len(z))
             if k in gor: continue
             gor.add(k); out.append((ad, z)); time.sleep(0.3)
+        # "Mallar" addımındakı 44-cü qrafanın sənədləri (müqavilə və s.) — "Sənədə bax"
+        try:
+            fe = _Forma(); fe.feed(ed)
+            mb = self._post_url('GBEditor.aspx', fe.saheler, '', {'ctl00$ContentPlaceHolder1$btnStep4.x': '10', 'ctl00$ContentPlaceHolder1$btnStep4.y': '10'}).decode('utf-8', 'replace')
+            ADL = {'4011': 'Müqavilə', '4012': 'Müqavilə', '4021': 'Müqavilə', '4041': 'Müqavilə əlavəsi', '3001': 'Sertifikat', '8001': 'Hesab-faktura'}
+            for tr in re.findall(r'<tr[^>]*>(?:(?!</tr>).)*?GridView4\$ctl\d+\$LinkButton\d+(?:(?!</tr>).)*</tr>', mb, re.S):
+                hm = re.search(r'&quot;(ctl00\$ContentPlaceHolder1\$GridView4\$ctl\d+\$LinkButton\d+)&quot;', tr)
+                if not hm: continue
+                td = [' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', x)).split()) for x in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)]
+                kodx = next((x for x in td if re.fullmatch(r'\d{4}', x)), ''); i = td.index(kodx) if kodx in td else -1
+                ad = f"{ADL.get(kodx, 'Sənəd ' + kodx).strip()} {td[i + 1] if 0 <= i < len(td) - 1 else ''}".strip()
+                fe = _Forma(); fe.feed(mb)
+                b = self._post_url('GBEditor.aspx', fe.saheler, hm.group(1)).decode('utf-8', 'replace')
+                if '__VIEWSTATE' in b: mb = b
+                m = re.search(r'window\.open\(["\'](pdfshow\.aspx[^"\']+)', b)
+                if not m: self.log(f'Gömrük: {nomre} — "{ad}" faylı verilmədi'); continue
+                kod, hd, z = self.gb.sorgu('GET', 'https://egbtrader2.customs.gov.az/' + re.sub(r'\s', '', m.group(1)), basliq={'Referer': 'https://egbtrader2.customs.gov.az/GBEditor.aspx'}, xam=True)
+                if kod >= 400 or not z or z[:4] != b'%PDF': continue
+                if (ad, len(z)) in gor: continue
+                gor.add((ad, len(z))); out.append((ad, z)); time.sleep(0.3)
+        except Xeta as e: self.log(f'Gömrük: {nomre} — mallar addımının sənədləri alınmadı ({e})')
         return out
 
     def _signalr(self, slot):
@@ -1193,11 +1214,16 @@ class Facts:
         return {x['gb_id'] for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
 
     def gomruk_sensiz(self, mid, n=200):
-        kod, hd, j = self.h.sorgu('GET', f'/rest/v1/gomruk_fayllar?select=gb_id,nomre&magaza_id=eq.{int(mid)}&senedler=is.null&order=tarix.desc&limit={int(n)}', basliq=self._bh())
+        # 1.9.30-dan: müqavilə də gətirilir — "m":1 nişanı olmayan (köhnə) yazılar da yenidən oxunur
+        fl = urllib.parse.quote('(senedler.is.null,senedler.not.cs.[{"m":1}])', safe='(),.')
+        kod, hd, j = self.h.sorgu('GET', f'/rest/v1/gomruk_fayllar?select=gb_id,nomre&magaza_id=eq.{int(mid)}&or={fl}&order=tarix.desc&limit={int(n)}', basliq=self._bh())
         return j if kod < 400 and isinstance(j, list) else []
 
     def gomruk_sened_yaz(self, mid, gb_id, senedler):
-        sahe = {'senedler': [{'ad': a, 'b64': base64.b64encode(b).decode()} for a, b in senedler]}
+        L = [{'ad': a, 'b64': base64.b64encode(b).decode()} for a, b in senedler]
+        if L: L[0]['m'] = 1
+        else: L = [{'m': 1}]   # sənəd yoxdur — bir daha axtarılmasın
+        sahe = {'senedler': L}
         kod, hd, j = self.h.sorgu('PATCH', f'/rest/v1/gomruk_fayllar?magaza_id=eq.{int(mid)}&gb_id=eq.{urllib.parse.quote(str(gb_id))}', sahe, {**self._bh(), 'Prefer': 'return=minimal'})
         if kod >= 400: raise Xeta('FACTS: bəyannamənin sənədləri yazılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
 
@@ -1698,9 +1724,12 @@ class Icraci:
             for i, y in enumerate(S_):
                 if dayan(): raise Xeta('Tapşırıq ləğv edildi')
                 self.f.yaz(t['id'], {'mesaj': f"Sənədlər gətirilir: {y['nomre']} ({i + 1}/{len(S_)})"})
-                try: L = g.senedler(y['nomre']); self.f.gomruk_sened_yaz(t['magaza_id'], y['gb_id'], L); sn += len(L)
-                except Xeta as e: st['sehv'].append(f"{y['nomre']} sənədləri: {e}"); self.log(str(e))
-                time.sleep(0.5)
+                for c in range(3):   # gömrük saytı arabir bağlantını kəsir — gözləyib yenidən
+                    try: L = g.senedler(y['nomre']); self.f.gomruk_sened_yaz(t['magaza_id'], y['gb_id'], L); sn += len(L); break
+                    except Xeta as e:
+                        if c == 2 or not any(z in str(e) for z in ('İnternet', 'HTTP 5', 'tanınmadı')): st['sehv'].append(f"{y['nomre']} sənədləri: {e}"); self.log(str(e)); break
+                        self.log(f"Gömrük: {y['nomre']} sənədləri alınmadı ({e}) — {15 * (c + 1)} san. sonra yenidən"); time.sleep(15 * (c + 1))
+                time.sleep(2)
             st['sened'] = sn
         except Xeta:
             g.token = None; raise
