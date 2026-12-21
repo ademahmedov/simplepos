@@ -3657,6 +3657,9 @@ async function bankCixarisYukle(bh) {
     d.innerHTML = ban(r); legv();
     if (['bitdi', 'xeta', 'legv'].includes(r.status)) { clearInterval(iv); route(); } }, 4000);
 }
+// Kapital Bank büdcə ödənişinin xidmət haqqı: ödənişin 0,15%-i, ən azı 0,40 ₼ (g — çıxarışdakı cəmi məbləğ)
+function kapKom(g) { g = r2(g); if (g <= 0.4) return 0; const k = n => Math.max(0.4, r2(n * 0.0015));
+  for (const n0 of [r2(g - 0.4), r2(g / 1.0015)]) for (const d of [0, -0.01, 0.01]) { const n = r2(n0 + d); if (n > 0 && r2(n + k(n)) === g) return r2(g - n); } return 0; }
 function bankIdxal(hesabId, bh) { idxalPencere(bankIdxalCfg(hesabId, bh)); }
 // çıxarışdakı qarşı tərəf: "IBAN / AD / VÖEN" (Kapital) və ya "IBAN AD VÖEN" (ABB və s.) — VÖEN yalnız 10 rəqəm, sıfırlar VÖEN deyil
 const vTemiz = x => { const d = String(x || '').replace(/\D/g, ''), v = d.length > 10 ? d.slice(-10) : d; return /^\d{10}$/.test(v) && !/^0+$/.test(v) ? v : ''; };
@@ -3749,6 +3752,10 @@ function bankIdxalCfg(hesabId, bh) {
       const qaimeTap = (ist, voen, ser, no) => qm.find(x => x.istiqamet === ist && x.voen === voen && String(x.seriya || '').toUpperCase() === ser && String(x.nomre || '').replace(/^0+/, '') === no);
       const emel = [], oden = []; let bagli = 0, fifo = 0, tekrar = 0, qalan = 0, cariAtla = 0;
       // eyni istinadla həm mədaxil, həm məxaric varsa, məxaric həmin daxilolmanın bank komissiyasıdır (məs. ABB AniPay)
+      // Kapital Bank: vergiyə ödəniş (VID=363) çıxarışda xidmət haqqı ilə bir məbləğdir — ödəniş və "Bank xərci" ayrıca yazılır
+      if (/^AZ\d{2}AIIB/i.test(String(iban || h.hesab_no || '').replace(/\s/g, ''))) rows = rows.flatMap(r => { const g0 = r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric);
+        if (g0 >= 0 || !/^\s*VID=363\b/i.test(String(r.teyinat || ''))) return [r]; const k = kapKom(-g0); if (!k) return [r];
+        return [{ ...r, mebleg: -r2(-g0 - k), medaxil: null, mexaric: null }, { tarix: r.tarix, sened: r.sened, mebleg: -k, eks: '', teyinat: 'Bank xidmət haqqı: ' + String(r.teyinat || '').slice(0, 60) }]; });
       const medSn = new Set(rows.filter(r => r.sened && (r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric)) > 0).map(r => String(r.sened).trim()));
       // kontragentlərin IBAN-ları çıxarışdan (təkrar sətirlər də daxil — köhnə çıxarışı yenidən yükləmək IBAN-ları doldurur); təchizatçıya ödəniş üstündür
       const IBAN_RE = /AZ\d{2}[A-Z]{4}[A-Z0-9]{20}/, ibanlar = new Map();
