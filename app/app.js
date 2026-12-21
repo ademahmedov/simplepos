@@ -3042,7 +3042,8 @@ async function pageGomruk(params) {
   $('#page').insertAdjacentHTML('afterbegin', `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div style="flex:1;min-width:0">${D.html}</div></div>`);
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); D.bagla();
-  $$('[data-g]').forEach(tr => tr.onclick = () => w && gomrukForm(nov, rows.find(r => r.id === +tr.dataset.g)));
+  $$('[data-g]').forEach(tr => tr.onclick = async () => { if (!w || tr.dataset.ac) return; const r = rows.find(r => r.id === +tr.dataset.g); tr.dataset.ac = '1';
+    try { gomrukForm(nov, r, await gomrukPre(r)); } finally { delete tr.dataset.ac; } });
   // gömrükdən gətirilmiş bəyannamə silinəndə faylı da silinir — növbəti "Gömrükdən gətir" onu sıfırdan endirir
   const gbSil = async ids => { const gb = rows.filter(r => ids.includes(r.id) && r.gb_id).map(r => r.gb_id); await q(sb.from('gomruk').delete().in('id', ids));
     if (gb.length) await q(sb.from('gomruk_fayllar').delete().eq('magaza_id', S.magaza.id).in('gb_id', gb)); };
@@ -3093,7 +3094,12 @@ async function pdfBirlesdir(L) {
 }
 async function pdfBirAc(L, ad) { try { toast('PDF hazırlanır…'); const b = await pdfBirlesdir(L), u = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
   const a = document.createElement('a'); a.href = u; a.download = (ad || 'senedler').replace(/[\\/:*?"<>|]/g, ' ') + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (er) { fail(er); } }
-function gomrukForm(nov, r) {
+// bəyannamə pəncərəsi açılmazdan əvvəl satıcıya ödənişlər və sənədlərin adları oxunur — pəncərə hazır halda açılsın
+async function gomrukPre(r) {
+  const [L, bh, S_] = await Promise.all([all(() => sb.from('gomruk_odenisleri').select('*').eq('gomruk_id', r.id).order('tarix')).catch(() => []), bankHesablari().catch(() => []), r.gb_id ? gbSenedHtml([r.gb_id]) : null]);
+  return { L, bh, S_ };
+}
+function gomrukForm(nov, r, pre) {
   const m = modal(r ? 'Bəyannaməni düzəlt' : (nov === 'idxal' ? 'Yeni idxal bəyannaməsi' : 'Yeni ixrac bəyannaməsi'), `<form id="gf">
     <div class="row3"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${r ? r.tarix : today()}" required></div>
       <div class="field"><label class="f">Bəyannamə №</label><input class="in" name="b" value="${esc(r && r.beyanname || '')}"></div>
@@ -3114,10 +3120,11 @@ function gomrukForm(nov, r) {
     `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, !!(r && (r.mallar || []).length));
   const f = $('#gf', m);
   // sənədlər və satıcıya ödənişlər pəncərənin yuxarısında — açılan kimi görünsün
-  if (r) { f.insertAdjacentHTML('beforebegin', '<div id="gods" style="margin-bottom:12px"><div class="muted">Satıcıya ödənişlər yüklənir…</div></div>'); const yer = $('#gods', m); gbOdenisler(r, yer);
+  if (r) { f.insertAdjacentHTML('beforebegin', '<div id="gods" style="margin-bottom:12px"></div>'); const yer = $('#gods', m); gbOdenisler(r, yer, pre);
     // pəncərə bağlananda ödəniş dəyişibsə siyahı yenilənsin
     const mo = new MutationObserver(() => { if (!document.body.contains(m)) { mo.disconnect(); if (yer.dataset.deyisdi) refresh(); } }); mo.observe(document.body, { childList: true, subtree: true }); }
-  if (r && r.gb_id) { f.insertAdjacentHTML('beforebegin', '<div id="gsn" style="margin-bottom:12px"><label class="f">Sənədlər</label><div class="muted">Yüklənir…</div></div>'); gbSenedHtml([r.gb_id]).then(S_ => { const y = $('#gsn', m); if (!y) return; y.querySelector('.muted').outerHTML = S_.html; gbSenedBagla(y, S_.L); }); }
+  if (r && r.gb_id) { const yaz = S_ => { f.insertAdjacentHTML('beforebegin', `<div id="gsn" style="margin-bottom:12px"><label class="f">Sənədlər</label>${S_.html}</div>`); gbSenedBagla($('#gsn', m), S_.L); };
+    if (pre && pre.S_) yaz(pre.S_); else gbSenedHtml([r.gb_id]).then(S_ => { if (document.body.contains(f)) yaz(S_); }); }
   if ($('#gmk', m)) $('#gmk', m).onclick = async () => { try { const [a, b] = await gbKataloqaToplu([[r.mallar, r.tarix, gbNeq(r)]]); toast(`Kataloq: ${a} yeni mal, ${b} mal yeniləndi (maya dəyəri ilə)`, 5000); } catch (er) { fail(er); } };
   const gd = () => { if (f.mv.value && f.mz.value) f.gd.value = r2(num(f.mv.value) * num(f.mz.value)); };
   f.mv.oninput = gd; f.mz.oninput = gd;
@@ -7710,8 +7717,8 @@ async function gomrukYenidenOxu() {
   closeModal(); toast(`${ok} bəyannamə yeniləndi · kataloq: ${a} yeni, ${b} yeniləndi${xs.length ? ` · ${xs.length} alınmadı` : ''}`, 7000); if (xs.length) console.warn(xs); S.cache = {}; refresh();
 }
 // bəyannamə üzrə xarici satıcıya invoys ödənişləri (USD) — siyahı və əlavə etmə
-async function gbOdenisler(r, yer) {
-  const [L, bh0] = await Promise.all([all(() => sb.from('gomruk_odenisleri').select('*').eq('gomruk_id', r.id).order('tarix')).catch(() => []), bankHesablari().catch(() => [])]), bh = bh0 || [];
+async function gbOdenisler(r, yer, pre) {
+  const [L, bh0] = pre ? [pre.L, pre.bh] : await Promise.all([all(() => sb.from('gomruk_odenisleri').select('*').eq('gomruk_id', r.id).order('tarix')).catch(() => []), bankHesablari().catch(() => [])]), bh = bh0 || [];
   if (!document.body.contains(yer)) return;
   const usd = gbInvoysUsd(r), od = r2(L.reduce((t, x) => t + num(x.mebleg), 0)), qal = usd != null ? r2(usd - od) : null, w = canWrite();
   const hAd = id => { const h = bh.find(x => x.id === id); return h ? `${h.bank}${h.hesab_no ? ' · ' + String(h.hesab_no).slice(-4) : ''}` : 'Nağd / digər'; };
