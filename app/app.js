@@ -3114,10 +3114,11 @@ function gomrukForm(nov, r) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span></span><button type="button" class="btn sm" id="gmk">${ico('plus')}Malları kataloqa yaz</button></div>` : ''}`,
     `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, !!(r && (r.mallar || []).length));
   const f = $('#gf', m);
-  if (r && r.gb_id) { f.insertAdjacentHTML('afterend', '<div id="gsn" style="margin-top:12px"><label class="f">Sənədlər</label><div class="muted">Yüklənir…</div></div>'); gbSenedHtml([r.gb_id]).then(S_ => { const y = $('#gsn', m); if (!y) return; y.querySelector('.muted').outerHTML = S_.html; gbSenedBagla(y, S_.L); }); }
-  if (r) { f.insertAdjacentHTML('afterend', '<div id="gods" style="margin-top:14px"></div>'); const yer = $('#gods', m); gbOdenisler(r, yer);
+  // sənədlər və satıcıya ödənişlər pəncərənin yuxarısında — açılan kimi görünsün
+  if (r) { f.insertAdjacentHTML('beforebegin', '<div id="gods" style="margin-bottom:12px"><div class="muted">Satıcıya ödənişlər yüklənir…</div></div>'); const yer = $('#gods', m); gbOdenisler(r, yer);
     // pəncərə bağlananda ödəniş dəyişibsə siyahı yenilənsin
     const mo = new MutationObserver(() => { if (!document.body.contains(m)) { mo.disconnect(); if (yer.dataset.deyisdi) refresh(); } }); mo.observe(document.body, { childList: true, subtree: true }); }
+  if (r && r.gb_id) { f.insertAdjacentHTML('beforebegin', '<div id="gsn" style="margin-bottom:12px"><label class="f">Sənədlər</label><div class="muted">Yüklənir…</div></div>'); gbSenedHtml([r.gb_id]).then(S_ => { const y = $('#gsn', m); if (!y) return; y.querySelector('.muted').outerHTML = S_.html; gbSenedBagla(y, S_.L); }); }
   if ($('#gmk', m)) $('#gmk', m).onclick = async () => { try { const [a, b] = await gbKataloqaToplu([[r.mallar, r.tarix, gbNeq(r)]]); toast(`Kataloq: ${a} yeni mal, ${b} mal yeniləndi (maya dəyəri ilə)`, 5000); } catch (er) { fail(er); } };
   const gd = () => { if (f.mv.value && f.mz.value) f.gd.value = r2(num(f.mv.value) * num(f.mz.value)); };
   f.mv.oninput = gd; f.mz.oninput = gd;
