@@ -3871,11 +3871,35 @@ async function yuvarlaqQaimeler() {
    Cari hesabdan ödəniş əvvəlcə əsas hissəni, ƏDV depozitindən ödəniş ƏDV hissəsini bağlayır. Açıq qaimə yoxdursa — avans qalır,
    qaimə sonra yüklənəndə növbəti sinxronda bağlanır. Bank əməliyyatı dəyişmir; bağlantı qaime_odenisleri-də "bank #id" qeydi ilə saxlanılır.
    Bank əməliyyatı silinsə / kateqoriyası dəyişsə / məbləği azalsa və ya qaimə ləğv olunsa — bağlantı silinib yenidən qurulur. */
+/* büdcə / gömrük ödənişlərinin bank xidmət haqqı ayrıca "Bank xərci" olur:
+   — eyni sənəd nömrəli iki məxaricdən kiçiyi (≤ 1%, ən çox 2 ₼) — komissiya (Azər-Türk, Paşa və s. çıxarışlarında ayrıca sətirdir);
+   — Kapital-da gömrük ödənişi (VID=506) bəyannamənin ödənişindən artıqdırsa, artıq hissə komissiyadır;
+   — vergi orqanının sərəncamı ilə tutulma — "Vergi ödənişi". Məlumat dəyişəndə (dv) bir dəfə işləyir. */
+async function komSinx() {
+  const A = await ayarlar(), dv = String(A.dv || ''), ak = 'kom:' + S.magaza.id; try { if (dv && localStorage.getItem(ak) === dv) return; } catch (_) {}
+  const BUD = /^\s*VID=\d+|g[öo]mr[üu]k|budcesine olan borc|büdcəsinə olan borc|serencam|sərəncam|tax order/i;
+  const R = await all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,kateqoriya,teyinat,sened,kontragent').eq('nov', 'Məxaric').not('sened', 'is', null)
+    .or('kateqoriya.in.("Vergi ödənişi","DSMF / sığorta","Bank xərci"),teyinat.ilike.VID=*,teyinat.ilike.*mr*k*,teyinat.ilike.*budcesine*,teyinat.ilike.*serencam*,teyinat.ilike.*tax order*').order('id'));
+  const G = new Map(); R.forEach(e => { const k = e.hesab_id + '|' + String(e.sened).trim(); if (!G.has(k)) G.set(k, []); G.get(k).push(e); });
+  const kat = [], bol = [], BH = await bankHesablari(), kap = new Set(BH.filter(h => /^AZ\d{2}AIIB/i.test(String(h.hesab_no || '').replace(/\s/g, ''))).map(h => h.id));
+  R.forEach(e => { if (e.kateqoriya === 'Digər xərc' && !/^\s*charge for/i.test(e.teyinat || '') && /budcesine olan borc|büdcəsinə olan borc|serencam|sərəncam|tax order/i.test(e.teyinat || '')) kat.push([e.id, 'Vergi ödənişi']); });
+  G.forEach(L => { if (L.length !== 2) return; const [x, y] = L.slice().sort((a, b) => num(b.mebleg) - num(a.mebleg));
+    if (y.kateqoriya !== 'Bank xərci' && (BUD.test(x.teyinat || '') || ['Vergi ödənişi', 'DSMF / sığorta'].includes(x.kateqoriya)) && num(y.mebleg) <= Math.max(2, num(x.mebleg) * 0.01) && num(y.mebleg) < num(x.mebleg)) kat.push([y.id, 'Bank xərci']); });
+  const GB = R.filter(e => kap.has(e.hesab_id) && /^\s*VID=506\b/i.test(e.teyinat || '') && G.get(e.hesab_id + '|' + String(e.sened).trim()).length === 1);
+  if (GB.length) { const gm = await all(() => sb.from('gomruk').select('beyanname,rusum,edv,diger').order('id')).catch(() => []), GM = new Map(gm.map(g => [String(g.beyanname || ''), r2(num(g.rusum) + num(g.edv) + num(g.diger))]));
+    GB.forEach(e => { const b_ = (/VENDORVAL=(\d+)/.exec(e.teyinat || '') || [])[1], t = b_ && GM.get(b_); if (!t) return; const f = r2(num(e.mebleg) - t); if (f > 0.004 && f <= Math.max(3, t * 0.005)) bol.push({ e, t, f }); }); }
+  for (const [id, k] of kat) await q(sb.from('bank_emeliyyatlari').update({ kateqoriya: k }).eq('id', id));
+  for (const { e, t, f } of bol) { await q(sb.from('bank_emeliyyatlari').insert({ magaza_id: S.magaza.id, hesab_id: e.hesab_id, tarix: e.tarix, nov: 'Məxaric', mebleg: f, kateqoriya: 'Bank xərci', kontragent: e.kontragent, teyinat: 'Bank xidmət haqqı: ' + String(e.teyinat || '').slice(0, 60), sened: e.sened }));
+    await q(sb.from('bank_emeliyyatlari').update({ mebleg: t }).eq('id', e.id)); }
+  if (kat.length || bol.length) { S.cache = {}; S.cache.ayar = null; }
+  try { localStorage.setItem(ak, String((await ayarlar()).dv || dv)); } catch (_) {}
+}
 let _odSinx = { m: null, t: 0, p: null };
 async function odSinx(mecburi) {
   if (!canWrite() || !S.magaza) return;
   if (!mecburi && _odSinx.m === S.magaza.id && Date.now() - _odSinx.t < 5000) return _odSinx.p;
   _odSinx = { m: S.magaza.id, t: Date.now(), p: (async () => {
+    await komSinx().catch(e => console.warn('komSinx', e));
     const A = await ayarlar(), BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? A.ucot_basla : '1900-01-01';
     const [Q, O, B, BH] = await Promise.all([
       all(() => sb.from('qaimeler').select('id,istiqamet,voen,tarix,esas,edv,edvsiz,ilkin,status,qaytarma').order('tarix').order('id')),
