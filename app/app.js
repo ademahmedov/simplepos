@@ -3551,7 +3551,7 @@ async function pageShv(params) {
   const N = T.netice, V = N.vereqeler, I = N.icmal || {}, cari = V[vi] || V[0];
   const a = N.a, b = N.b;
   // bankdan büdcəyə ödənişlər ↔ vərəqədəki ödənişlər: eyni məbləğ, tarix ±5 gün
-  const [bh, be] = await Promise.all([bankHesablari(), all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,kateqoriya,teyinat,sened').eq('nov', 'Məxaric').in('kateqoriya', ['Vergi ödənişi', 'DSMF / sığorta']).gte('tarix', a).lte('tarix', b).order('tarix').order('id')).catch(() => [])]);
+  const [bh, be] = await Promise.all([bankHesablari(), all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,kateqoriya,teyinat,sened').eq('nov', 'Məxaric').or('kateqoriya.in.("Vergi ödənişi","DSMF / sığorta"),teyinat.ilike.*serencam*,teyinat.ilike.*budcesine olan borc*').gte('tarix', a).lte('tarix', b).order('tarix').order('id')).catch(() => [])]);
   const HA = new Map(bh.map(h => [h.id, h.bank])), OD = [];
   // vərəqədə bir ödəniş (sərəncam) bir neçə sətrə bölünə bilər — eyni sənəd nömrəsi bir ödəniş sayılır
   const ODs = new Map(); V.forEach((v, i) => v.setirler.forEach(r => { if (r.nov !== 'Ödəniş') return; const sn = (/ - ([A-Z0-9]{8,}) - /.exec(r.ad || '') || [])[1] || null, t = shvT(r.odeme) || shvT(r.yazilis), k = sn || `${i}|${r.yazilis}|${r.ad}|${r.mebleg}|${ODs.size}`;
@@ -3560,7 +3560,7 @@ async function pageShv(params) {
   // gömrüyə ödənişlər vərəqəyə düşmür; bank ödənişi vərəqədəkindən komissiya qədər (≤ 1 ₼) çox ola bilər
   const BX = be.filter(e => !/g[öo]mr[üu]k|VID=(506|497)\b|Sığorta Bürosu/i.test(e.teyinat || '')).map(e => ({ e, o: null })), tut = (sert, g) => BX.forEach(x => { if (x.o) return; const o = OD.find(o => !o.b && sert(r2(num(x.e.mebleg) - o.m), o.m) && gun(o.t, x.e.tarix) <= g); if (o) { o.b = x; x.o = o; } });
   BX.forEach(x => { const o = OD.find(o => !o.b && o.sn && String(x.e.sened || '').includes(o.sn)); if (o) { o.b = x; x.o = o; } });
-  [0, 1, 2, 3, 5].forEach(g => tut(f => Math.abs(f) < 0.005, g)); [0, 1, 2, 3, 5].forEach(g => tut((f, m) => f > 0 && f <= Math.max(1, m * 0.003), g));
+  const GN = [0, 1, 2, 3, 5, 7, 10]; GN.forEach(g => tut(f => Math.abs(f) < 0.005, g)); GN.forEach(g => tut((f, m) => f > 0 && f <= Math.max(1, m * 0.003), g));
   // bank komissiyası (hər hesab üçün tutuşan ödənişlərdən): minimum məbləğ və faiz — tutuşmayan ödənişin vergiyə çatan hissəsi
   const KOM = new Map(); BX.filter(x => x.o).forEach(x => { const d = r2(num(x.e.mebleg) - x.o.m), L = KOM.get(x.e.hesab_id) || []; L.push({ d, n: x.o.m }); KOM.set(x.e.hesab_id, L); });
   const komF = new Map([...KOM].map(([h, L]) => { const P = L.filter(z => z.d > 0.004); if (P.length * 2 < L.length) return [h, null]; const mn = Math.min(...P.map(z => z.d)), Rt = P.filter(z => z.d > mn + 0.01).map(z => z.d / z.n).sort((a, b) => a - b);
@@ -3788,6 +3788,7 @@ function bankIdxalCfg(hesabId, bh) {
         else if (/VID=\d+|VERGI XIDM|VERGİ XİDM/.test(T)) kat = 'Vergi ödənişi';
         else if (nov === 'Məxaric' && /MUZDLA I?SLEYENLER|MUZDLA İŞLƏYƏNLƏR|SOSIAL SIGORTA|SOSİAL SIĞORTA|\bDSMF\b|TIBBI SIGORTA|TİBBİ SIĞORTA|MESGULLUQ AGENT|MƏŞĞULLUQ AGENT/.test(T)) kat = 'DSMF / sığorta';
         else if (nov === 'Məxaric' && /MALIYYE|MALİYYƏ/.test(T) && /ELAVE DEYER|ƏLAVƏ DƏYƏR|114117/.test(T)) kat = 'Vergi ödənişi';
+        else if (nov === 'Məxaric' && /SERENCAM|SƏRƏNCAM|BUDCESINE OLAN BORC|BÜDCƏSİNƏ OLAN BORC/.test(T)) kat = 'Vergi ödənişi';   // vergi orqanının sərəncamı ilə tutulma
         else if (nov === 'Mədaxil' && /SATIŞDAN MƏDAXİL|SATISDAN MEDAXIL/.test(T)) kat = 'Kassadan mədaxil';
         else if ((voenOz && voen === voenOz) || /OZ HESABLARIM/.test(T)) kat = 'Hesablar arası';   // öz hesabımızdan — hesablar arası (möhkəmləndirmə yazılsa da)
         else if (nov === 'Mədaxil' && /HESABIN MO[HX]K[EƏA]ML[EƏA]NDIRILM|HESABIN MÖHKƏMLƏNDİRİLM/.test(T)) kat = 'Kassadan mədaxil';
