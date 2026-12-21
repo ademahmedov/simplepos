@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.27'
+VERSIYA = '1.9.28'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1001,6 +1001,50 @@ class Vergi:
                       'qaimeler': [q.get('serialNumber') for q in (x.get('invoices') or []) if q.get('serialNumber')]})
         return R
 
+    def shv(self, a, b):
+        """Şəxsi hesab vərəqəsi (yalnız oxuyur): kabinetin "Detallı · Əməliyyat tarixçəsi" çıxarışı — vərəqələr və icmal."""
+        self.yenile()
+        q = f"startDate={a.replace('-', '/')}&endDate={b.replace('-', '/')}&amountType=1&reportType=2&format=html&detail=1&customBalance=0"
+        kod, hd, bt = self.h.sorgu('GET', '/api/po/budget/public/v1/operations/shv/extract/excel?&' + q, None, self._bh(), xam=True)
+        if kod >= 400 or not bt: raise Xeta(f'Şəxsi hesab vərəqəsi alınmadı (HTTP {kod})')
+        try: t = bt.decode('utf-8')
+        except UnicodeDecodeError: t = bt.decode('cp1252', 'replace')
+        class P(html.parser.HTMLParser):
+            def __init__(s_):
+                super().__init__(); s_.T = []; s_.r = None; s_.c = None; s_.d = 0; s_.son = ''
+            def handle_starttag(s_, tag, at):
+                if tag == 'table':
+                    s_.d += 1
+                    if s_.d == 1: s_.T.append({'ad': s_.son.strip(), 'rows': []})
+                elif tag == 'tr' and s_.d: s_.r = []
+                elif tag in ('td', 'th') and s_.r is not None: s_.c = ''
+                elif tag == 'br' and s_.c is not None: s_.c += ' '
+            def handle_endtag(s_, tag):
+                if tag == 'table': s_.d -= 1; s_.son = ''
+                elif tag == 'tr' and s_.r is not None:
+                    if s_.d and s_.T: s_.T[-1]['rows'].append(s_.r)
+                    s_.r = None
+                elif tag in ('td', 'th') and s_.c is not None and s_.r is not None: s_.r.append(re.sub(r'\s+', ' ', s_.c).strip()); s_.c = None
+            def handle_data(s_, x):
+                if s_.c is not None: s_.c += x
+                elif not s_.d and x.strip(): s_.son = x
+        pr = P(); pr.feed(t)
+        V_, ic = [], {}
+        for tb in pr.T:
+            R = tb['rows']
+            if not R: continue
+            if R[0] and R[0][0] == 'Yazılış tarixi':
+                L = []
+                for r in R[1:]:
+                    if len(r) < 5 or not re.match(r'\d{2}\.\d{2}\.\d{4}$', r[0] or ''): continue
+                    L.append({'yazilis': r[0], 'ad': r[1], 'nov': r[2], 'odeme': r[3], 'mebleg': r[4], 'qaliq': r[5] if len(r) > 5 else '', 'artiq': r[6] if len(r) > 6 else '', 'faiz': r[7] if len(r) > 7 and len(r) <= 8 else '', 'x': r[5:]})
+                V_.append({'ad': tb['ad'], 'setirler': L})
+            elif R[0] and R[0][0] == 'Çap kriteriyası':
+                for r in R:
+                    if len(r) >= 2: ic[r[0]] = r[1]
+        if not V_: raise Xeta('Şəxsi hesab vərəqəsində cədvəl tapılmadı')
+        return {'vereqeler': V_, 'icmal': ic}
+
     def depozit_imzaya(self, ids):
         """Qaralamaları Asan İmza ilə imzaya göndərir — təsdiq TELEFONDA verilir. Qaytarır: yoxlama kodu."""
         self.yenile()
@@ -1151,12 +1195,13 @@ class Icraci:
                 if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
-                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'edv_cixaris', 'qaime_mallari', 'qaime_paket'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
+                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'edv_cixaris', 'qaime_mallari', 'qaime_paket', 'shv'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
                 elif t['nov'] == 'qaime_mallari': self._mallar(t, p, v)
                 elif t['nov'] == 'qaime_paket': self._paket(t, p, v)
                 elif t['nov'] == 'edv_cixaris': self._edv_cixaris(t, p, v)
+                elif t['nov'] == 'shv': self._shv(t, p, v)
                 else: self._depozit(t, p, v)
             except Xeta as e:
                 self.log(f"Tapşırıq #{t['id']}: {e}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': str(e), 'kod': None})
@@ -1650,6 +1695,14 @@ class Icraci:
         except Xeta: qal = None
         self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'setirler': L, 'qaliq': qal, 'a': a, 'b': b},
                              'mesaj': f'ƏDV depozit çıxarışı oxundu — {len(L)} əməliyyat'})
+
+    def _shv(self, t, p, v):
+        """Şəxsi hesab vərəqəsi vergi kabinetindən (yalnız oxuyur)."""
+        a, b = p.get('a'), p.get('b')
+        if not a or not b: raise Xeta('Dövr seçilməyib')
+        self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'Şəxsi hesab vərəqəsi oxunur: {a} — {b}'})
+        N = v.shv(a, b); N.update({'a': a, 'b': b})
+        self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': N, 'mesaj': f"Şəxsi hesab vərəqəsi oxundu — {sum(len(x['setirler']) for x in N['vereqeler'])} əməliyyat"})
 
     def _depozit(self, t, p, v):
         """ƏDV depozitindən təchizatçılara ödəniş qaralamaları. Pul yalnız istifadəçi telefonda imzalayanda gedir."""
