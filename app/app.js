@@ -3889,15 +3889,9 @@ async function pageEvez(params) {
   $$('[data-kos]').forEach(b => b.onclick = async () => { if (await tesdiq('Bu yuvarlaqlaşdırma ödənişi silinsin? Qaimə-faktura saxlanılacaq.')) odSil([+b.dataset.kos]); });
   // vergiyə təqdim olunan fayl: yalnız 4 sütun, başlıqsız — 308 · seriya · nömrə · ödənilmiş ƏDV-nin əsas hissəsi (ƏDV ÷ 0,18), qaimə üzrə cəmlənir
   $('#exls').onclick = async () => { const M_ = new Map();
-    if (EN.kab) {   // vergi kabinetinin köçürmələri qaimələrə: köçürmədə göstərilən qaimələrə ƏDV-si qədər, sonra həmin VÖEN-in ƏDV-li qaimələrinə tarix sırası ilə
-      const QL = (await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,tarix,edv,status').eq('istiqamet', 'gelen').lte('tarix', son).order('tarix').order('id')).catch(() => [])).filter(x => !LEGV_RE.test(x.status || '') && num(x.edv) > 0);
-      const qal = new Map(QL.map(x => [x.id, num(x.edv)])), sn = x => `${x.seriya || ''}${x.nomre || ''}`.replace(/\s/g, '').toUpperCase(); let qalan = 0;
-      EN.kab.forEach(k => { let m = k.edv; const ref = new Set(k.qaimeler.map(z => String(z).replace(/\s/g, '').toUpperCase()));
-        const L_ = [...QL.filter(x => ref.has(sn(x))), ...QL.filter(x => !ref.has(sn(x)) && x.voen === k.voen).reverse()];
-        L_.forEach(x => { if (m < 0.005) return; const a = r2(Math.min(m, qal.get(x.id))); if (a < 0.005) return; qal.set(x.id, r2(qal.get(x.id) - a)); m = r2(m - a);
-          const key = `${x.seriya || ''}|${x.nomre || ''}`, t = M_.get(key) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0, e: null }; t.d += a; M_.set(key, t); });
-        qalan = r2(qalan + m); });
-      if (qalan > 0.004) toast(`${fmt(qalan, 2)} ₼ ƏDV heç bir qaiməyə uyğun gəlmədi`, 6000);
+    if (EN.kab) { const QL = await all(() => sb.from('qaimeler').select('id,voen,seriya,nomre,tarix,edv,status').eq('istiqamet', 'gelen').order('tarix').order('id')).then(aktivQ);
+      const O_ = await all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,tarix,mebleg,edv,qeyd').eq('istiqamet', 'gelen').lte('tarix', son).order('tarix').order('id')), R_ = await edvOdKabinet(O_, QL), QM_ = new Map(QL.map(x => [x.id, x]));
+      R_.od.filter(o => o.tarix >= ay && o.tarix <= son && num(o.edv) > 0.004).forEach(o => { const x = QM_.get(o.qaime_id); if (!x) return; const key = `${x.seriya || ''}|${x.nomre || ''}`, t = M_.get(key) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0, e: null }; t.d += num(o.edv); M_.set(key, t); });
     } else
     od.forEach(x => { const d = num(x.edv); if (d <= 0.004) return; const k = `${x.seriya || ''}|${x.nomre || ''}`; const t = M_.get(k) || { s: String(x.seriya || ''), n: String(x.nomre || ''), d: 0, e: 0 }; t.d += d; t.e += num(x.mebleg) - d; M_.set(k, t); });
     if (!M_.size) return toast('Bu ayda ƏDV-si ödənilmiş qaimə yoxdur');
@@ -5333,6 +5327,22 @@ async function edvKabinet(ay, son) {
   const K = await S.cache.edvKab; if (!K.I.some(([a, b]) => a <= ay && b >= ay)) return null;
   return K.L.filter(r => (r.tip === 'CURRENT_TO_SUB' || r.tip === 'SUB_TO_SUB') && r.hedef !== 'BUDGET' && num(r.mebleg) < 0 && r.tarix >= ay && r.tarix <= son)
     .map(r => ({ tarix: r.tarix, voen: r.voen || '', ad: r.ad || '', edv: r2(-num(r.mebleg)), qaimeler: r.qaimeler || [], teyinat: r.teyinat || '', tip: r.tip })).sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : 0);
+}
+// gələn qaimələrin ödənişləri (od) kabinet çıxarışı ilə: çıxarışla örtülən tarixlərdə ödənişlərin ƏDV hissəsi kabinetin köçürmələri ilə əvəz olunur —
+// köçürmə əvvəlcə onda göstərilən qaimələrə, qalanı həmin VÖEN-in ƏDV-si qalan qaimələrinə (köhnədən yeniyə), qaimənin ƏDV-sinə qədər yazılır
+async function edvOdKabinet(od, qm) {
+  const K = await (edvKabinet('0000-00-00', '0000-00-00'), S.cache.edvKab); if (!K.I.length) return { od, qalan: 0 };
+  const ort = t => K.I.some(([a, b]) => a <= t && b >= t), Q = qm.filter(x => num(x.edv) > 0).slice().sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : a.id - b.id);
+  const qal = new Map(Q.map(x => [x.id, num(x.edv)])), sn = x => `${x.seriya || ''}${x.nomre || ''}`.replace(/\s/g, '').toUpperCase(), out = [];
+  od.forEach(o => { if (!ort(o.tarix)) { out.push(o); if (qal.has(o.qaime_id)) qal.set(o.qaime_id, r2(qal.get(o.qaime_id) - num(o.edv))); return; }
+    const e = r2(num(o.mebleg) - num(o.edv)); if (e > 0.004) out.push({ ...o, mebleg: e, edv: 0 }); });
+  let qalan = 0;
+  K.L.filter(r => (r.tip === 'CURRENT_TO_SUB' || r.tip === 'SUB_TO_SUB') && r.hedef !== 'BUDGET' && num(r.mebleg) < 0 && ort(r.tarix)).sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : 0).forEach(r => {
+    let m = r2(-num(r.mebleg)); const ref = new Set((r.qaimeler || []).map(z => String(z).replace(/\s/g, '').toUpperCase()));
+    [...Q.filter(x => ref.has(sn(x))), ...Q.filter(x => !ref.has(sn(x)) && x.voen === r.voen)].forEach(x => { if (m < 0.005) return; const a = r2(Math.min(m, qal.get(x.id))); if (a < 0.005) return;
+      qal.set(x.id, r2(qal.get(x.id) - a)); m = r2(m - a); out.push({ id: null, qaime_id: x.id, tarix: r.tarix, mebleg: a, edv: a, qeyd: 'Vergi kabineti' }); });
+    qalan = r2(qalan + m); });
+  return { od: out.sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : 0), qalan };
 }
 async function edvAyNetice(ay) {
   await odSinx(); ay = ayBasi(ay); const son = ayinSonu(ay), A = await ayarlar(), ak = ay.slice(0, 7);
@@ -6893,13 +6903,13 @@ async function pageCedvel(params) {
   const go = (k, v) => { const p = new URLSearchParams(params); p.set(k, v); location.hash = '#/cedvel?' + p; };
   if (w) yuvarlaqYoxla();
   $('#cay').onchange = e => go('ay', e.target.value);
-  const [qm, od] = await Promise.all([
-    all(() => sb.from('qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,status').eq('istiqamet', 'gelen').lte('tarix', ayS).order('tarix').order('id')).then(aktivQ),
-    all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,tarix,mebleg,edv,qeyd').eq('istiqamet', 'gelen').order('tarix').order('id'))]);
+  const qmK = await all(() => sb.from('qaimeler').select('id,voen,kontragent,seriya,nomre,tarix,esas,edv,edvsiz,status').eq('istiqamet', 'gelen').order('tarix').order('id')).then(aktivQ);
+  const [qm, od] = await Promise.all([Promise.resolve(qmK.filter(x => x.tarix <= ayS)),
+    all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,tarix,mebleg,edv,qeyd').eq('istiqamet', 'gelen').order('tarix').order('id')).then(o_ => edvOdKabinet(o_, qmK)).then(r => r.od)]);
   const Q = new Map(qm.map(x => [x.id, { ...x, E: r2(num(x.esas) + num(x.edvsiz)), D: r2(num(x.edv)), pE: 0, pD: 0, bE: 0, bD: 0, ids: [], hamisi: [] }]));
   od.forEach(o => { const x = Q.get(o.qaime_id); if (!x) return; x.hamisi.push(o); if (o.tarix > ayS) return;
     const d = num(o.edv), e = num(o.mebleg) - d;
-    if (o.tarix < ayB) { x.pE += e; x.pD += d; } else { x.bE += e; x.bD += d; x.ids.push(o.id); } });
+    if (o.tarix < ayB) { x.pE += e; x.pD += d; } else { x.bE += e; x.bD += d; if (o.id) x.ids.push(o.id); } });
   const hesab = x => { x.qE = r2(x.E - x.pE - x.bE); x.qD = r2(x.D - x.pD - x.bD); };
   let L = [...Q.values()]; L.forEach(hesab);
   L = L.filter(x => r2(x.E + x.D - x.pE - x.pD) > 0.004 || x.bE + x.bD > 0.004);   // ayın əvvəlinə tam ödənilmişlər görünmür
