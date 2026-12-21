@@ -2675,6 +2675,17 @@ const KK = {
 // ƏDV hissəsi hər qaimənin öz ƏDV nisbəti ilə hesablanır (ƏDV-dən azad mal olan qaimədə ƏDV az, əsas çox olur).
 // Gözləmədə olan ödənişlər: bankda yaradılıb, sahibkarın təsdiqini gözləyir. Təsdiqlənənədək qaiməni ödənilmiş saymır.
 // Saxlanma: ayarlarda "gozl:<id>" açarı ilə — { ist, voen, kontragent, tarix, hesab_id, qeyd, setir: [{ qaime_id, mebleg, edv }], yaradan, vaxt }
+// ödənişi yazmazdan dərhal əvvəl qaimələrin qalığını bazadan təzədən oxu — başqa işçi eyni qaiməni bu arada ödəyibsə xəbər ver
+async function qalTezeYoxla(setir) {
+  const ids = [...new Set(setir.map(x => x.qaime_id))]; if (!ids.length) return true;
+  const [QM, OD, GZ] = await Promise.all([q(sb.from('qaimeler').select('id,seriya,nomre,esas,edv,edvsiz').in('id', ids)), q(sb.from('qaime_odenisleri').select('qaime_id,mebleg').in('qaime_id', ids)), GOZL.hamisi().catch(() => [])]);
+  const od = new Map(), gz = new Map(); OD.forEach(o => od.set(o.qaime_id, r2((od.get(o.qaime_id) || 0) + num(o.mebleg))));
+  GZ.forEach(g => (g.setir || []).forEach(x => { if (ids.includes(x.qaime_id)) gz.set(x.qaime_id, r2((gz.get(x.qaime_id) || 0) + num(x.mebleg))); }));
+  const yeni = new Map(); setir.forEach(x => yeni.set(x.qaime_id, r2((yeni.get(x.qaime_id) || 0) + num(x.mebleg))));
+  const P = QM.map(x => { const qal = r2(num(x.esas) + num(x.edv) + num(x.edvsiz) - (od.get(x.id) || 0) - (gz.get(x.id) || 0)); return { x, qal, v: yeni.get(x.id) || 0 }; }).filter(z => z.v > z.qal + 0.005);
+  if (!P.length) return true;
+  return tesdiq(`Bu arada bu qaimələr ödənilib və ya gözləməyə salınıb:\n${P.map(z => `${z.x.seriya || ''}${z.x.nomre || ''}: qalıq ${fmt(Math.max(0, z.qal), 2)} ₼, yazılan ${fmt(z.v, 2)} ₼`).join('\n')}\n\nYenə də yazılsın?`, { danger: true });
+}
 const GOZL = {
   hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'gozl:%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(5) }; } catch (_) { return null; } }).filter(Boolean),
   yaz: async g => { const id = g.id || Date.now(), v = { ...g }; delete v.id;
@@ -2817,6 +2828,7 @@ async function topluOdenis(ist, voen0, opt = {}) {
       await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: String(A.firma_voen || '').replace(/\D/g, ''), nov: 'edv_depozit', parametr: { odenisler: od, imzaya: false, tel: x.tel, uid: x.uid } }));
       return ` · ƏDV ${fmt(od[0].mebleg, 2)} ₼ üçün depozit köçürməsinin qaralaması vergi kabinetində yaradılır (FACTS Köməkçi → ƏDV depoziti)`; };
     if (f.gz && f.gz.checked) {
+      if (!await qalTezeYoxla(P.map(p => ({ qaime_id: p.x.id, mebleg: p.a })))) return;
       try { const g = { ist, voen: list[0].voen, kontragent: list[0].kontragent, tarix: f.t.value, hesab_id: f.h.value ? +f.h.value : null, qeyd, setir: P.map(p => ({ qaime_id: p.x.id, mebleg: p.a, edv: p.e, seriya: p.x.seriya, nomre: p.x.nomre })),
           yaradan: S.user && S.user.email, vaxt: new Date().toISOString(), ...(kn.ref ? { bank: { ref: kn.ref } } : {}) };
         g.id = await GOZL.yaz(g);
@@ -2825,6 +2837,7 @@ async function topluOdenis(ist, voen0, opt = {}) {
         closeModal(); if (!dm) toast(bank ? `Gözləmədə qeydə alındı və bankda köçürmə tapşırığı göndərildi${bank.test ? ' (test)' : ''} — nəticə Ödənişlər → Gözləyən bölməsində görünəcək` : `Gözləmədə: ${P.length} qaimə, ${fmt(r2(P.reduce((t, p) => t + p.a, 0)), 2)} ₼ — gözləmədə statusu ilə qeydə alındı`, 6000); refresh(); } catch (er) { fail(er); $('#tok', m).disabled = false; }
       return;
     }
+    if (!await qalTezeYoxla(P.map(p => ({ qaime_id: p.x.id, mebleg: p.a })))) return;
     try { await q(sb.from('qaime_odenisleri').insert(P.map(p => ({ qaime_id: p.x.id, tarix: f.t.value, mebleg: p.a, edv: p.e, hesab_id: f.h.value ? +f.h.value : null, qeyd }))));
       const dm = await depYarat().catch(er => ' · ƏDV depozit qaralaması yaradılmadı: ' + (er.message || er));
       closeModal(); S.cache.bh = null; toast(`${P.length} qaiməyə ${fmt(r2(P.reduce((s, p) => s + p.a, 0)), 2)} ₼ ödəniş yazıldı${dm}`, dm ? 7000 : undefined); refresh();
@@ -2888,12 +2901,14 @@ async function qaimeKart(r) {
     const kn = knDeyer(f, bank); if (!kn.ok) { f.kn.focus(); return toast('Köçürmə nömrəsini yazın'); }
     if (f.gz && f.gz.checked) {
       if (v > yeniM + 0.005 && !await tesdiq(`Bu qaimə üzrə artıq ${fmt(gzM, 2)} ₼ gözləyən ödəniş var. Məbləğ ödənilməmiş qalığı üstələyəcək. Davam edilsin?`, { danger: false })) return;
+      if (!await qalTezeYoxla([{ qaime_id: r.id, mebleg: r2(v) }])) return;
       try { const g = { ist: 'gelen', voen: r.voen, kontragent: r.kontragent, tarix: f.t.value, hesab_id: f.h.value ? +f.h.value : null, qeyd: f.q.value.trim() || `Ödəniş ${fmt(v, 2)} ₼ — ${qisaAd(r.kontragent)}`,
           setir: [{ qaime_id: r.id, mebleg: r2(v), edv: r2(f.e.value), seriya: r.seriya, nomre: r.nomre }], yaradan: S.user && S.user.email, vaxt: new Date().toISOString(), ...(kn.ref ? { bank: { ref: kn.ref } } : {}) };
         g.id = await GOZL.yaz(g); if (bank) await bankKocurmeGonder(g, bank);
         toast(bank ? `Gözləmədə qeydə alındı və bankda köçürmə tapşırığı göndərildi${bank.test ? ' (test)' : ''}` : 'Ödəniş gözləmədə statusu ilə qeydə alındı', 5000); closeModal(); refresh(); } catch (er) { fail(er); }
       return;
     }
+    if (!await qalTezeYoxla([{ qaime_id: r.id, mebleg: r2(v) }])) return;
     try { await q(sb.from('qaime_odenisleri').insert({ qaime_id: r.id, tarix: f.t.value, mebleg: r2(v), edv: r2(f.e.value), hesab_id: f.h.value ? +f.h.value : null, qeyd: f.q.value.trim() || null }));
       toast('Ödəniş yazıldı'); closeModal(); S.cache.bh = null; refresh();
     } catch (er) { fail(er); }
