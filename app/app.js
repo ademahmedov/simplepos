@@ -3558,15 +3558,22 @@ async function pageShv(params) {
     const o = ODs.get(k) || { v: i, rs: [], r, sn, t, m: 0, b: null }; o.rs.push(r); o.m = r2(o.m + shvEd(r.mebleg)); if (t < o.t) o.t = t; ODs.set(k, o); })); OD.push(...ODs.values());
   const gun = (x, y) => Math.abs(new Date(x) - new Date(y)) / 864e5;
   // gömrüyə ödənişlər vərəqəyə düşmür; bank ödənişi vərəqədəkindən komissiya qədər (≤ 1 ₼) çox ola bilər
-  const BX = be.filter(e => !/g[öo]mr[üu]k|VID=506\b/i.test(e.teyinat || '')).map(e => ({ e, o: null })), tut = (sert, g) => BX.forEach(x => { if (x.o) return; const o = OD.find(o => !o.b && sert(r2(num(x.e.mebleg) - o.m)) && gun(o.t, x.e.tarix) <= g); if (o) { o.b = x; x.o = o; } });
+  const BX = be.filter(e => !/g[öo]mr[üu]k|VID=(506|497)\b|Sığorta Bürosu/i.test(e.teyinat || '')).map(e => ({ e, o: null })), tut = (sert, g) => BX.forEach(x => { if (x.o) return; const o = OD.find(o => !o.b && sert(r2(num(x.e.mebleg) - o.m), o.m) && gun(o.t, x.e.tarix) <= g); if (o) { o.b = x; x.o = o; } });
   BX.forEach(x => { const o = OD.find(o => !o.b && o.sn && String(x.e.sened || '').includes(o.sn)); if (o) { o.b = x; x.o = o; } });
-  [0, 1, 2, 3, 5].forEach(g => tut(f => Math.abs(f) < 0.005, g)); [0, 1, 2, 3, 5].forEach(g => tut(f => f > 0 && f <= 1, g));
+  [0, 1, 2, 3, 5].forEach(g => tut(f => Math.abs(f) < 0.005, g)); [0, 1, 2, 3, 5].forEach(g => tut((f, m) => f > 0 && f <= Math.max(1, m * 0.003), g));
+  // bank komissiyası (hər hesab üçün tutuşan ödənişlərdən): minimum məbləğ və faiz — tutuşmayan ödənişin vergiyə çatan hissəsi
+  const KOM = new Map(); BX.filter(x => x.o).forEach(x => { const d = r2(num(x.e.mebleg) - x.o.m), L = KOM.get(x.e.hesab_id) || []; L.push({ d, n: x.o.m }); KOM.set(x.e.hesab_id, L); });
+  const komF = new Map([...KOM].map(([h, L]) => { const P = L.filter(z => z.d > 0.004); if (P.length * 2 < L.length) return [h, null]; const mn = Math.min(...P.map(z => z.d)), Rt = P.filter(z => z.d > mn + 0.01).map(z => z.d / z.n).sort((a, b) => a - b);
+    return [h, { mn, rt: Rt.length ? Rt[Math.floor(Rt.length / 2)] : 0 }]; }));
+  const xalis = x => { if (x.o) return x.o.m; const g = num(x.e.mebleg), k = komF.get(x.e.hesab_id); if (!k) return g; return k.rt && (g - k.mn) * k.rt > k.mn ? r2(g / (1 + k.rt)) : r2(g - k.mn); };
   const bYox = BX.filter(x => !x.o), vYox = OD.filter(o => !o.b);
   // sosial: rüb üzrə FACTS-ın əmək haqqından hesabladığı MDSS / işsizlik / İTS — vərəqədə bölüşdürülməmiş ödənişlər və İTS artıq ödəməsi ilə
   const rA = `${b.slice(0, 4)}-${String(Math.floor((+b.slice(5, 7) - 1) / 3) * 3 + 1).padStart(2, '0')}-01`, rAylar = [0, 1, 2].map(i => `${rA.slice(0, 5)}${String(+rA.slice(5, 7) + i).padStart(2, '0')}-01`);
   const EH = await all(() => sb.from('emek_haqqi').select('ay,dsmf_isci,dsmf_isveren,issizlik_isci,issizlik_isveren,tibbi_isci,tibbi_isveren').in('ay', rAylar).order('id')).catch(() => []);
   const sC = (...k) => r2(EH.reduce((t, r) => t + k.reduce((u, z) => u + num(r[z]), 0), 0)), sM = sC('dsmf_isci', 'dsmf_isveren'), sI = sC('issizlik_isci', 'issizlik_isveren'), sT = sC('tibbi_isci', 'tibbi_isveren');
   const iV = V.find(v => /tibbi/i.test(v.ad)), itsArt = iV && iV.setirler.length ? shvEd(iV.setirler[iV.setirler.length - 1].artiq) : 0, bol = shvEd(I['Sosial üzrə bölüşdürülməmiş ödənişlər']);
+  const bRub = r2(BX.filter(x => x.e.tarix >= rA).reduce((t, x) => t + xalis(x), 0) - OD.filter(o => o.t >= rA).reduce((t, o) => t + o.m, 0));
+  const bYoxK = bYox.filter(x => x.e.tarix < rA), vYoxK = vYox.filter(o => o.t < rA);
   const rAd = `${b.slice(0, 4)} — ${Math.floor((+b.slice(5, 7) - 1) / 3) + 1}-ci rüb`, rAyS = [...new Set(EH.map(r => r.ay))].length;
   // ƏDV: vərəqədə ay üzrə hesablama (+) / azalma (−) — FACTS-ın ƏDV bəyannaməsi nəticəsi ilə
   const EM = new Map(); (V[0] ? V[0].setirler : []).forEach(r => { const m = /ƏDV\s+(\d{4})\/(\d{2})/.exec(r.ad || ''); if (!m) return; const k = `${m[1]}-${m[2]}-01`;
@@ -3578,9 +3585,12 @@ async function pageShv(params) {
     <div class="muted" style="margin:10px 0">${fd(a)} — ${fd(b)}</div>
     <div class="card" style="padding:0;margin-bottom:14px"><h3 style="margin:0;padding:16px 20px 8px">${rAd}: sosial sığorta</h3><table class="t"><thead><tr><th></th><th class="n">Hesablanıb</th><th class="n">Ödənilib</th><th class="n">Qalıq</th></tr></thead><tbody>
       <tr><td>DSMF və işsizlik</td><td class="n">${fmt(r2(sM + sI), 2)}</td><td class="n">${fmt(bol, 2)}</td><td class="n">${qal(r2(sM + sI), bol)}</td></tr>
-      <tr><td>Tibbi sığorta</td><td class="n">${fmt(sT, 2)}</td><td class="n">${fmt(itsArt, 2)}</td><td class="n">${qal(sT, itsArt)}</td></tr></tbody></table></div>
-    ${bYox.length || vYox.length ? `<div class="card" style="padding:0;margin-bottom:14px"><h3 style="margin:0;padding:16px 20px 8px">Bank ilə vərəqə arasında tutmayan ödənişlər</h3><table class="t"><thead><tr><th>Tarix</th><th></th><th>Əməliyyat</th><th class="n">Məbləğ</th></tr></thead><tbody>
-      ${[...bYox.map(x => ({ t: x.e.tarix, h: `Bankda var (${esc(HA.get(x.e.hesab_id) || '')}), vərəqədə yoxdur`, a: x.e.teyinat || x.e.kateqoriya, m: num(x.e.mebleg) })), ...vYox.map(o => ({ t: o.t, h: `Vərəqədə var, bankda yoxdur`, a: o.r.ad, m: o.m }))].sort((x, y) => x.t < y.t ? -1 : 1)
+      <tr><td>Tibbi sığorta</td><td class="n">${fmt(sT, 2)}</td><td class="n">${fmt(itsArt, 2)}</td><td class="n">${qal(sT, itsArt)}</td></tr></tbody></table>
+      <table class="t" style="margin-top:8px"><tbody><tr><td>Bu rüb bankdan ödənib, vərəqədə hələ bölünməyib (komissiyasız)</td><td class="n">${fmt(bRub, 2)}</td></tr>
+      <tr><td>Vərəqədə bölünməmiş ödəniş</td><td class="n">${fmt(bol, 2)}</td></tr>
+      <tr><td>Fərq</td><td class="n"><b class="${Math.abs(bRub - bol) >= 0.01 ? 'neg' : ''}">${fmt(r2(bRub - bol), 2)}</b></td></tr></tbody></table></div>
+    ${bYoxK.length || vYoxK.length ? `<div class="card" style="padding:0;margin-bottom:14px"><h3 style="margin:0;padding:16px 20px 8px">Bank ilə vərəqə arasında tutmayan ödənişlər</h3><table class="t"><thead><tr><th>Tarix</th><th></th><th>Əməliyyat</th><th class="n">Məbləğ</th></tr></thead><tbody>
+      ${[...bYoxK.map(x => ({ t: x.e.tarix, h: `Bankda var (${esc(HA.get(x.e.hesab_id) || '')}), vərəqədə yoxdur`, a: x.e.teyinat || x.e.kateqoriya, m: num(x.e.mebleg) })), ...vYoxK.map(o => ({ t: o.t, h: `Vərəqədə var, bankda yoxdur`, a: o.r.ad, m: o.m }))].sort((x, y) => x.t < y.t ? -1 : 1)
         .map(x => `<tr><td>${fd(x.t)}</td><td>${x.h}</td><td>${esc(x.a || '')}</td><td class="n">${fmt(x.m, 2)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${EA.length ? `<div class="card" style="padding:0;margin-bottom:14px"><h3 style="margin:0;padding:16px 20px 8px">ƏDV bəyannamələri</h3><table class="t"><thead><tr><th>Ay</th><th class="n">Vergidə</th><th class="n">FACTS-da</th><th class="n">Fərq</th></tr></thead><tbody>
       ${EA.map(x => `<tr><td>${ayAdi(x.k)}</td><td class="n">${fmt(x.v, 2)}</td><td class="n">${isNaN(x.f) ? '—' : fmt(x.f, 2)}</td><td class="n">${!isNaN(x.f) && Math.abs(x.v - x.f) >= 0.01 ? `<b class="neg">${fmt(r2(x.f - x.v), 2)}</b>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
