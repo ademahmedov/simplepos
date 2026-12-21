@@ -3055,11 +3055,34 @@ const gbNeq = x => x.neqliyyat != null && x.neqliyyat !== '' ? num(x.neqliyyat) 
 const gbMaya = x => { const inv = gbInvAzn(x); return r2((inv || num(x.gomruk_deyeri)) + gbNeq(x) + num(x.rusum) + num(x.diger)); };
 const xAcarG = t => { const w = String(t || '').replace(/[ƏəÖöÜüĞğÇçŞşİıI]/g, c => ({ Ə: 'E', ə: 'E', Ö: 'O', ö: 'O', Ü: 'U', ü: 'U', Ğ: 'G', ğ: 'G', Ç: 'C', ç: 'C', Ş: 'S', ş: 'S', İ: 'I', ı: 'I', I: 'I' })[c]).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(z => z.length > 1 && !/^(CO|LTD|LLC|THE|AND|MMC)$/.test(z)); return w.length ? 'X:' + w.slice(0, 2).join(' ') : ''; };
 // gömrükdən gətirilmiş sənədlər: bəyannamənin PDF-ləri və malların sənədləri (Invoys, CMR, Müqavilə…)
+// siyahı üçün yalnız adlar oxunur; PDF-in özü düyməyə basanda yüklənir
 async function gbSenedHtml(gbIds) {
   if (!gbIds.length) return { html: '', L: [] };
-  const F = await q(sb.from('gomruk_fayllar').select('gb_id,nomre,tarix,pdfler,senedler').in('gb_id', gbIds)).catch(() => []), L = [];
-  F.forEach(f => { (f.pdfler || []).forEach((b, i) => L.push({ gb: f.nomre, t: f.tarix, ad: i ? `Bəyannamə (vərəq ${i + 1})` : 'Bəyannamə', b })); (f.senedler || []).filter(z => z.b64).forEach(z => L.push({ gb: f.nomre, t: f.tarix, ad: z.ad, b: z.b64 })); });
+  const N = 10, sel = 'gb_id,nomre,tarix,' + Array.from({ length: N }, (_, k) => `s${k}:senedler->${k}->>ad`).join(',');
+  const F = await q(sb.from('gomruk_fayllar').select(sel).in('gb_id', gbIds)).catch(() => []), L = [];
+  F.forEach(f => { L.push({ gb_id: f.gb_id, gb: f.nomre, t: f.tarix, ad: 'Bəyannamə', p: true }); for (let k = 0; k < N; k++) if (f['s' + k]) L.push({ gb_id: f.gb_id, gb: f.nomre, t: f.tarix, ad: f['s' + k], i: k }); });
   return { L, html: L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${L.length > 1 ? `<button type="button" class="btn sm primary" data-snall="${esc(F.map(f => f.nomre).join(' '))}">${ico('down')}Hamısı bir PDF</button>` : ''}${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}" title="${esc(z.gb || '')}">${ico('doc')}${esc(z.ad)}${gbIds.length > 1 ? ` · ${esc(z.gb || '')}` : ''}</button>`).join('')}</div>` : '<span class="muted">Sənəd yoxdur</span>' };
+}
+// seçilən sənədlərin PDF-lərini (base64) bazadan gətirir: [{ad, gb, b}]
+async function gbSenedB64(L) {
+  const ids = [...new Set(L.map(z => z.gb_id))], F = await q(sb.from('gomruk_fayllar').select('gb_id,nomre,pdfler,senedler').in('gb_id', ids)), M = new Map(F.map(f => [f.gb_id, f])), out = [];
+  L.forEach(z => { const f = M.get(z.gb_id); if (!f) return; if (z.p) (f.pdfler || []).forEach(b => out.push({ ad: 'Bəyannamə', gb: f.nomre, b })); else { const x = (f.senedler || [])[z.i]; if (x && x.b64) out.push({ ad: z.ad, gb: f.nomre, b: x.b64 }); } });
+  return out;
+}
+async function pdfGoster(B, ad) { const bin = B.length === 1 ? Uint8Array.from(atob(B[0].b), c => c.charCodeAt(0)) : await pdfBirlesdir(B), u = URL.createObjectURL(new Blob([bin], { type: 'application/pdf' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 120000); }
+function gbSenedBagla(kok, L) {
+  $$('[data-snall]', kok).forEach(el => el.onclick = async () => { try { toast('PDF hazırlanır…'); pdfBirAc(await gbSenedB64(L), el.dataset.snall); } catch (er) { fail(er); } });
+  $$('[data-sn]', kok).forEach(el => el.onclick = async () => { const z = L[+el.dataset.sn]; try { el.disabled = true; await pdfGoster(await gbSenedB64([z]), z.ad); } catch (er) { fail(er); } finally { el.disabled = false; } });
+}
+async function xariciSenedler(acar, ad) {
+  const G = (await all(() => sb.from('gomruk').select('id,tarix,beyanname,terefdas,gb_id').not('gb_id', 'is', null).order('tarix'))).filter(x => xAcarG(x.terefdas) === acar);
+  const m = modal(`Sənədlər — ${ad}`, '<div class="muted">Yüklənir…</div>', '<button class="btn" data-close>Bağla</button>', true);
+  const S0 = await gbSenedHtml(G.map(g => g.gb_id)), H = G.map(g => ({ g, L: S0.L.filter(z => z.gb_id === g.gb_id) }));
+  const body = m.querySelector('.mb') || m, hep = S0.L;
+  const hl = H.map(({ g, L }, k) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-gk="${k}"><b>${fd(g.tarix)} · ${esc(g.beyanname || '')}</b><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}">${ico('doc')}${esc(z.ad)}</button>`).join('') || '<span class="muted">Sənəd yoxdur</span>'}</div></div>`).join('') || '<div class="muted">Bu satıcı üzrə gömrükdən gətirilmiş bəyannamə yoxdur</div>';
+  const yer = body.querySelector('.muted'); if (yer) yer.outerHTML = (hep.length > 1 ? `<div style="margin-bottom:8px"><button type="button" class="btn primary" id="xsall">${ico('down')}Bütün bəyannamələr və sənədlər bir PDF</button></div>` : '') + hl;
+  H.forEach(({ L }, k) => gbSenedBagla(m.querySelector(`[data-gk="${k}"]`), L));
+  if ($('#xsall', m)) $('#xsall', m).onclick = async () => { try { toast('PDF hazırlanır…'); pdfBirAc(await gbSenedB64(hep), ad); } catch (er) { fail(er); } };
 }
 // bir neçə PDF-i bir faylda birləşdirir (pdf-lib, lazım olanda yüklənir); sıra: bəyannamə, invoys, müqavilə, CMR, digərləri
 async function pdfBirlesdir(L) {
@@ -3071,17 +3094,6 @@ async function pdfBirlesdir(L) {
 }
 async function pdfBirAc(L, ad) { try { toast('PDF hazırlanır…'); const b = await pdfBirlesdir(L), u = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
   const a = document.createElement('a'); a.href = u; a.download = (ad || 'senedler').replace(/[\\/:*?"<>|]/g, ' ') + '.pdf'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } catch (er) { fail(er); } }
-function gbSenedBagla(kok, L) {
-  $$('[data-snall]', kok).forEach(el => el.onclick = () => pdfBirAc(L, el.dataset.snall)); $$('[data-sn]', kok).forEach(el => el.onclick = () => { const z = L[+el.dataset.sn]; const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(z.b), c => c.charCodeAt(0))], { type: 'application/pdf' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); }); }
-async function xariciSenedler(acar, ad) {
-  const G = (await all(() => sb.from('gomruk').select('id,tarix,beyanname,terefdas,gb_id').not('gb_id', 'is', null).order('tarix'))).filter(x => xAcarG(x.terefdas) === acar);
-  const m = modal(`Sənədlər — ${ad}`, '<div class="muted">Yüklənir…</div>', '<button class="btn" data-close>Bağla</button>', true);
-  const H = []; for (const g of G) { const S_ = await gbSenedHtml([g.gb_id]); H.push({ g, S_ }); }
-  const body = m.querySelector('.mb') || m; const hl = H.map(({ g, S_ }, k) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-gk="${k}"><b>${fd(g.tarix)} · ${esc(g.beyanname || '')}</b><div style="margin-top:6px">${S_.html}</div></div>`).join('') || '<div class="muted">Bu satıcı üzrə gömrükdən gətirilmiş bəyannamə yoxdur</div>';
-  const hep = H.flatMap(({ S_ }) => S_.L), yer = body.querySelector('.muted');
-  if (yer) yer.outerHTML = (hep.length > 1 ? `<div style="margin-bottom:8px"><button type="button" class="btn primary" id="xsall">${ico('down')}Bütün bəyannamələr və sənədlər bir PDF</button></div>` : '') + hl;
-  H.forEach(({ S_ }, k) => gbSenedBagla(m.querySelector(`[data-gk="${k}"]`), S_.L)); if ($('#xsall', m)) $('#xsall', m).onclick = () => pdfBirAc(hep, ad);
-}
 function gomrukForm(nov, r) {
   const m = modal(r ? 'Bəyannaməni düzəlt' : (nov === 'idxal' ? 'Yeni idxal bəyannaməsi' : 'Yeni ixrac bəyannaməsi'), `<form id="gf">
     <div class="row3"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${r ? r.tarix : today()}" required></div>
