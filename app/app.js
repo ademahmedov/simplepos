@@ -3559,7 +3559,7 @@ async function pageShv(params) {
   const gun = (x, y) => Math.abs(new Date(x) - new Date(y)) / 864e5;
   // gömrüyə ödənişlər vərəqəyə düşmür; bank ödənişi vərəqədəkindən komissiya qədər (≤ 1 ₼) çox ola bilər
   const BX = be.filter(e => !/g[öo]mr[üu]k|VID=(506|497)\b|Sığorta Bürosu/i.test(e.teyinat || '')).map(e => ({ e, o: null })), tut = (sert, g) => BX.forEach(x => { if (x.o) return; const o = OD.find(o => !o.b && sert(r2(num(x.e.mebleg) - o.m), o.m) && gun(o.t, x.e.tarix) <= g); if (o) { o.b = x; x.o = o; } });
-  BX.forEach(x => { const o = OD.find(o => !o.b && o.sn && String(x.e.sened || '').includes(o.sn)); if (o) { o.b = x; x.o = o; } });
+  BX.forEach(x => { const o = OD.find(o => { const f = r2(num(x.e.mebleg) - o.m); return !o.b && o.sn && String(x.e.sened || '').includes(o.sn) && (Math.abs(f) < 0.005 || (f > 0 && f <= Math.max(1, o.m * 0.003))); }); if (o) { o.b = x; x.o = o; } });
   const GN = [0, 1, 2, 3, 5, 7, 10]; GN.forEach(g => tut(f => Math.abs(f) < 0.005, g)); GN.forEach(g => tut((f, m) => f > 0 && f <= Math.max(1, m * 0.003), g));
   // bank komissiyası (hər hesab üçün tutuşan ödənişlərdən): minimum məbləğ və faiz — tutuşmayan ödənişin vergiyə çatan hissəsi
   const KOM = new Map(); BX.filter(x => x.o).forEach(x => { const d = r2(num(x.e.mebleg) - x.o.m), L = KOM.get(x.e.hesab_id) || []; L.push({ d, n: x.o.m }); KOM.set(x.e.hesab_id, L); });
