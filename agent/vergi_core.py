@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.28'
+VERSIYA = '1.9.29'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -697,6 +697,41 @@ class Gomruk:
                 'alan_voen': h[12], 'alan': h[13], 'broker_voen': h[14], 'broker': h[15], 'img': s['img'],
                 't': '-'.join(reversed(h[8].split('.'))) if h[8].count('.') == 2 else ''}
 
+    def _post_url(self, url, saheler, hedef='', elave=None):
+        d = dict(saheler); d['__EVENTTARGET'] = hedef; d['__EVENTARGUMENT'] = ''
+        if elave: d.update(elave)
+        req = urllib.request.Request('https://egbtrader2.customs.gov.az/' + url, data=urllib.parse.urlencode(d).encode(), method='POST',
+                                     headers={'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded', 'Referer': 'https://egbtrader2.customs.gov.az/' + url})
+        try: return self.gb.op.open(req, timeout=120).read()
+        except urllib.error.HTTPError as e: raise Xeta(f'Gömrük: sorğu alınmadı (HTTP {e.code})')
+
+    def senedler(self, nomre):
+        """Bəyannamənin "Baxış" səhifəsindəki malların sənədləri (Invoys, CMR, Müqavilə və s.) — PDF-lər. Qaytarır: [(ad, bytes)]."""
+        f = self._gb_ac(); self._signalr(f.saheler.get('ctl00$SLOTN', ''))
+        for f2 in ('2', '1', '3'):   # təmsilçinin tərtib etdikləri, şəxsən tərtib edilənlər
+            b_ = self._post(f, 'ctl00$ContentPlaceHolder1$btn_search', '', {'ctl00$ContentPlaceHolder1$filter': '3', 'ctl00$ContentPlaceHolder1$filter2': f2, 'ctl00$ContentPlaceHolder1$txtRegNo': nomre})
+            f = self._oxu(b_)
+            if nomre in b_.decode('utf-8', 'replace') and 'Select$0' in b_.decode('utf-8', 'replace'): break
+        else: raise Xeta(f'Gömrük: {nomre} siyahıda tapılmadı')
+        f = self._oxu(self._post(f, 'ctl00$ContentPlaceHolder1$gvCCDMain', 'Select$0'))
+        ed = self._post(f, '', '', {'ctl00$ContentPlaceHolder1$btnView': 'Baxış'}).decode('utf-8', 'replace')
+        if 'GV_BC' not in ed and nomre not in ed: raise Xeta(f'Gömrük: {nomre} baxış səhifəsi açılmadı')
+        L = re.findall(r'WebForm_PostBackOptions\(&quot;(ctl00\$ContentPlaceHolder1\$GV_BC\$ctl\d+\$LinkButton\d+)&quot;[^>]*>([^<]+)</a>', ed)
+        out, gor = [], set()
+        for ad_ in [x for x in L]:
+            hedef, ad = ad_[0], html.unescape(ad_[1]).strip()
+            fe = _Forma(); fe.feed(ed)
+            b = self._post_url('GBEditor.aspx', fe.saheler, hedef).decode('utf-8', 'replace')
+            m = re.search(r'window\.open\(["\'](pdfshow\.aspx[^"\']+)', b)
+            if '__VIEWSTATE' in b: ed = b
+            if not m: self.log(f'Gömrük: {nomre} — "{ad}" faylı verilmədi'); continue
+            kod, hd, z = self.gb.sorgu('GET', 'https://egbtrader2.customs.gov.az/' + re.sub(r'\s', '', m.group(1)), basliq={'Referer': 'https://egbtrader2.customs.gov.az/GBEditor.aspx'}, xam=True)
+            if kod >= 400 or not z or z[:4] != b'%PDF': self.log(f'Gömrük: {nomre} — "{ad}" PDF deyil'); continue
+            k = (ad, len(z))
+            if k in gor: continue
+            gor.add(k); out.append((ad, z)); time.sleep(0.3)
+        return out
+
     def _signalr(self, slot):
         """Səhifə brauzerdə SignalR ilə "login" olur — köməkçi də eyni şeyi edir (longPolling) və bağlantını arxa planda canlı saxlayır."""
         import threading
@@ -1156,6 +1191,15 @@ class Facts:
     def gomruk_var(self, mid):
         kod, hd, j = self.h.sorgu('GET', f'/rest/v1/gomruk_fayllar?select=gb_id&magaza_id=eq.{int(mid)}', basliq=self._bh())
         return {x['gb_id'] for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
+
+    def gomruk_sensiz(self, mid, n=200):
+        kod, hd, j = self.h.sorgu('GET', f'/rest/v1/gomruk_fayllar?select=gb_id,nomre&magaza_id=eq.{int(mid)}&senedler=is.null&order=tarix.desc&limit={int(n)}', basliq=self._bh())
+        return j if kod < 400 and isinstance(j, list) else []
+
+    def gomruk_sened_yaz(self, mid, gb_id, senedler):
+        sahe = {'senedler': [{'ad': a, 'b64': base64.b64encode(b).decode()} for a, b in senedler]}
+        kod, hd, j = self.h.sorgu('PATCH', f'/rest/v1/gomruk_fayllar?magaza_id=eq.{int(mid)}&gb_id=eq.{urllib.parse.quote(str(gb_id))}', sahe, {**self._bh(), 'Prefer': 'return=minimal'})
+        if kod >= 400: raise Xeta('FACTS: bəyannamənin sənədləri yazılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
 
     def gomruk_fayl(self, tid, mid, x, pdfler):
         sahe = {'magaza_id': mid, 'tapsiriq_id': tid, 'idxal': False, 'gb_id': x['id'], 'nomre': x['nomre'], 'tarix': x.get('t') or None, 'siyahi': {k: v for k, v in x.items() if k not in ('img',)},
@@ -1647,13 +1691,23 @@ class Icraci:
             try: self.f.gomruk_fayl(t['id'], t['magaza_id'], x, yukle()); st['ok'] += 1
             except Xeta as e: st['sehv'].append(f"{x['nomre']}: {e}"); self.log(str(e))
             time.sleep(0.5)
-        try: cem = g.gez(p['a'], p['b'], cb)
+        try:
+            cem = g.gez(p['a'], p['b'], cb)
+            # malların sənədləri (Invoys, CMR, Müqavilə…) — sənədi hələ gətirilməmiş bəyannamələr üçün
+            S_ = self.f.gomruk_sensiz(t['magaza_id']); sn = 0
+            for i, y in enumerate(S_):
+                if dayan(): raise Xeta('Tapşırıq ləğv edildi')
+                self.f.yaz(t['id'], {'mesaj': f"Sənədlər gətirilir: {y['nomre']} ({i + 1}/{len(S_)})"})
+                try: L = g.senedler(y['nomre']); self.f.gomruk_sened_yaz(t['magaza_id'], y['gb_id'], L); sn += len(L)
+                except Xeta as e: st['sehv'].append(f"{y['nomre']} sənədləri: {e}"); self.log(str(e))
+                time.sleep(0.5)
+            st['sened'] = sn
         except Xeta:
             g.token = None; raise
         finally: g.bagla()
         ok = st['ok']
         self.f.yaz(t['id'], {'status': 'bitdi' if ok or not st['yeni'] else 'xeta', 'kod': None, 'netice': {'say': ok, 'cem': cem, 'yeni': st['yeni'], 'sehv': st['sehv'][:20]},
-                             'mesaj': (f'{ok} yeni bəyannamə gətirildi' if st['yeni'] else 'Yeni bəyannamə yoxdur') + f' (dövrdə {cem} sətir)' + (f" · {len(st['sehv'])} alınmadı" if st['sehv'] else '')})
+                             'mesaj': (f'{ok} yeni bəyannamə gətirildi' if st['yeni'] else 'Yeni bəyannamə yoxdur') + (f" · {st.get('sened', 0)} sənəd" if st.get('sened') else '') + f' (dövrdə {cem} sətir)' + (f" · {len(st['sehv'])} alınmadı" if st['sehv'] else '')})
         self.log(f"Tapşırıq #{t['id']}: gömrük {ok}/{st['yeni']}")
 
     def _paket(self, t, p, v):

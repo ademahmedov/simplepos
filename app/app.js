@@ -3053,6 +3053,22 @@ const gbInvAzn = x => num(x.mebleg_valyuta) > 0 ? r2(num(x.mebleg_valyuta) * (nu
 const gbNeq = x => x.neqliyyat != null && x.neqliyyat !== '' ? num(x.neqliyyat) : 0;
 // malın maya dəyərinə gedən cəm: invoys (yoxdursa gömrük dəyəri) + nəqliyyat + rüsum + yığımlar
 const gbMaya = x => { const inv = gbInvAzn(x); return r2((inv || num(x.gomruk_deyeri)) + gbNeq(x) + num(x.rusum) + num(x.diger)); };
+const xAcarG = t => { const w = String(t || '').replace(/[ƏəÖöÜüĞğÇçŞşİıI]/g, c => ({ Ə: 'E', ə: 'E', Ö: 'O', ö: 'O', Ü: 'U', ü: 'U', Ğ: 'G', ğ: 'G', Ç: 'C', ç: 'C', Ş: 'S', ş: 'S', İ: 'I', ı: 'I', I: 'I' })[c]).toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(z => z.length > 1 && !/^(CO|LTD|LLC|THE|AND|MMC)$/.test(z)); return w.length ? 'X:' + w.slice(0, 2).join(' ') : ''; };
+// gömrükdən gətirilmiş sənədlər: bəyannamənin PDF-ləri və malların sənədləri (Invoys, CMR, Müqavilə…)
+async function gbSenedHtml(gbIds) {
+  if (!gbIds.length) return { html: '', L: [] };
+  const F = await q(sb.from('gomruk_fayllar').select('gb_id,nomre,tarix,pdfler,senedler').in('gb_id', gbIds)).catch(() => []), L = [];
+  F.forEach(f => { (f.pdfler || []).forEach((b, i) => L.push({ gb: f.nomre, t: f.tarix, ad: i ? `Bəyannamə (vərəq ${i + 1})` : 'Bəyannamə', b })); (f.senedler || []).forEach(z => L.push({ gb: f.nomre, t: f.tarix, ad: z.ad, b: z.b64 })); });
+  return { L, html: L.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}" title="${esc(z.gb || '')}">${ico('doc')}${esc(z.ad)}${gbIds.length > 1 ? ` · ${esc(z.gb || '')}` : ''}</button>`).join('')}</div>` : '<span class="muted">Sənəd yoxdur</span>' };
+}
+function gbSenedBagla(kok, L) { $$('[data-sn]', kok).forEach(el => el.onclick = () => { const z = L[+el.dataset.sn]; const u = URL.createObjectURL(new Blob([Uint8Array.from(atob(z.b), c => c.charCodeAt(0))], { type: 'application/pdf' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); }); }
+async function xariciSenedler(acar, ad) {
+  const G = (await all(() => sb.from('gomruk').select('id,tarix,beyanname,terefdas,gb_id').not('gb_id', 'is', null).order('tarix'))).filter(x => xAcarG(x.terefdas) === acar);
+  const m = modal(`Sənədlər — ${ad}`, '<div class="muted">Yüklənir…</div>', '<button class="btn" data-close>Bağla</button>', true);
+  const H = []; for (const g of G) { const S_ = await gbSenedHtml([g.gb_id]); H.push({ g, S_ }); }
+  const body = m.querySelector('.mb') || m; const hl = H.map(({ g, S_ }, k) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-gk="${k}"><b>${fd(g.tarix)} · ${esc(g.beyanname || '')}</b><div style="margin-top:6px">${S_.html}</div></div>`).join('') || '<div class="muted">Bu satıcı üzrə gömrükdən gətirilmiş bəyannamə yoxdur</div>';
+  const yer = body.querySelector('.muted'); if (yer) yer.outerHTML = hl; H.forEach(({ S_ }, k) => gbSenedBagla(m.querySelector(`[data-gk="${k}"]`), S_.L));
+}
 function gomrukForm(nov, r) {
   const m = modal(r ? 'Bəyannaməni düzəlt' : (nov === 'idxal' ? 'Yeni idxal bəyannaməsi' : 'Yeni ixrac bəyannaməsi'), `<form id="gf">
     <div class="row3"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${r ? r.tarix : today()}" required></div>
@@ -3073,6 +3089,7 @@ function gomrukForm(nov, r) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span></span><button type="button" class="btn sm" id="gmk">${ico('plus')}Malları kataloqa yaz</button></div>` : ''}`,
     `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, !!(r && (r.mallar || []).length));
   const f = $('#gf', m);
+  if (r && r.gb_id) { f.insertAdjacentHTML('afterend', '<div id="gsn" style="margin-top:12px"><label class="f">Sənədlər</label><div class="muted">Yüklənir…</div></div>'); gbSenedHtml([r.gb_id]).then(S_ => { const y = $('#gsn', m); if (!y) return; y.querySelector('.muted').outerHTML = S_.html; gbSenedBagla(y, S_.L); }); }
   if (r) { f.insertAdjacentHTML('afterend', '<div id="gods" style="margin-top:14px"></div>'); const yer = $('#gods', m); gbOdenisler(r, yer);
     // pəncərə bağlananda ödəniş dəyişibsə siyahı yenilənsin
     const mo = new MutationObserver(() => { if (!document.body.contains(m)) { mo.disconnect(); if (yer.dataset.deyisdi) refresh(); } }); mo.observe(document.body, { childList: true, subtree: true }); }
@@ -6480,13 +6497,14 @@ ${dovrHtml(ay, son)}
       <div style="font-size:14px;font-weight:600;margin-top:4px">${hesab} — ${dovrYazi}</div></div>
     <div class="ced-ust no-print"><div class="seg" id="kf">${[['hamisi', 'Hamısı'], ['borc', 'Yalnız borcu qalanlar']].map(([k, t]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${t}</button>`).join('')}</div>
       <span class="muted" style="font-size:13px">${L.length} kontragent</span></div>
-    ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>№</th><th>Kod</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əvvələ qalıq</th><th class="n">${xar ? 'Bəyannamələr' : ist === 'gelen' ? 'Gələn qaimələr' : 'Göndərilən qaimələr'}</th>${varQay ? '<th class="n">Digər</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Yekun borc</th>${xar ? '<th class="n">≈ USD</th>' : ''}</tr></thead>
-      <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="nw">${esc(KOD.get(o.voen) || '')}</td><td class="muted">${String(o.voen).startsWith('X:') ? 'xarici' : esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td>${xar ? `<td class="n">${v(r2(o.son / 1.7))}</td>` : ''}</tr>`).join('')}</tbody>
-      <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td>${xar ? `<td class="n">${fmt(r2(S_('son') / 1.7), 2)}</td>` : ''}</tr></tfoot></table></div>
+    ${L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>№</th><th>Kod</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əvvələ qalıq</th><th class="n">${xar ? 'Bəyannamələr' : ist === 'gelen' ? 'Gələn qaimələr' : 'Göndərilən qaimələr'}</th>${varQay ? '<th class="n">Digər</th>' : ''}<th class="n">${ist === 'gelen' ? 'Ödənilən' : 'Alınan'}</th><th class="n">Yekun borc</th>${xar ? '<th class="n">≈ USD</th><th></th>' : ''}</tr></thead>
+      <tbody>${L.map((o, i) => `<tr class="click" data-kv="${esc(o.voen)}"><td class="muted">${i + 1}</td><td class="nw">${esc(KOD.get(o.voen) || '')}</td><td class="muted">${String(o.voen).startsWith('X:') ? 'xarici' : esc(o.voen)}</td><td>${esc(qisaAd(o.ad))}</td><td class="n">${v(o.ilk)}</td><td class="n">${v(o.gel)}</td>${varQay ? `<td class="n">${v(o.qay)}</td>` : ''}<td class="n">${v(o.od)}</td><td class="n"><b class="${o.son > 0.004 ? 'neg' : ''}">${v(o.son)}</b></td>${xar ? `<td class="n">${v(r2(o.son / 1.7))}</td><td><button class="btn sm" data-xs="${esc(o.voen)}" data-xa="${esc(o.ad || '')}">Sənədlər</button></td>` : ''}</tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td></td><td></td><td>Cəmi</td><td class="n">${fmt(S_('ilk'), 2)}</td><td class="n">${fmt(S_('gel'), 2)}</td>${varQay ? `<td class="n">${fmt(S_('qay'), 2)}</td>` : ''}<td class="n">${fmt(S_('od'), 2)}</td><td class="n">${fmt(S_('son'), 2)}</td>${xar ? `<td class="n">${fmt(r2(S_('son') / 1.7), 2)}</td><td></td>` : ''}</tr></tfoot></table></div>
 `
       : `<div class="card empty">${xar ? 'Xarici təchizatçı yoxdur — gömrük bəyannamələri və valyuta hesabının çıxarışı yüklənəndə burada görünəcək.' : ist === 'gelen' ? 'Gələn qaimə yoxdur — Qaimələr bölməsində "Import: gələn" ilə yükləyin.' : 'Göndərilən qaimə yoxdur.'}</div>`}`;
   $$('#kf button').forEach(b => b.onclick = () => go('f', b.dataset.f));
   // sətrə klik: həmin kontragentin uçotdakı bütün yazılışları (Mühasibat uçotu → Hesab yoxla)
+  $$('[data-xs]').forEach(b_ => b_.onclick = e => { e.stopPropagation(); xariciSenedler(b_.dataset.xs, b_.dataset.xa); });
   $$('[data-kv]').forEach(tr => tr.onclick = () => { location.hash = `#/muhuc?t=hy&h=${hk_}&kv=${encodeURIComponent(tr.dataset.kv)}&a=${ay}&b=${son}`; });
 }
 /* ---------- Qarşılıqlı hesablaşmaların üzləşdirilməsi aktı ----------
