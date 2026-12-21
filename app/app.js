@@ -3797,17 +3797,21 @@ async function odSinx(mecburi) {
     const [Q, O, B, BH] = await Promise.all([
       all(() => sb.from('qaimeler').select('id,istiqamet,voen,tarix,esas,edv,edvsiz,ilkin,status,qaytarma').order('tarix').order('id')),
       all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,edv,qeyd,voen,hesab_id').order('tarix').order('id')),
-      all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kateqoriya').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).gte('tarix', BAS).order('tarix').order('id')),
+      all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kateqoriya,teyinat').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).gte('tarix', BAS).order('tarix').order('id')),
       bankHesablari()]);
-    const dep = new Set(BH.filter(h => /xəzinə|xezine|depozit/i.test(`${h.bank || ''} ${h.ad || ''} ${h.hesab || ''}`)).map(h => h.id));
+    const dep = new Set(BH.filter(h => h.edv_depozit || /xəzinə|xezine|depozit/i.test(`${h.bank || ''} ${h.ad || ''} ${h.hesab || ''}`)).map(h => h.id));
+    // cari hesabdan qarşı tərəfin ƏDV depozitinə köçürmə ("EDV odenisi …") — qaimənin ƏDV hissəsini ödəyir
+    const edvB = b => !!b && /^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)/i.test(b.teyinat || '');
     const kassa = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), vn = v => String(v || '').replace(/\D/g, '');
     const ist_ = b => b.kateqoriya === 'Təchizatçıya ödəniş' && b.nov === 'Məxaric' ? 'gelen' : b.kateqoriya === 'Alıcıdan daxilolma' && b.nov === 'Mədaxil' ? 'geden' : null;
     const BM = new Map(B.map(b => [b.id, b])), QM = new Map(Q.map(x => [x.id, x]));
     // köhnəlmiş avtomatik bağlantılar
     const bid = o => { const m = /^bank #(\d+)/.exec(o.qeyd || ''); return m ? +m[1] : null; }, cemB = new Map();
     O.forEach(o => { const k = bid(o); if (k) cemB.set(k, r2((cemB.get(k) || 0) + num(o.mebleg))); });
+    // ƏDV köçürməsi əsas hissəyə bağlanıbsa — həmin kontragentin avtomatik bağlantıları yenidən qurulur
+    const badV = new Set(); O.forEach(o => { const b = BM.get(bid(o)); if (edvB(b) && num(o.edv) < num(o.mebleg) - 0.01) badV.add(ist_(b) + vn(b.voen)); });
     const sil = O.filter(o => { const k = bid(o); if (!k) return false; const b = BM.get(k), x = QM.get(o.qaime_id);
-      return !b || !x || ist_(b) !== x.istiqamet || kassa.has(b.hesab_id) || LEGV_RE.test(x.status || '') || vn(b.voen) !== vn(x.voen) || (cemB.get(k) || 0) > num(b.mebleg) + 0.01; });
+      return !b || !x || ist_(b) !== x.istiqamet || kassa.has(b.hesab_id) || LEGV_RE.test(x.status || '') || vn(b.voen) !== vn(x.voen) || (cemB.get(k) || 0) > num(b.mebleg) + 0.01 || badV.has(ist_(b) + vn(b.voen)); });
     const silB = new Set(sil.map(bid)); const silX = O.filter(o => silB.has(bid(o)));   // bir əməliyyatın bütün bağlantıları birlikdə yenilənir
     if (silX.length) for (const h of hisse(silX.map(o => o.id), 200)) await q(sb.from('qaime_odenisleri').delete().in('id', h));
     const silI = new Set(silX.map(o => o.id)), OK = O.filter(o => !silI.has(o.id));
@@ -3828,7 +3832,7 @@ async function odSinx(mecburi) {
       if (idx_.length && Math.abs(r2(idx_.reduce((t, o) => t + num(o.mebleg), 0)) - T) < 0.02) { await GOZL.sil(g.id).catch(() => {}); continue; }
       const C = B.filter(b => ist_(b) === ist && !bagli.has(b.id) && !kassa.has(b.hesab_id) && vn(b.voen) === v && b.tarix >= gT && gun(b.tarix, gT) <= 60);
       const bir = C.find(b => Math.abs(num(b.mebleg) - T) < 0.015);
-      const cari = !bir && E > 0 && C.find(b => !dep.has(b.hesab_id) && Math.abs(num(b.mebleg) - (T - E)) < 0.015), dp = cari && C.find(b => dep.has(b.hesab_id) && Math.abs(num(b.mebleg) - E) < 0.015);
+      const cari = !bir && E > 0 && C.find(b => !dep.has(b.hesab_id) && !edvB(b) && Math.abs(num(b.mebleg) - (T - E)) < 0.015), dp = cari && C.find(b => (dep.has(b.hesab_id) || edvB(b)) && Math.abs(num(b.mebleg) - E) < 0.015);
       if (!bir && !(cari && dp)) continue;
       const qy = (b, x, m, e) => { if (m < 0.005) return; yeni.push({ qaime_id: x.qaime_id, tarix: b.tarix, mebleg: r2(m), edv: r2(e), hesab_id: null, qeyd: `bank #${b.id}` });
         const r = qal.get(x.qaime_id); if (r) { r.v = r2(Math.max(0, r.v - e)); r.e = r2(Math.max(0, r.e - (m - e))); } };
@@ -3837,7 +3841,7 @@ async function odSinx(mecburi) {
       await GOZL.sil(g.id).catch(() => {}); }
     B.forEach(b => { const ist = ist_(b); if (!ist || bagli.has(b.id) || kassa.has(b.hesab_id)) return; const v = vn(b.voen); if (v.length !== 10) return;
       let m = num(b.mebleg); const ok_ = ist + v, o_ = ortu.get(ok_) || 0, k = Math.min(o_, m); if (k > 0) { ortu.set(ok_, r2(o_ - k)); m = r2(m - k); } if (m < 0.01) return;
-      const depMi = dep.has(b.hesab_id), L = [...qal.values()].filter(r => r.x.istiqamet === ist && vn(r.x.voen) === v && (r.e > 0.004 || r.v > 0.004))
+      const depMi = dep.has(b.hesab_id) || edvB(b), L = [...qal.values()].filter(r => r.x.istiqamet === ist && vn(r.x.voen) === v && (r.e > 0.004 || r.v > 0.004))
         .sort((a, c) => (c.x.ilkin ? 1 : 0) - (a.x.ilkin ? 1 : 0) || (a.x.tarix < c.x.tarix ? -1 : a.x.tarix > c.x.tarix ? 1 : a.x.id - c.x.id));
       const S_ = new Map(), al = (r, sah) => { if (m < 0.005 || r[sah] < 0.005) return; const a = r2(Math.min(m, r[sah])); r[sah] = r2(r[sah] - a); m = r2(m - a);
         const z = S_.get(r.x.id) || { qaime_id: r.x.id, tarix: b.tarix, mebleg: 0, edv: 0, hesab_id: null, qeyd: `bank #${b.id}` }; z.mebleg = r2(z.mebleg + a); if (sah === 'v') z.edv = r2(z.edv + a); S_.set(r.x.id, z); };
