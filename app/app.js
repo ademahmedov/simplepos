@@ -3129,7 +3129,12 @@ async function pageBank(params) {
       ${LI.map(([x, i]) => `<tr class="${x.em && w ? 'click' : ''}" data-bi="${i}"><td>${fd(x.t)}</td><td>${esc(x.kat || '')}</td><td>${esc(x.kontr || '')}</td><td>${esc(x.tey || '')}</td>
         <td class="n">${x.nov === 'Mədaxil' ? fmt(x.m, 2) : ''}</td><td class="n">${x.nov === 'Məxaric' ? fmt(x.m, 2) : ''}</td><td class="n"><b>${fmt(x.q, 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${LI.length} əməliyyat</td><td></td><td></td><td></td><td class="n">${fmt(LI.filter(([x]) => x.nov === 'Mədaxil').reduce((a, [x]) => a + x.m, 0), 2)}</td><td class="n">${fmt(LI.filter(([x]) => x.nov === 'Məxaric').reduce((a, [x]) => a + x.m, 0), 2)}</td><td class="n sabit">${fmt(sonQ, 2)}</td></tr></tfoot></table>`
-      : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>`;
+      : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>${dep ? (() => {
+      const BX = new Map(bh.filter(h => !h.edv_depozit && !/^Kassa/.test(h.bank || '')).map(h => [h.id, h])), EDV_RE = /^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)/i;
+      const L = be.filter(x => BX.has(x.hesab_id) && x.nov === 'Məxaric' && EDV_RE.test(x.teyinat || '') && (!bA || x.tarix >= bA) && (!bB || x.tarix <= bB)).sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : 0);
+      return `<div class="card" style="padding:0;margin-top:14px"><h3 style="margin:0;padding:16px 20px 8px">Bankdan qarşı tərəfin depozitinə</h3>${L.length ? `<table class="t"><thead><tr><th>Tarix</th><th>Bank</th><th>Kontragent</th><th>Təyinat</th><th class="n">Məbləğ</th></tr></thead><tbody>
+        ${L.map(x => `<tr><td>${fd(x.tarix)}</td><td>${esc(BX.get(x.hesab_id).bank || '')}</td><td>${esc([x.kontragent, x.voen].filter(Boolean).join(' · '))}</td><td>${esc(x.teyinat || '')}</td><td class="n">${fmt(num(x.mebleg), 2)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>${L.length} əməliyyat</td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((a, x) => a + num(x.mebleg), 0), 2)}</td></tr></tfoot></table>` : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>`; })() : ''}`;
   dovrBagla($('#bdv'), (a, b) => { const p = new URLSearchParams(params); p.set('h', cari.h.id); if (a && b) { p.set('a', a); p.set('b', b); } else { p.delete('a'); p.delete('b'); } location.hash = `#/${dep ? 'depozit' : 'bank'}?` + p; });
   if ($('#bhed')) $('#bhed').onclick = () => bankHesabForm(cari.h);
   if ($('#bhgz')) $('#bhgz').onclick = async () => { const L = GZ.includes(cari.h.id) ? GZ.filter(i => i !== cari.h.id) : [...GZ, cari.h.id];
@@ -3632,6 +3637,14 @@ function bankIdxalCfg(hesabId, bh) {
       const A = await ayarlar(); if (voenOz && !A.firma_voen) { await ayarYaz(A, 'firma_voen', voenOz); S.cache.ayar = null; }
       let hesablar = await q(sb.from('bank_hesablari').select('*').order('id'));
       let h = iban ? hesablar.find(x => (x.hesab_no || '').replace(/\s/g, '') === iban) : hesablar.find(x => x.id === hesabId);
+      // ƏDV depozit çıxarışı ("Hesabın növü" sütunu) yalnız depozit hesabına yazılır
+      if (rows.some(r => r.hnov || r.enov) && !(h && h.edv_depozit)) { const d_ = hesablar.find(x => x.edv_depozit); if (!d_) throw new Error('Bu ƏDV depozit çıxarışıdır — əvvəlcə ƏDV depozit hesabı yaradın'); h = d_; }
+      else if (!iban && h && h.edv_depozit && !rows.some(r => r.hnov || r.enov || r.etid)) throw new Error('Bu fayl ƏDV depozit çıxarışı deyil — bank hesabını seçib yükləyin');
+      // başqa hesabın çıxarışı səhvən bu hesaba yüklənməsin: sətirlərin çoxu başqa hesabda (eyni tarix ±1 gün, istiqamət, məbləğ) artıq varsa dayan
+      if (h && rows.length >= 5) { const ts = rows.map(r => r.tarix).filter(Boolean).sort(), dg = await all(() => sb.from('bank_emeliyyatlari').select('hesab_id,tarix,nov,mebleg').neq('hesab_id', h.id).gte('tarix', ts[0]).lte('tarix', ts[ts.length - 1]).order('id')).catch(() => []);
+        const DG = new Set(); dg.forEach(x => [-1, 0, 1].forEach(g => { const d = new Date(x.tarix + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + g); DG.add(`${d.toISOString().slice(0, 10)}|${x.nov}|${r2(num(x.mebleg)).toFixed(2)}`); }));
+        const R_ = rows.map(r => { const m = r.mebleg != null ? num(r.mebleg) : num(r.medaxil) - num(r.mexaric); return m ? `${r.tarix}|${m > 0 ? 'Mədaxil' : 'Məxaric'}|${r2(Math.abs(m)).toFixed(2)}` : null; }).filter(Boolean), ust_ = R_.filter(k => DG.has(k)).length;
+        if (R_.length && ust_ / R_.length >= 0.4 && !confirm(`Bu çıxarışın ${ust_} / ${R_.length} sətri başqa hesabda artıq var. Yəqin səhv hesab seçilib.\n\n"${h.bank}${h.hesab_no ? ' · ' + h.hesab_no : ''}" hesabına yenə də yüklənsin?`)) throw new Error('Yükləmə dayandırıldı'); }
       if (!h) {
         const bank = (iban && (bankTap(iban) || {}).ad) || (hesablar.find(x => x.id === hesabId) || {}).bank || 'Bank';
         h = await q(sb.from('bank_hesablari').insert({ bank, hesab_no: iban || null, valyuta: val, ilkin_qaliq: ilkin != null && !isNaN(ilkin) ? ilkin : 0, ilkin_tarix: dovr ? `${dovr[3]}-${dovr[2]}-${dovr[1]}` : ((String(idxalPencere.fayl || '').match(/^(\d{2})\.(\d{2})\.(\d{4})_/) || []).slice(1).reverse().join('-') || null) }).select().single());
