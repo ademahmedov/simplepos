@@ -3876,7 +3876,7 @@ async function yuvarlaqQaimeler() {
    — Kapital-da gömrük ödənişi (VID=506) bəyannamənin ödənişindən artıqdırsa, artıq hissə komissiyadır;
    — vergi orqanının sərəncamı ilə tutulma — "Vergi ödənişi". Məlumat dəyişəndə (dv) bir dəfə işləyir. */
 async function komSinx() {
-  const A = await ayarlar(), dv = String(A.dv || ''), ak = 'kom:' + S.magaza.id; try { if (dv && localStorage.getItem(ak) === dv) return; } catch (_) {}
+  const A = await ayarlar(), dv = String(A.dv || ''), ak = 'kom2:' + S.magaza.id; try { if (dv && localStorage.getItem(ak) === dv) return; } catch (_) {}
   const BUD = /^\s*VID=\d+|g[öo]mr[üu]k|budcesine olan borc|büdcəsinə olan borc|serencam|sərəncam|tax order/i;
   const R = await all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,mebleg,kateqoriya,teyinat,sened,kontragent').eq('nov', 'Məxaric').not('sened', 'is', null)
     .or('kateqoriya.in.("Vergi ödənişi","DSMF / sığorta","Bank xərci"),teyinat.ilike.VID=*,teyinat.ilike.*mr*k*,teyinat.ilike.*budcesine*,teyinat.ilike.*serencam*,teyinat.ilike.*tax order*').order('id'));
@@ -3888,10 +3888,16 @@ async function komSinx() {
   const GB = R.filter(e => kap.has(e.hesab_id) && /^\s*VID=506\b/i.test(e.teyinat || '') && G.get(e.hesab_id + '|' + String(e.sened).trim()).length === 1);
   if (GB.length) { const gm = await all(() => sb.from('gomruk').select('beyanname,rusum,edv,diger').order('id')).catch(() => []), GM = new Map(gm.map(g => [String(g.beyanname || ''), r2(num(g.rusum) + num(g.edv) + num(g.diger))]));
     GB.forEach(e => { const b_ = (/VENDORVAL=(\d+)/.exec(e.teyinat || '') || [])[1], t = b_ && GM.get(b_); if (!t) return; const f = r2(num(e.mebleg) - t); if (f > 0.004 && f <= Math.max(3, t * 0.005)) bol.push({ e, t, f }); }); }
+  // İcbari Sığorta Bürosu (VID=497) — sığorta şirkətinin qaiməsinin ödənişidir: eyni məbləğli sığorta qaiməsinə (40 gün əvvəl — 5 gün sonra) təchizatçıya ödəniş kimi
+  const SG = R.filter(e => /^\s*VID=497\b/i.test(e.teyinat || '') && e.kateqoriya !== 'Təchizatçıya ödəniş'), yen = [];
+  if (SG.length) { const QS = (await all(() => sb.from('qaimeler').select('id,voen,kontragent,tarix,esas,edv,edvsiz,status').eq('istiqamet', 'gelen').or('kontragent.ilike.*sığorta*,kontragent.ilike.*sigorta*,kontragent.ilike.*SIĞORTA*').order('tarix')).catch(() => [])).filter(x => !LEGV_RE.test(x.status || '')), isl = new Set();
+    SG.forEach(e => { const d = x => (new Date(e.tarix) - new Date(x.tarix)) / 864e5, Q_ = QS.filter(x => !isl.has(x.id) && Math.abs(r2(num(x.esas) + num(x.edv) + num(x.edvsiz)) - num(e.mebleg)) < 0.005 && d(x) >= -5 && d(x) <= 40).sort((a, b) => Math.abs(d(a)) - Math.abs(d(b)));
+      if (Q_[0]) { isl.add(Q_[0].id); yen.push([e.id, { kateqoriya: 'Təchizatçıya ödəniş', voen: Q_[0].voen, kontragent: Q_[0].kontragent }]); } }); }
+  for (const [id, v] of yen) await q(sb.from('bank_emeliyyatlari').update(v).eq('id', id));
   for (const [id, k] of kat) await q(sb.from('bank_emeliyyatlari').update({ kateqoriya: k }).eq('id', id));
   for (const { e, t, f } of bol) { await q(sb.from('bank_emeliyyatlari').insert({ magaza_id: S.magaza.id, hesab_id: e.hesab_id, tarix: e.tarix, nov: 'Məxaric', mebleg: f, kateqoriya: 'Bank xərci', kontragent: e.kontragent, teyinat: 'Bank xidmət haqqı: ' + String(e.teyinat || '').slice(0, 60), sened: e.sened }));
     await q(sb.from('bank_emeliyyatlari').update({ mebleg: t }).eq('id', e.id)); }
-  if (kat.length || bol.length) { S.cache = {}; S.cache.ayar = null; }
+  if (kat.length || bol.length || yen.length) { S.cache = {}; S.cache.ayar = null; }
   try { localStorage.setItem(ak, String((await ayarlar()).dv || dv)); } catch (_) {}
 }
 let _odSinx = { m: null, t: 0, p: null };
