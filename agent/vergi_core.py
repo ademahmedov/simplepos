@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.30'
+VERSIYA = '1.9.31'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -267,6 +267,92 @@ class StompSockJS:
         self.acik = False
         try: self._cerceve(8, b''); self.s.close()
         except Exception: pass
+
+
+class AbbWeb:
+    """ABB Biznes (cb.abb-bank.az) — Asan İmza ilə giriş (PIN1 sahibkarda), yalnız çıxarış oxuyur."""
+    BAZA = 'https://api-cb.abb-bank.az'
+
+    def __init__(self, log=print):
+        self.h = Http(self.BAZA, 90); self.log = log; self.token = None; self.vaxt = 0
+
+    def canli(self): return bool(self.token) and time.time() - self.vaxt < 600
+
+    def _bh(self):
+        h = {'Origin': 'https://cb.abb-bank.az', 'Referer': 'https://cb.abb-bank.az/', 'Accept-Language': 'az',
+             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'}
+        if self.token: h['Authorization'] = 'Bearer ' + self.token
+        return h
+
+    def _s(self, metod, yol, json_=None, ne='sorğu', xam=False):
+        kod, hd, j = self.h.sorgu(metod, yol, json_, self._bh(), xam=xam)
+        if kod == 401: self.token = None; raise Xeta('ABB: sessiya bitib — yenidən cəhd edin')
+        if kod >= 400:
+            if xam:
+                try: j = json.loads(j.decode('utf-8'))
+                except Exception: j = None
+            raise Xeta(f"ABB: {ne} alınmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))} [HTTP {kod}]", )
+        return j
+
+    def daxil_ol(self, tel, uid, voen, kod_bildir=None, dayan=None):
+        n = re.sub(r'\D', '', str(tel or ''))
+        if n.startswith('994'): n = n[3:]
+        if n.startswith('0'): n = n[1:]
+        kod, hd, j = self.h.sorgu('POST', '/auth/v1/auth/login/asanimza', {'phoneNumber': '+994' + n, 'asanId': str(uid).strip(), 'lang': 'AZ'}, self._bh())
+        if kod >= 400 or not isinstance(j, dict) or not j.get('sid'): raise Xeta(f"ABB: Asan İmza ilə giriş başlamadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+        sid = j['sid']
+        if kod_bildir: kod_bildir(str(j.get('verificationCode') or ''))
+        son = time.time() + 150; T = None
+        while time.time() < son:
+            if dayan and dayan(): raise Xeta('Tapşırıq ləğv edildi')
+            time.sleep(2.5)
+            kod, hd, j = self.h.sorgu('GET', '/auth/v1/auth/check-status/asanimza?sid=' + urllib.parse.quote(str(sid)), basliq=self._bh())
+            if kod >= 400: raise Xeta(f"ABB: Asan İmza girişi təsdiqlənmədi — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+            if isinstance(j, dict) and j.get('code') == 1 and j.get('accessToken'): T = j; break
+            if isinstance(j, dict) and isinstance(j.get('code'), int) and j['code'] < 0: raise Xeta('ABB: Asan İmza girişi rədd edildi')
+        if not T: raise Xeta('ABB: Asan İmza girişi vaxtında təsdiqlənmədi')
+        self.token = T['accessToken']
+        C = self._s('GET', '/user/v1/users/intermediate/companies', ne='şirkətlər') or []
+        if isinstance(C, dict): C = _ilk_siyahi(C)
+        v = re.sub(r'\D', '', str(voen or ''))
+        c = next((x for x in C if isinstance(x, dict) and v and any(re.sub(r'\D', '', str(z)) == v for z in x.values() if isinstance(z, (str, int)))), None) or (C[0] if len(C) == 1 else None)
+        if not c: raise Xeta(f'ABB: bu Asan İmzada {v} VÖEN-li şirkət tapılmadı')
+        import platform
+        q = urllib.parse.urlencode({'userAgent': self._bh()['User-Agent'], 'deviceModel': 'Windows', 'deviceType': '', 'deviceModelId': '', 'osVersion': 'Windows ' + platform.release(),
+                                    'browserVersion': '131.0', 'browserLanguage': 'az', 'sessionCookies': '', 'octopusId': ''})
+        j = self._s('GET', f"/auth/v1/auth/token/intermediate/{urllib.parse.quote(str(c.get('cif')))}?{q}", ne='şirkətə giriş')
+        if isinstance(j, dict) and j.get('accessToken'): self.token = j['accessToken']
+        self.vaxt = time.time(); self.log(f"ABB: daxil olundu ({c.get('name') or v})")
+
+    def hesablar(self):
+        j = self._s('GET', '/account/v1/accounts', ne='hesablar')
+        return [x for x in (j if isinstance(j, list) else _ilk_siyahi(j)) if isinstance(x, dict)]
+
+    def _siyahi(self):
+        j = self._s('GET', '/statement/v1/statement', ne='çıxarışlar')
+        return [x for x in (j if isinstance(j, list) else _ilk_siyahi(j)) if isinstance(x, dict)]
+
+    def cixaris(self, hesab, a, b, dayan=None):
+        """hesab: accountNo. Excel çıxarış yaradır, hazır olanda endirir. Qaytarır: bytes."""
+        tap = lambda: next((x for x in self._siyahi() if str(x.get('accountNumber')) == hesab and str(x.get('startedAt'))[:10] == a and str(x.get('finishedAt'))[:10] == b
+                            and str(x.get('fileType')).upper() == 'EXCEL'), None)
+        kod, hd, j = self.h.sorgu('POST', '/statement/v1/statement/generate', {'account': hesab, 'startedAt': a, 'finishedAt': b, 'type': 'EXCEL', 'statementType': 'STATEMENT'}, self._bh())
+        if kod == 401: self.token = None; raise Xeta('ABB: sessiya bitib — yenidən cəhd edin')
+        if kod >= 400 and 'ALREADY_EXIST' not in json.dumps(j or {}):
+            m = mesaj_cixar(j, 'HTTP ' + str(kod))
+            if 'DATE_RANGE' in json.dumps(j or {}): m = 'dövr bank üçün çox uzundur — qısa dövr seçin'
+            raise Xeta(f'ABB: çıxarış yaradılmadı — {m}')
+        son = time.time() + 180; x = None
+        while time.time() < son:
+            if dayan and dayan(): raise Xeta('Tapşırıq ləğv edildi')
+            x = tap()
+            if x and str(x.get('status')).upper() == 'SUCCESS': break
+            if x and str(x.get('status')).upper() in ('FAILED', 'ERROR'): raise Xeta('ABB: bank çıxarışı hazırlaya bilmədi')
+            time.sleep(4)
+        if not x or str(x.get('status')).upper() != 'SUCCESS': raise Xeta('ABB: çıxarış vaxtında hazır olmadı')
+        b_ = self._s('GET', f"/statement/v1/statement/download/{x['id']}", ne='çıxarışın endirilməsi', xam=True)
+        if not b_ or len(b_) < 200: raise Xeta('ABB: çıxarış faylı boşdur')
+        return b_
 
 
 class BirbankWeb:
@@ -1260,6 +1346,7 @@ class Icraci:
                 if t['nov'] == 'bank_imza': self._bank_imza(t, p, tel, uid); continue
                 if t['nov'] in ('bank_budce', 'bank_budce_imza', 'bank_budce_sil', 'bank_budce_st'): self._bank_budce(t, p, tel, uid); continue
                 if t['nov'] == 'bank_cixaris': self._bank_cixaris(t, p, tel, uid); continue
+                if t['nov'] == 'abb_cixaris': self._abb_cixaris(t, p, tel, uid); continue
                 if t['nov'] == 'bank_kocurme_st': self._kocurme_st(t, p, tel, uid); continue
                 if t['nov'] == 'bank_kocurme_web': self._kocurme_web(t, p, tel, uid); continue
                 if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
@@ -1386,6 +1473,34 @@ class Icraci:
         S = [{**x, 'ok': True, 'cavab': {'status': 'IMZA_GOZLEYIR' if qalan.get(str(x['id'])) else 'IMZALANDI'}} for x in K]
         g = sum(1 for z in S if z['cavab']['status'] == 'IMZA_GOZLEYIR')
         self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'statuslar': S}, 'mesaj': f'{len(S)} köçürmə yoxlandı — {g} imza gözləyir'})
+
+    def _abb_cixaris(self, t, p, tel, uid):
+        """ABB çıxarışları (Excel). Fayl FACTS-da bank çıxarışı kimi yüklənir. Yalnız oxuyur."""
+        import base64
+        voen = re.sub(r'\D', '', str(t['voen'] or '')); dayan = lambda: self.f.status_al(t['id']) == 'legv'
+        if not hasattr(self, 'abbsess'): self.abbsess = {}
+        ks = f'{voen}:{uid or ""}'; w = self.abbsess.get(ks)
+        if not w or not w.canli():
+            if not tel or not uid: raise Xeta('Asan İmza nömrəsi və ID yoxdur — FACTS-da şirkətin Asan İmza məlumatını doldurun')
+            w = AbbWeb(self.log)
+            def bildir(k):
+                self.kod_cb(k, voen)
+                self.f.yaz(t['id'], {'status': 'asan', 'kod': k, 'mesaj': f'ABB-yə giriş: telefonda PIN1. Yoxlama kodu: {k}'})
+            try: w.daxil_ol(tel, uid, voen, kod_bildir=bildir, dayan=dayan)
+            finally: self.kod_cb(None, voen)
+            self.abbsess[ks] = w
+        a, b = p.get('a'), p.get('b'); L = [str(x).replace(' ', '').upper() for x in p.get('hesablar') or []]
+        if not L: raise Xeta('Hesab seçilməyib')
+        A = w.hesablar(); H = []
+        for i, iban in enumerate(L, 1):
+            self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'Çıxarış hazırlanır {i}/{len(L)}: {iban[-4:]} · {a} — {b}'})
+            h = next((x for x in A if iban in (str(x.get('iban') or '').upper(), str(x.get('accountNo') or ''))), None)
+            if not h: H.append({'iban': iban, 'ok': False, 'xeta': 'Bu hesab ABB kabinetində tapılmadı'}); continue
+            try: H.append({'iban': iban, 'ok': True, 'fayl': base64.b64encode(w.cixaris(str(h['accountNo']), a, b, dayan)).decode(), 'bank_qaliq': h.get('currentBalance')})
+            except Xeta as e: H.append({'iban': iban, 'ok': False, 'xeta': str(e)}); self.log(str(e))
+        ok = sum(1 for x in H if x.get('ok'))
+        self.f.yaz(t['id'], {'status': 'bitdi' if ok else 'xeta', 'kod': None, 'netice': {'hesablar': H, 'a': a, 'b': b},
+                             'mesaj': f'{ok} hesabın çıxarışı alındı' if ok else (H[0].get('xeta') if H else 'Çıxarış yoxdur')})
 
     def _bank_cixaris(self, t, p, tel, uid):
         """Seçilmiş hesabların çıxarışı Birbank-dan (yalnız oxuyur). Nəticə FACTS-da bank çıxarışı kimi yüklənir."""
