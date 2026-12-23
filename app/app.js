@@ -3194,8 +3194,8 @@ async function pageBank(params) {
         <td class="n">${x.nov === 'Mədaxil' ? fmt(x.m, 2) : ''}</td><td class="n">${x.nov === 'Məxaric' ? fmt(x.m, 2) : ''}</td><td class="n"><b>${fmt(x.q, 2)}</b></td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${LI.length} əməliyyat</td><td></td><td></td><td></td><td class="n">${fmt(LI.filter(([x]) => x.nov === 'Mədaxil').reduce((a, [x]) => a + x.m, 0), 2)}</td><td class="n">${fmt(LI.filter(([x]) => x.nov === 'Məxaric').reduce((a, [x]) => a + x.m, 0), 2)}</td><td class="n sabit">${fmt(sonQ, 2)}</td></tr></tfoot></table>`
       : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>${dep ? (() => {
-      const BX = new Map(bh.filter(h => !h.edv_depozit && !/^Kassa/.test(h.bank || '')).map(h => [h.id, h])), EDV_RE = /^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)/i;
-      const L = be.filter(x => BX.has(x.hesab_id) && x.nov === 'Məxaric' && EDV_RE.test(x.teyinat || '') && (!bA || x.tarix >= bA) && (!bB || x.tarix <= bB)).sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : 0);
+      const BX = new Map(bh.filter(h => !h.edv_depozit && !/^Kassa/.test(h.bank || '')).map(h => [h.id, h])), EDV_RE = /^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)|CTRE0{6,}14001/i;
+      const L = be.filter(x => BX.has(x.hesab_id) && x.nov === 'Məxaric' && EDV_RE.test(`${x.teyinat || ''} ${x.kontragent || ''}`) && (!bA || x.tarix >= bA) && (!bB || x.tarix <= bB)).sort((a, b) => a.tarix < b.tarix ? -1 : a.tarix > b.tarix ? 1 : 0);
       return `<div class="card" style="padding:0;margin-top:14px"><h3 style="margin:0;padding:16px 20px 8px">Bankdan qarşı tərəfin depozitinə</h3>${L.length ? `<table class="t"><thead><tr><th>Tarix</th><th>Bank</th><th>Kontragent</th><th>Təyinat</th><th class="n">Məbləğ</th></tr></thead><tbody>
         ${L.map(x => `<tr><td>${fd(x.tarix)}</td><td>${esc(BX.get(x.hesab_id).bank || '')}</td><td>${esc([x.kontragent, x.voen].filter(Boolean).join(' · '))}</td><td>${esc(x.teyinat || '')}</td><td class="n">${fmt(num(x.mebleg), 2)}</td></tr>`).join('')}</tbody>
         <tfoot><tr><td>${L.length} əməliyyat</td><td></td><td></td><td></td><td class="n">${fmt(L.reduce((a, x) => a + num(x.mebleg), 0), 2)}</td></tr></tfoot></table>` : '<div class="empty muted" style="padding:24px">Əməliyyat yoxdur</div>'}</div>`; })() : ''}`;
@@ -4044,11 +4044,12 @@ async function odSinx(mecburi) {
     const [Q, O, B, BH] = await Promise.all([
       all(() => sb.from('qaimeler').select('id,istiqamet,voen,tarix,esas,edv,edvsiz,ilkin,status,qaytarma').order('tarix').order('id')),
       all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,edv,qeyd,voen,hesab_id').order('tarix').order('id')),
-      all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kateqoriya,teyinat').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).gte('tarix', BAS).order('tarix').order('id')),
+      all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kateqoriya,teyinat,kontragent').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).gte('tarix', BAS).order('tarix').order('id')),
       bankHesablari()]);
     const dep = new Set(BH.filter(h => h.edv_depozit || /xəzinə|xezine|depozit/i.test(`${h.bank || ''} ${h.ad || ''} ${h.hesab || ''}`)).map(h => h.id));
     // cari hesabdan qarşı tərəfin ƏDV depozitinə köçürmə ("EDV odenisi …") — qaimənin ƏDV hissəsini ödəyir
-    const edvB = b => !!b && /^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)/i.test(b.teyinat || '');
+    // və ya Xəzinədarlığın ƏDV depozit hesabına (…CTRE…14001) XÖHKS köçürməsi
+    const edvB = b => !!b && (/^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)/i.test(b.teyinat || '') || /CTRE0{6,}14001/i.test(`${b.kontragent || ''} ${b.teyinat || ''}`));
     const kassa = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), vn = v => String(v || '').replace(/\D/g, '');
     const ist_ = b => b.kateqoriya === 'Təchizatçıya ödəniş' && b.nov === 'Məxaric' ? 'gelen' : b.kateqoriya === 'Alıcıdan daxilolma' && b.nov === 'Mədaxil' ? 'geden' : null;
     const BM = new Map(B.map(b => [b.id, b])), QM = new Map(Q.map(x => [x.id, x]));
