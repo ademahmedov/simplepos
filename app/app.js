@@ -3965,6 +3965,11 @@ function bankIdxalCfg(hesabId, bh) {
       }
       const n = emel.length + oden.length; let i = 0;
       _odSinx.t = 0;
+      // FACTS-dan "ödənildi" kimi əl ilə yazılmış ödəniş (sənədsiz, "Ödəniş … ₼ — …") çıxarışda gələndə o yazı silinir — ödəniş iki dəfə düşməsin
+      { const MAN = await all(() => sb.from('bank_emeliyyatlari').select('id,tarix,nov,mebleg,teyinat').eq('hesab_id', h.id).is('sened', null).like('teyinat', 'Ödəniş %').order('id')).catch(() => []), G = new Map();
+        MAN.forEach(x => { const k = x.nov + '|' + x.teyinat; const g = G.get(k) || { nov: x.nov, t: x.tarix, s: 0, ids: [] }; g.s = r2(g.s + num(x.mebleg)); if (x.tarix < g.t) g.t = x.tarix; g.ids.push(x.id); G.set(k, g); });
+        const sil_ = []; emel.forEach(e => { const g = [...G.values()].find(g => !g.isl && g.nov === e.nov && Math.abs(g.s - num(e.mebleg)) < 0.01 && Math.abs((new Date(g.t) - new Date(e.tarix)) / 864e5) <= 5); if (g) { g.isl = 1; sil_.push(...g.ids); } });
+        if (sil_.length) { await q(sb.from('qaime_odenisleri').delete().in('qeyd', sil_.map(i_ => 'bank #' + i_))); await q(sb.from('bank_emeliyyatlari').delete().in('id', sil_)); } }
       S.komForce = true; for (const x of hisse(emel, 500)) { await q(sb.from('bank_emeliyyatlari').insert(x)); i += x.length; ir(i, n); }
       for (const x of hisse(oden, 500)) { await q(sb.from('qaime_odenisleri').insert(x)); i += x.length; ir(i, n); }
       // --- yoxlama: hesablanan son qalıq bankın son qalığı ilə
