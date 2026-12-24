@@ -3700,9 +3700,9 @@ async function vkTapsiriq(nov, parametr, basliq) {   // Asan İmza seçib kömə
   toast(basliq || 'Tapşırıq köməkçiyə göndərildi — lazım olsa telefonda Asan İmza ilə təsdiqləyin', 6000); return true;
 }
 async function pageMektub(params) {
-  const w = canWrite(), a = params.get('a') || '', b = params.get('b') || '', f = params.get('f') || '';
+  const w = canWrite(), a = params.get('a') || '', b = params.get('b') || '';
   shell('mektub', 'Elektron kargüzarlıq', '', dovrHtml(a, b, true) + (w ? `<button class="btn primary" id="mkal">${ico('down')}Məktubları al</button>` : ''));
-  dovrBagla($('.topbar .tools'), (x, y) => { location.hash = '#/mektub?' + new URLSearchParams({ a: x || '', b: y || '', f }); });
+  dovrBagla($('.topbar .tools'), (x, y) => { location.hash = '#/mektub?' + new URLSearchParams({ a: x || '', b: y || '', k: params.get('k') || 'taxauthority' }); });
   const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,netice,parametr').eq('magaza_id', S.magaza.id).in('nov', ['mektublar', 'mektub']).order('id', { ascending: false }).limit(30)).catch(() => []);
   if ($('#mkal')) $('#mkal').onclick = async () => { try { if (await vkTapsiriq('mektublar', { a: (a || today().slice(0, 4) + '-01-01'), b: b || today() })) route(); } catch (er) { fail(er); } };
   const gz = TT.find(t => t.nov === 'mektublar' && ['gozleyir', 'isleyir', 'asan'].includes(t.status)), T = TT.find(t => t.nov === 'mektublar' && t.status === 'bitdi' && t.netice);
@@ -3710,14 +3710,28 @@ async function pageMektub(params) {
   if (gz || acG) setTimeout(() => { if (location.hash.startsWith('#/mektub')) route(); }, 6000);
   const ust = gz ? `<div class="card" style="padding:12px 16px;margin-bottom:12px">${esc(gz.mesaj || 'Köməkçi məktubları oxuyur…')}</div>` : '';
   if (!T) { $('#page').innerHTML = ust + '<div class="card empty" style="padding:30px">Məktublar hələ alınmayıb</div>'; return; }
-  const M = (T.netice.mektublar || []).filter(x => (!a || String(x.tarix).slice(0, 10) >= a) && (!b || String(x.tarix).slice(0, 10) <= b) && (!f || (f === 'yeni' ? !x.oxunub : x.nov === f)));
-  const aM = new Map(); ac.forEach(t => { const k = (t.parametr || {}).id; if (k && !aM.has(k)) aM.set(k, t); });
-  const say = (T.netice.mektublar || []).filter(x => !x.oxunub).length;
-  const seg = `<div class="seg" style="margin-bottom:12px">${[['', 'Hamısı'], ['yeni', 'Oxunmamış' + (say ? ` (${say})` : '')], ['taxauthority', 'Vergi orqanı'], ['taxpayer', 'Vergi ödəyicisi']].map(([k, t]) => `<a class="btn sm ${f === k ? 'primary' : ''}" href="#/mektub?${new URLSearchParams({ a, b, f: k })}">${t}</a>`).join('')}</div>`;
-  const MM = T.netice.mektublar || [];
-  $('#page').innerHTML = ust + kpiSet([['Məktub', MM.length], ['Oxunmamış', say], ['Vergi orqanından', MM.filter(x => x.nov === 'taxauthority').length], ['Qoşmalı', MM.filter(x => x.qosma).length]]) + seg + `<div class="card" style="padding:0;overflow:auto"><table class="tb"><thead><tr><th>Tarix</th><th>Göndərən</th><th>Mövzu</th><th>Nömrə</th><th>Son tarix</th><th></th></tr></thead><tbody>${M.map((x, i) => { const t = aM.get(x.id);
-    const d = t && t.status === 'bitdi' ? `<button class="btn sm" data-mf="${t.id}">Aç</button>` : t && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? '<span class="muted">açılır…</span>' : `<button class="btn sm" data-mo="${i}">${x.qosma ? 'Qoşmanı al' : 'Mətni al'}</button>`;
-    return `<tr${x.oxunub ? '' : ' style="font-weight:600"'}><td style="white-space:nowrap">${fd(String(x.tarix).slice(0, 10))} ${String(x.tarix).slice(11, 16)}</td><td>${esc(x.kimden || '')}</td><td>${esc(x['mövzu'] || '')}</td><td style="white-space:nowrap">${esc(x.nomre || '')}</td><td>${x.son ? fd(String(x.son).slice(0, 10)) : ''}</td><td style="white-space:nowrap">${d}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">Məktub yoxdur</td></tr>'}</tbody></table></div>`;
+  const ML = T.netice.mektublar || [], k = params.get('k') || 'taxauthority', o = params.get('o') || '', sq = params.get('s') || '', sh = +(params.get('p') || 1);
+  const aM = new Map(); ac.forEach(t => { const z = (t.parametr || {}).id; if (z && !aM.has(z)) aM.set(z, t); });
+  const dovrd = x => (!a || String(x.tarix).slice(0, 10) >= a) && (!b || String(x.tarix).slice(0, 10) <= b);
+  const ny = kk => ML.filter(x => x.nov === kk && !x.oxunub && dovrd(x)).length, sayK = kk => ML.filter(x => x.nov === kk && dovrd(x)).length;
+  const t_ = azLow(sq.trim()), M = ML.filter(x => x.nov === k && dovrd(x) && (!o || (o === 'yeni' ? !x.oxunub : x.oxunub)) && (!t_ || azLow(`${x.kimden} ${x['mövzu']} ${x.nomre}`).includes(t_)));
+  const PS = 20, sehS = Math.max(1, Math.ceil(M.length / PS)), cur = Math.min(sh, sehS), MP = M.slice((cur - 1) * PS, cur * PS);
+  const hr = o_ => '#/mektub?' + new URLSearchParams({ a, b, k, o, s: sq, p: 1, ...o_ });
+  const bd = n => n ? `<span style="background:#e0453a;color:#fff;border-radius:10px;padding:0 7px;font-size:11.5px;margin-left:6px">${n}</span>` : `<span class="muted" style="margin-left:6px">${n}</span>`;
+  const tab = (kk, t) => `<a href="${hr({ k: kk, o: '' })}" style="padding:10px 4px;margin-right:22px;text-decoration:none;font-weight:600;color:${k === kk ? 'var(--brand)' : 'var(--muted)'};border-bottom:2px solid ${k === kk ? 'var(--brand)' : 'transparent'}">${t}${bd(ny(kk))}</a>`;
+  const pill = (v, t) => `<a class="btn sm ${o === v ? 'primary' : ''}" href="${hr({ o: v })}">${t}</a>`;
+  $('#page').innerHTML = ust + `<div style="display:flex;border-bottom:1px solid var(--line);margin-bottom:14px">${tab('taxauthority', 'Vergi orqanı')}${tab('taxpayer', 'Digər vergi ödəyicisi')}</div>
+    <div class="card" style="padding:0">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)">
+        <div class="seg">${pill('', 'Hamısı · ' + sayK(k))}${pill('yeni', 'Oxunmamış · ' + ny(k))}${pill('oxunub', 'Oxunmuş')}</div>
+        <span style="flex:1"></span><input class="in" id="mks" placeholder="Göndərən, mövzu və ya nömrə" value="${esc(sq)}" style="width:260px"></div>
+      <div style="overflow:auto"><table class="t" data-flt="0"><thead><tr><th style="width:26px"></th><th>Göndərən</th><th>Mövzu</th><th>Tarix və saat</th><th>Qoşma</th><th style="text-align:right">Əməliyyat</th></tr></thead><tbody>${MP.map((x, i) => { const t = aM.get(x.id);
+        const d = t && t.status === 'bitdi' ? `<button class="btn sm primary" data-mf="${t.id}">Aç</button>` : t && ['gozleyir', 'isleyir', 'asan'].includes(t.status) ? '<span class="muted">açılır…</span>' : `<button class="btn sm" data-mo="${(cur - 1) * PS + i}">Gətir</button>`;
+        return `<tr><td>${x.oxunub ? '' : '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand)"></span>'}</td><td style="${x.oxunub ? '' : 'font-weight:600;'}max-width:240px">${esc(x.kimden || '')}</td>
+          <td style="${x.oxunub ? '' : 'font-weight:600'}">${esc(x['mövzu'] || '')}${x.nomre ? `<div class="cell-sub">№ ${esc(x.nomre)}${x.son ? ` · son tarix ${fd(String(x.son).slice(0, 10))}` : ''}</div>` : ''}</td>
+          <td style="white-space:nowrap">${fd(String(x.tarix).slice(0, 10))} <span class="muted">${String(x.tarix).slice(11, 16)}</span></td><td>${x.qosma ? '📎' : ''}</td><td style="text-align:right;white-space:nowrap">${d}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty" style="padding:40px">Məktub yoxdur</td></tr>'}</tbody></table></div>
+      ${sehS > 1 ? `<div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;padding:10px 16px;border-top:1px solid var(--line)"><span class="muted" style="margin-right:auto">${(cur - 1) * PS + 1}–${Math.min(cur * PS, M.length)} / ${M.length}</span>${Array.from({ length: sehS }, (_, n) => `<a class="btn sm ${n + 1 === cur ? 'primary' : ''}" href="${hr({ p: n + 1 })}">${n + 1}</a>`).join('')}</div>` : ''}</div>`;
+  $('#mks').onkeydown = e => { if (e.key === 'Enter') location.hash = hr({ s: e.target.value }); };
   $$('[data-mo]').forEach(el => el.onclick = async () => { const x = M[+el.dataset.mo]; try { if (await vkTapsiriq('mektub', { id: x.id }, 'Məktub köməkçi ilə açılır')) route(); } catch (er) { fail(er); } });
   $$('[data-mf]').forEach(el => el.onclick = () => { const t = ac.find(z => z.id === +el.dataset.mf), N = t.netice || {}, F = N.fayllar || [];
     modal(N['mövzu'] || 'Məktub', `<div style="white-space:pre-wrap;line-height:1.5">${esc(N['mətn'] || '')}</div>${F.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${F.map((z, i) => `<button class="btn sm" data-mff="${i}">${esc(z.ad)}</button>`).join('')}</div>` : ''}`, '<button class="btn" data-close>Bağla</button>');
