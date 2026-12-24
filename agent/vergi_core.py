@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.34'
+VERSIYA = '1.9.35'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1346,6 +1346,15 @@ class Facts:
         kod, hd, j = self.h.sorgu('GET', f'/rest/v1/gomruk_fayllar?select=gb_id&magaza_id=eq.{int(mid)}', basliq=self._bh())
         return {x['gb_id'] for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
 
+    def mektub_var(self, mid):
+        kod, hd, j = self.h.sorgu('GET', f'/rest/v1/vergi_tapsiriqlar?select=parametr&magaza_id=eq.{int(mid)}&nov=eq.mektub&status=eq.bitdi&limit=5000', basliq=self._bh())
+        return {str((x.get('parametr') or {}).get('id')) for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
+
+    def mektub_yaz(self, mid, voen, mid_, netice):
+        kod, hd, j = self.h.sorgu('POST', '/rest/v1/vergi_tapsiriqlar', {'magaza_id': mid, 'voen': voen, 'nov': 'mektub', 'status': 'bitdi', 'parametr': {'id': mid_},
+                                  'netice': netice, 'mesaj': f"Məktub açıldı — {len(netice.get('fayllar') or [])} qoşma"}, {**self._bh(), 'Prefer': 'return=minimal'})
+        if kod >= 400: raise Xeta('FACTS: məktub yazılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+
     def gomruk_sensiz(self, mid, n=200):
         # 1.9.30-dan: müqavilə də gətirilir — "m":1 nişanı olmayan (köhnə) yazılar da yenidən oxunur
         fl = urllib.parse.quote('(senedler.is.null,senedler.not.cs.[{"m":1}])', safe='(),.')
@@ -1947,6 +1956,12 @@ class Icraci:
         a, b = p.get('a') or time.strftime('%Y-01-01'), p.get('b') or time.strftime('%Y-%m-%d')
         self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'Məktublar oxunur'})
         M = v.mektublar(a, b)
+        var = self.f.mektub_var(t['magaza_id']); yeni = [x for x in M if str(x['id']) not in var]
+        for i, x in enumerate(yeni, 1):   # hər məktubun mətni və qoşmaları da birbaşa gətirilir
+            if self.f.status_al(t['id']) == 'legv': raise Xeta('Tapşırıq ləğv edildi')
+            self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'Məktublar gətirilir {i}/{len(yeni)}'})
+            try: self.f.mektub_yaz(t['magaza_id'], t.get('voen'), x['id'], v.mektub(x['id']))
+            except Xeta as e: self.log(f"Məktub {x.get('nomre') or x['id']}: {e}")
         self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'a': a, 'b': b, 'mektublar': M}, 'mesaj': f"{len(M)} məktub, {sum(1 for x in M if not x['oxunub'])} oxunmamış"})
 
     def _mektub(self, t, p, v):

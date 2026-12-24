@@ -3715,7 +3715,9 @@ async function pageMektub(params) {
   const w = canWrite(), a = params.get('a') || '', b = params.get('b') || '';
   shell('mektub', 'Elektron kargüzarlıq', '', dovrHtml(a, b, true) + (w ? `<button class="btn primary" id="mkal">${ico('down')}Məktubları al</button>` : ''));
   dovrBagla($('.topbar .tools'), (x, y) => { location.hash = '#/mektub?' + new URLSearchParams({ a: x || '', b: y || '', k: params.get('k') || 'taxauthority' }); });
-  const TT = await q(sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,netice,parametr').eq('magaza_id', S.magaza.id).in('nov', ['mektublar', 'mektub']).order('id', { ascending: false }).limit(30)).catch(() => []);
+  const [T1, T2] = await Promise.all([q(sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,netice,parametr').eq('magaza_id', S.magaza.id).eq('nov', 'mektublar').order('id', { ascending: false }).limit(3)).catch(() => []),
+    all(() => sb.from('vergi_tapsiriqlar').select('id,nov,status,mesaj,parametr').eq('magaza_id', S.magaza.id).eq('nov', 'mektub').order('id', { ascending: false })).catch(() => [])]);
+  const TT = [...T1, ...T2];
   if ($('#mkal')) $('#mkal').onclick = async () => { try { if (await vkTapsiriq('mektublar', { a: (a || today().slice(0, 4) + '-01-01'), b: b || today() })) route(); } catch (er) { fail(er); } };
   const gz = TT.find(t => t.nov === 'mektublar' && ['gozleyir', 'isleyir', 'asan'].includes(t.status)), T = TT.find(t => t.nov === 'mektublar' && t.status === 'bitdi' && t.netice);
   const ac = TT.filter(t => t.nov === 'mektub'), acG = ac.some(t => ['gozleyir', 'isleyir', 'asan'].includes(t.status));
@@ -3745,8 +3747,9 @@ async function pageMektub(params) {
       ${sehS > 1 ? `<div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;padding:10px 16px;border-top:1px solid var(--line)"><span class="muted" style="margin-right:auto">${(cur - 1) * PS + 1}–${Math.min(cur * PS, M.length)} / ${M.length}</span>${Array.from({ length: sehS }, (_, n) => `<a class="btn sm ${n + 1 === cur ? 'primary' : ''}" href="${hr({ p: n + 1 })}">${n + 1}</a>`).join('')}</div>` : ''}</div>`;
   $('#mks').onkeydown = e => { if (e.key === 'Enter') location.hash = hr({ s: e.target.value }); };
   $$('[data-mo]').forEach(el => el.onclick = async () => { const x = M[+el.dataset.mo]; try { if (await vkTapsiriq('mektub', { id: x.id }, 'Məktub köməkçi ilə açılır')) route(); } catch (er) { fail(er); } });
-  $$('[data-mf]').forEach(el => el.onclick = () => { const t = ac.find(z => z.id === +el.dataset.mf), N = t.netice || {}, F = N.fayllar || [];
-    modal(N['mövzu'] || 'Məktub', `<div style="white-space:pre-wrap;line-height:1.5">${esc(N['mətn'] || '')}</div>${F.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${F.map((z, i) => `<button class="btn sm" data-mff="${i}">${esc(z.ad)}</button>`).join('')}</div>` : ''}`, '<button class="btn" data-close>Bağla</button>');
+  $$('[data-mf]').forEach(el => el.onclick = async () => { let N = {}; try { el.disabled = true; N = ((await q(sb.from('vergi_tapsiriqlar').select('netice').eq('id', +el.dataset.mf).single())) || {}).netice || {}; } catch (er) { return fail(er); } finally { el.disabled = false; }
+    const F = N.fayllar || [], x0 = ML.find(z => (aM.get(z.id) || {}).id === +el.dataset.mf) || {};
+    modal(N['mövzu'] || 'Məktub', `<div class="muted" style="margin-bottom:10px">${esc(x0.kimden || '')}${x0.tarix ? ' · ' + fd(String(x0.tarix).slice(0, 10)) + ' ' + String(x0.tarix).slice(11, 16) : ''}${x0.nomre ? ' · № ' + esc(x0.nomre) : ''}</div><div style="white-space:pre-wrap;line-height:1.5">${esc(N['mətn'] || '')}</div>${F.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">${F.map((z, i) => `<button class="btn sm" data-mff="${i}">${esc(z.ad)}</button>`).join('')}</div>` : ''}`, '<button class="btn" data-close>Bağla</button>');
     $$('[data-mff]').forEach(e2 => e2.onclick = () => { const z = F[+e2.dataset.mff], u8 = Uint8Array.from(atob(z.b64), c => c.charCodeAt(0));
       if (/\.pdf$/i.test(z.ad)) { const u = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })); window.open(u, '_blank'); } else faylEndir(new Blob([u8]), z.ad); }); });
 }
