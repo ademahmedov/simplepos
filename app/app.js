@@ -3668,6 +3668,13 @@ async function pageShv(params) {
 }
 /* ---------- Bağlanmamış ödənişlər: təchizatçıya / alıcıdan bank ödənişinin qaimələrə bağlanmamış hissəsi — VÖEN təyin etmək və ya qaiməni seçib bağlamaq ---------- */
 // başqa yolla (əvəzləşmə faylı və s.) bağlanmış ödəniş yalnız yaxın tarixli bank ödənişlərini örtür: bağlantıdan 10 gün sonrakı — 40 gün əvvəlki
+// təchizatçıya gedib geri qayıdan ödəniş (eyni VÖEN, eyni məbləğ, 15 gün içində Mədaxil) — ikisi də qaimələrə bağlanmır
+function geriQayit(B) { const G = new Set(), vn = v => String(v || '').replace(/\D/g, '');
+  B.filter(b => b.nov === 'Mədaxil' && b.kateqoriya === 'Təchizatçıya ödəniş').forEach(m => {
+    const x = B.find(b => b.nov === 'Məxaric' && b.kateqoriya === 'Təchizatçıya ödəniş' && !G.has(b.id) && vn(b.voen) === vn(m.voen) && Math.abs(num(b.mebleg) - num(m.mebleg)) < 0.01
+      && b.tarix <= m.tarix && Date.parse(m.tarix) - Date.parse(b.tarix) <= 15 * 864e5);
+    if (x) { G.add(x.id); G.add(m.id); } });
+  return G; }
 function ortuYarat() { const M = new Map(); return { qoy: (k, t, m) => { if (!M.has(k)) M.set(k, []); M.get(k).push([String(t || '').slice(0, 10), num(m)]); },
   al: (k, bt, m) => { const L = M.get(k); if (!L) return 0; const h = new Date(Date.parse(bt) - 10 * 864e5).toISOString().slice(0, 10), u = new Date(Date.parse(bt) + 40 * 864e5).toISOString().slice(0, 10); let g = 0;
     for (const x of L) { if (m - g < 0.005) break; if (x[1] < 0.005 || x[0] < h || x[0] > u) continue; const a = r2(Math.min(x[1], m - g)); x[1] = r2(x[1] - a); g = r2(g + a); } return g; } }; }
@@ -3680,7 +3687,8 @@ async function baglanmamislar() {
   const L = new Map(), ortu = ortuYarat();
   O.forEach(o => { const k = +(/^bank #(\d+)/.exec(o.qeyd || '') || [])[1]; if (k) L.set(k, r2((L.get(k) || 0) + num(o.mebleg))); else if (!o.hesab_id && !/^Əvəzləşmə fayl/.test(o.qeyd || '')) ortu.qoy(o.istiqamet + vn(o.voen), o.tarix, o.mebleg); });
   // odSinx kimi: VÖEN üzrə başqa yolla (əvəzləşmə faylı və s.) bağlanmış ödənişlər bank ödənişlərini tarix sırası ilə örtür
-  return B.filter(b => !dep.has(b.hesab_id) && !kas.has(b.hesab_id)).map(b => { const k = ortu.al((b.nov === 'Mədaxil' ? 'geden' : 'gelen') + vn(b.voen), b.tarix, num(b.mebleg));
+  const GQ = geriQayit(B);
+  return B.filter(b => !dep.has(b.hesab_id) && !kas.has(b.hesab_id) && !GQ.has(b.id)).map(b => { const k = ortu.al((b.nov === 'Mədaxil' ? 'geden' : 'gelen') + vn(b.voen), b.tarix, num(b.mebleg));
     return { ...b, qal: r2(num(b.mebleg) - k - (L.get(b.id) || 0)) }; }).filter(b => b.qal > 0.01);
 }
 async function pageBagla(params) {
@@ -4070,7 +4078,7 @@ async function odSinx(mecburi) {
     const edvB = b => !!b && (/^\s*(EDV|ƏDV)\s*(ODEN|ÖDƏN|KOC|KÖÇ)/i.test(b.teyinat || '') || /CTRE0{6,}14001/i.test(`${b.kontragent || ''} ${b.teyinat || ''}`));
     const kassa = new Set(BH.filter(h => /^Kassa/i.test(h.bank || '')).map(h => h.id)), vn = v => String(v || '').replace(/\D/g, '');
     const ist_ = b => b.kateqoriya === 'Təchizatçıya ödəniş' && b.nov === 'Məxaric' ? 'gelen' : b.kateqoriya === 'Alıcıdan daxilolma' && b.nov === 'Mədaxil' ? 'geden' : null;
-    const BM = new Map(B.map(b => [b.id, b])), QM = new Map(Q.map(x => [x.id, x]));
+    const GQ = geriQayit(B), BM = new Map(B.filter(b => !GQ.has(b.id)).map(b => [b.id, b])), QM = new Map(Q.map(x => [x.id, x]));
     // köhnəlmiş avtomatik bağlantılar
     const bid = o => { const m = /^bank #(\d+)/.exec(o.qeyd || ''); return m ? +m[1] : null; }, cemB = new Map();
     O.forEach(o => { const k = bid(o); if (k) cemB.set(k, r2((cemB.get(k) || 0) + num(o.mebleg))); });
@@ -4096,7 +4104,7 @@ async function odSinx(mecburi) {
       // çıxarış idxalında qaimə nömrəsi ilə artıq bağlanıbsa
       const idx_ = OK.filter(o => o.hesab_id && SR.some(x => x.qaime_id === o.qaime_id) && o.tarix >= gT);
       if (idx_.length && Math.abs(r2(idx_.reduce((t, o) => t + num(o.mebleg), 0)) - T) < 0.02) { await GOZL.sil(g.id).catch(() => {}); continue; }
-      const C = B.filter(b => ist_(b) === ist && !bagli.has(b.id) && !kassa.has(b.hesab_id) && vn(b.voen) === v && b.tarix >= gT && gun(b.tarix, gT) <= 60);
+      const C = B.filter(b => ist_(b) === ist && !bagli.has(b.id) && !GQ.has(b.id) && !kassa.has(b.hesab_id) && vn(b.voen) === v && b.tarix >= gT && gun(b.tarix, gT) <= 60);
       const bir = C.find(b => Math.abs(num(b.mebleg) - T) < 0.015);
       const cari = !bir && E > 0 && C.find(b => !dep.has(b.hesab_id) && !edvB(b) && Math.abs(num(b.mebleg) - (T - E)) < 0.015), dp = cari && C.find(b => (dep.has(b.hesab_id) || edvB(b)) && Math.abs(num(b.mebleg) - E) < 0.015);
       if (!bir && !(cari && dp)) continue;
@@ -4105,7 +4113,7 @@ async function odSinx(mecburi) {
       if (bir) { SR.forEach(x => qy(bir, x, num(x.mebleg), num(x.edv))); bagli.add(bir.id); gz.add(bir.id); }
       else { SR.forEach(x => { qy(cari, x, num(x.mebleg) - num(x.edv), 0); qy(dp, x, num(x.edv), num(x.edv)); }); bagli.add(cari.id); bagli.add(dp.id); gz.add(cari.id); gz.add(dp.id); }
       await GOZL.sil(g.id).catch(() => {}); }
-    B.forEach(b => { const ist = ist_(b); if (!ist || gz.has(b.id) || kassa.has(b.hesab_id)) return; const v = vn(b.voen); if (v.length !== 10) return;
+    B.forEach(b => { const ist = ist_(b); if (!ist || gz.has(b.id) || GQ.has(b.id) || kassa.has(b.hesab_id)) return; const v = vn(b.voen); if (v.length !== 10) return;
       let m = r2(num(b.mebleg) - (lk.get(b.id) || 0)); if (m < 0.01) return; m = r2(m - ortu.al(ist + v, b.tarix, m)); if (m < 0.01) return;
       const depMi = dep.has(b.hesab_id) || edvB(b), L = [...qal.values()].filter(r => r.x.istiqamet === ist && vn(r.x.voen) === v && (r.e > 0.004 || r.v > 0.004))
         .sort((a, c) => (c.x.ilkin ? 1 : 0) - (a.x.ilkin ? 1 : 0) || (a.x.tarix < c.x.tarix ? -1 : a.x.tarix > c.x.tarix ? 1 : a.x.id - c.x.id));
