@@ -3669,6 +3669,17 @@ async function pageShv(params) {
 }
 /* ---------- Bağlanmamış ödənişlər: təchizatçıya / alıcıdan bank ödənişinin qaimələrə bağlanmamış hissəsi — VÖEN təyin etmək və ya qaiməni seçib bağlamaq ---------- */
 // başqa yolla (əvəzləşmə faylı və s.) bağlanmış ödəniş yalnız yaxın tarixli bank ödənişlərini örtür: bağlantıdan 10 gün sonrakı — 40 gün əvvəlki
+// VÖEN-i yazılmamış bank əməliyyatı: VÖEN alan adının/təyinatın içindədirsə (qaimələrdə olan VÖEN) və ya təyinatdakı qaimə nömrəsindən tapılır
+const _bVoen = new Map();
+function bankVoenTap(B, Q) {
+  const vn = v => String(v || '').replace(/\D/g, ''), V = new Set(Q.map(x => vn(x.voen)).filter(v => v.length === 10)), N = new Map();
+  Q.forEach(x => { const k = String(x.seriya || '').replace(/\s/g, '').toUpperCase() + String(x.nomre || '').replace(/\D/g, ''); if (k.length > 8 && vn(x.voen).length === 10) N.set(k, vn(x.voen)); });
+  B.forEach(b => { if (vn(b.voen).length === 10) return;
+    const m = `${b.kontragent || ''} ${b.teyinat || ''}`.replace(/AZ\d{2}[A-Z]{4}\d{20}/g, ' ').match(/\d{10}/g) || [];
+    let v = m.find(x => V.has(x));
+    if (!v) { const t = String(b.teyinat || '').replace(/(MT\d)\s+(\d)/g, '$1$2').replace(/(\d)\s+(\d)/g, '$1$2'); for (const z of t.matchAll(/(MT\d{4})\s?(\d{8})/g)) { v = N.get(z[1] + z[2]); if (v) break; } }
+    if (v) { b.voen = v; _bVoen.set(b.id, v); } });
+}
 // təchizatçıya gedib geri qayıdan ödəniş (eyni VÖEN, eyni məbləğ, 15 gün içində Mədaxil) — ikisi də qaimələrə bağlanmır
 function geriQayit(B) { const G = new Set(), vn = v => String(v || '').replace(/\D/g, '');
   B.filter(b => b.nov === 'Mədaxil' && b.kateqoriya === 'Təchizatçıya ödəniş').forEach(m => {
@@ -3688,6 +3699,7 @@ async function baglanmamislar() {
   const L = new Map(), ortu = ortuYarat();
   O.forEach(o => { const k = +(/^bank #(\d+)/.exec(o.qeyd || '') || [])[1]; if (k) L.set(k, r2((L.get(k) || 0) + num(o.mebleg))); else if (!o.hesab_id && !/^Əvəzləşmə fayl/.test(o.qeyd || '')) ortu.qoy(o.istiqamet + vn(o.voen), o.tarix, o.mebleg); });
   // odSinx kimi: VÖEN üzrə başqa yolla (əvəzləşmə faylı və s.) bağlanmış ödənişlər bank ödənişlərini tarix sırası ilə örtür
+  B.forEach(b => { if (String(b.voen || '').replace(/\D/g, '').length !== 10 && _bVoen.has(b.id)) b.voen = _bVoen.get(b.id); });
   const GQ = geriQayit(B);
   return B.filter(b => !dep.has(b.hesab_id) && !kas.has(b.hesab_id) && !GQ.has(b.id)).map(b => { const k = ortu.al((b.nov === 'Mədaxil' ? 'geden' : 'gelen') + vn(b.voen), b.tarix, num(b.mebleg));
     return { ...b, qal: r2(num(b.mebleg) - k - (L.get(b.id) || 0)) }; }).filter(b => b.qal > 0.01);
@@ -4141,10 +4153,11 @@ async function odSinx(mecburi) {
     await komSinx().catch(e => console.warn('komSinx', e));
     const A = await ayarlar(), BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? A.ucot_basla : '1900-01-01';
     const [Q, O, B, BH] = await Promise.all([
-      all(() => sb.from('qaimeler').select('id,istiqamet,voen,tarix,esas,edv,edvsiz,ilkin,status,qaytarma').order('tarix').order('id')),
+      all(() => sb.from('qaimeler').select('id,istiqamet,voen,tarix,esas,edv,edvsiz,ilkin,status,qaytarma,seriya,nomre').order('tarix').order('id')),
       all(() => sb.from('v_qaime_odenisleri').select('id,qaime_id,istiqamet,tarix,mebleg,edv,qeyd,voen,hesab_id').order('tarix').order('id')),
       all(() => sb.from('bank_emeliyyatlari').select('id,hesab_id,tarix,nov,mebleg,voen,kateqoriya,teyinat,kontragent').in('kateqoriya', ['Təchizatçıya ödəniş', 'Alıcıdan daxilolma']).gte('tarix', BAS).order('tarix').order('id')),
       bankHesablari()]);
+    bankVoenTap(B, Q);
     const dep = new Set(BH.filter(h => h.edv_depozit || /xəzinə|xezine|depozit/i.test(`${h.bank || ''} ${h.ad || ''} ${h.hesab || ''}`)).map(h => h.id));
     // cari hesabdan qarşı tərəfin ƏDV depozitinə köçürmə ("EDV odenisi …") — qaimənin ƏDV hissəsini ödəyir
     // və ya Xəzinədarlığın ƏDV depozit hesabına (…CTRE…14001) XÖHKS köçürməsi
