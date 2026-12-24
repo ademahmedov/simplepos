@@ -3702,7 +3702,7 @@ async function baglanmamislar() {
   B.forEach(b => { if (String(b.voen || '').replace(/\D/g, '').length !== 10 && _bVoen.has(b.id)) b.voen = _bVoen.get(b.id); });
   const GQ = geriQayit(B);
   return B.filter(b => !dep.has(b.hesab_id) && !kas.has(b.hesab_id) && !GQ.has(b.id)).map(b => { const k = ortu.al((b.nov === 'Mədaxil' ? 'geden' : 'gelen') + vn(b.voen), b.tarix, num(b.mebleg));
-    return { ...b, qal: r2(num(b.mebleg) - k - (L.get(b.id) || 0)) }; }).filter(b => b.qal > 0.01);
+    return { ...b, qal: r2(num(b.mebleg) - k - (L.get(b.id) || 0)) }; }).filter(b => b.qal > 0.05);
 }
 async function vkTapsiriq(nov, parametr, basliq) {   // Asan İmza seçib köməkçiyə vergi kabineti tapşırığı göndərir
   const AS = await vkAsanlar().catch(() => []); if (!AS.length) { toast('Asan İmza yoxdur (Ayarlar → Asan İmza)'); return false; }
@@ -4200,7 +4200,7 @@ async function odSinx(mecburi) {
       else { SR.forEach(x => { qy(cari, x, num(x.mebleg) - num(x.edv), 0); qy(dp, x, num(x.edv), num(x.edv)); }); bagli.add(cari.id); bagli.add(dp.id); gz.add(cari.id); gz.add(dp.id); }
       await GOZL.sil(g.id).catch(() => {}); }
     B.forEach(b => { const ist = ist_(b); if (!ist || gz.has(b.id) || GQ.has(b.id) || kassa.has(b.hesab_id)) return; const v = vn(b.voen); if (v.length !== 10) return;
-      let m = r2(num(b.mebleg) - (lk.get(b.id) || 0)); if (m < 0.01) return; m = r2(m - ortu.al(ist + v, b.tarix, m)); if (m < 0.01) return;
+      let m = r2(num(b.mebleg) - (lk.get(b.id) || 0)); if (m < 0.01) return; m = r2(m - ortu.al(ist + v, b.tarix, m)); if (m < 0.06) return;   // 5 qəpiyə qədər qalıq yuvarlaqlaşdırmadır — başqa qaiməyə bağlanmır
       const depMi = dep.has(b.hesab_id) || edvB(b), L = [...qal.values()].filter(r => r.x.istiqamet === ist && vn(r.x.voen) === v && (r.e > 0.004 || r.v > 0.004))
         .sort((a, c) => (c.x.ilkin ? 1 : 0) - (a.x.ilkin ? 1 : 0) || (a.x.tarix < c.x.tarix ? -1 : a.x.tarix > c.x.tarix ? 1 : a.x.id - c.x.id));
       const S_ = new Map(), al = (r, sah) => { if (m < 0.005 || r[sah] < 0.005) return; const a = r2(Math.min(m, r[sah])); r[sah] = r2(r[sah] - a); m = r2(m - a);
