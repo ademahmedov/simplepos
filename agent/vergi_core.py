@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.32'
+VERSIYA = '1.9.33'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1143,6 +1143,49 @@ class Vergi:
                       'qaimeler': [q.get('serialNumber') for q in (x.get('invoices') or []) if q.get('serialNumber')]})
         return R
 
+    def mektublar(self, a, b):
+        """Elektron kargüzarlıq: daxil olan məktublar (vergi orqanı və vergi ödəyicilərindən). Yalnız siyahı — oxunmuş kimi işarələnmir."""
+        self.yenile(); M = []
+        for kind in ('taxauthority', 'taxpayer'):
+            off = 0
+            while True:
+                body = {'offset': off, 'maxCount': 100, 'containsText': '', 'categoryCodes': [], 'docGroups': None, 'unreadOnly': None, 'registerNumber': None,
+                        'withActionOnly': None, 'withAttachmentsOnly': None, 'startDate': a, 'endDate': b, 'correspondent': {'kind': kind, 'tin': None, 'taxAuthorityCode': None, 'name': None, 'fin': None}}
+                kod, hd, j = self.h.sorgu('POST', '/api/po/edi/public/v1/message/find.inbox', body, self._bh())
+                if kod >= 400: raise Xeta(f"Məktublar oxunmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+                L = (j or {}).get('messages') or []
+                for x in L:
+                    c = x.get('correspondent') or {}; ad = (c.get('name') or {}).get('az') if isinstance(c.get('name'), dict) else c.get('name')
+                    M.append({'id': x.get('id'), 'tarix': x.get('createdAt'), 'mövzu': x.get('subject'), 'kimden': ad or c.get('tin') or '', 'nov': kind, 'tip': x.get('typeCode'),
+                              'oxunub': bool(x.get('isRead')), 'qosma': bool(x.get('hasAttachment')), 'nomre': x.get('newRegisterNumber') or x.get('registerNumber'), 'son': x.get('deadlineDate')})
+                if len(L) < 100: break
+                off += 100
+        return sorted(M, key=lambda x: x['tarix'] or '', reverse=True)
+
+    def mektub(self, mid):
+        """Bir məktubun mətni və qoşmaları (PDF/ADOC)."""
+        import base64
+        self.yenile()
+        for ss in ('avis', 'edi', ''):
+            kod, hd, j = self.h.sorgu('GET', f'/api/po/edi/public/v1/message/{urllib.parse.quote(str(mid))}?sourceSystem={ss}', None, self._bh())
+            if kod < 400 and isinstance(j, dict): break
+        else: raise Xeta('Məktub açılmadı')
+        F = []
+        for f in (j.get('files') or [])[:10]:
+            k2, h2, bt = self.h.sorgu('GET', f"/api/po/filestorage/public/v1/download/attachment/{f.get('id')}?type={ss or 'avis'}", None, self._bh(), xam=True)
+            if k2 >= 400 or not bt: continue
+            ad = f.get('name') or 'fayl'
+            if ad.lower().endswith('.adoc'):
+                try:
+                    import zipfile, io
+                    z = zipfile.ZipFile(io.BytesIO(bt))
+                    for n in z.namelist():
+                        if n.lower().endswith('.pdf'): F.append({'ad': os.path.basename(n), 'b64': base64.b64encode(z.read(n)).decode()})
+                    continue
+                except Exception: pass
+            F.append({'ad': ad, 'b64': base64.b64encode(bt).decode()})
+        return {'mövzu': j.get('subject'), 'mətn': j.get('content'), 'fayllar': F}
+
     def shv(self, a, b):
         """Şəxsi hesab vərəqəsi (yalnız oxuyur): kabinetin "Detallı · Əməliyyat tarixçəsi" çıxarışı — vərəqələr və icmal."""
         self.yenile()
@@ -1363,6 +1406,8 @@ class Icraci:
                 elif t['nov'] == 'qaime_paket': self._paket(t, p, v)
                 elif t['nov'] == 'edv_cixaris': self._edv_cixaris(t, p, v)
                 elif t['nov'] == 'shv': self._shv(t, p, v)
+                elif t['nov'] == 'mektublar': self._mektublar(t, p, v)
+                elif t['nov'] == 'mektub': self._mektub(t, p, v)
                 else: self._depozit(t, p, v)
             except Xeta as e:
                 self.log(f"Tapşırıq #{t['id']}: {e}"); self.f.yaz(t['id'], {'status': 'xeta', 'mesaj': str(e), 'kod': None})
@@ -1897,6 +1942,17 @@ class Icraci:
         except Xeta: qal = None
         self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'setirler': L, 'qaliq': qal, 'a': a, 'b': b},
                              'mesaj': f'ƏDV depozit çıxarışı oxundu — {len(L)} əməliyyat'})
+
+    def _mektublar(self, t, p, v):
+        a, b = p.get('a') or time.strftime('%Y-01-01'), p.get('b') or time.strftime('%Y-%m-%d')
+        self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'Məktublar oxunur'})
+        M = v.mektublar(a, b)
+        self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'a': a, 'b': b, 'mektublar': M}, 'mesaj': f"{len(M)} məktub, {sum(1 for x in M if not x['oxunub'])} oxunmamış"})
+
+    def _mektub(self, t, p, v):
+        self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': 'Məktub açılır'})
+        N = v.mektub(p.get('id'))
+        self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': N, 'mesaj': f"Məktub açıldı — {len(N['fayllar'])} qoşma"})
 
     def _shv(self, t, p, v):
         """Şəxsi hesab vərəqəsi vergi kabinetindən (yalnız oxuyur)."""
