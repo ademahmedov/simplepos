@@ -3642,7 +3642,7 @@ async function pageShv(params) {
   const sC = (...k) => r2(EH.reduce((t, r) => t + k.reduce((u, z) => u + num(r[z]), 0), 0)), sM = sC('dsmf_isci', 'dsmf_isveren'), sI = sC('issizlik_isci', 'issizlik_isveren'), sT = sC('tibbi_isci', 'tibbi_isveren');
   const iV = V.find(v => /tibbi/i.test(v.ad)), itsArt = iV && iV.setirler.length ? shvEd(iV.setirler[iV.setirler.length - 1].artiq) : 0, bol = shvEd(I['Sosial üzrə bölüşdürülməmiş ödənişlər']);
   const bRub = r2(BX.filter(x => x.e.tarix >= rA).reduce((t, x) => t + xalis(x), 0) - OD.filter(o => o.t >= rA).reduce((t, o) => t + o.m, 0));
-  const bYoxK = bYox.filter(x => x.e.tarix < rA), vYoxK = vYox.filter(o => o.t < rA);
+  const bYoxK = bYox.filter(x => x.e.tarix < rA), vYoxK = vYox.filter(o => o.t < rA && o.t >= a);   // dövrdən əvvəl ödənib sonra bölüşdürülənlər (bank çıxarışında yoxdur) sayılmır
   const rAd = `${b.slice(0, 4)} — ${Math.floor((+b.slice(5, 7) - 1) / 3) + 1}-ci rüb`, rAyS = [...new Set(EH.map(r => r.ay))].length;
   // ƏDV: vərəqədə ay üzrə hesablama (+) / azalma (−) — FACTS-ın ƏDV bəyannaməsi nəticəsi ilə
   const EM = new Map(); (V[0] ? V[0].setirler : []).forEach(r => { const m = /ƏDV\s+(\d{4})\/(\d{2})/.exec(r.ad || ''); if (!m) return; const k = `${m[1]}-${m[2]}-01`;
