@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.31'
+VERSIYA = '1.9.32'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1256,6 +1256,7 @@ class Facts:
     def __init__(self, url, acar, log=print):
         self.h = Http(url); self.acar = acar; self.log = log
         self.access = None; self.refresh = None; self.exp = 0; self.email = None
+        self.saxla = None   # yeni refresh token hər dəfə diskə yazılsın (köməkçi yenidən açılanda hesabdan atmasın)
 
     def _auth(self, grant, body):
         kod, hd, j = self.h.sorgu('POST', f'/auth/v1/token?grant_type={grant}', body, {'apikey': self.acar})
@@ -1263,6 +1264,9 @@ class Facts:
             raise Xeta('FACTS girişi alınmadı: ' + (j or {}).get('error_description', mesaj_cixar(j, f'HTTP {kod}')))
         self.access = j['access_token']; self.refresh = j.get('refresh_token'); self.exp = time.time() + int(j.get('expires_in') or 3600) - 120
         self.email = ((j.get('user') or {}).get('email')) or self.email
+        if self.saxla:
+            try: self.saxla(self.email, self.refresh)
+            except Exception: pass
 
     def giris(self, email, sifre): self._auth('password', {'email': email, 'password': sifre})
     def berpa(self, refresh): self._auth('refresh_token', {'refresh_token': refresh})

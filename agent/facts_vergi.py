@@ -134,12 +134,11 @@ class App:
             if getattr(sys, 'frozen', False): self.r.iconbitmap(default=os.path.join(sys._MEIPASS, 'ikon.ico'))
         except Exception: pass
         self.f = V.Facts(SUPABASE_URL, SUPABASE_ACAR, log=self.log)
+        self.f.saxla = lambda e, r: ayar_yaz({'email': e, 'refresh': r})
         self.isleyir = False; self.son_xeta = None; self.pauza = False; self.say = {'ok': 0, 'xeta': 0}; self.T = []; self.sual_gorulen = set()
         self.ciz()
         a = ayar_oxu()
-        if a.get('refresh'):
-            try: self.f.berpa(a['refresh']); self.f.email = a.get('email'); self.giris_ok()
-            except Exception as e: self.log(f'Yadda saxlanmış giriş işləmədi: {e}'); self.giris_goster(a.get('email', ''))
+        if a.get('refresh'): self.berpa_cehd(a)
         else: self.giris_goster(a.get('email', ''))
         self.r.protocol('WM_DELETE_WINDOW', self.bagla)
 
@@ -267,6 +266,15 @@ class App:
 
     def jurnal_kopyala(self):
         self.r.clipboard_clear(); self.r.clipboard_append(self.jurnal.get('1.0', 'end')); self.log('Jurnal kopyalandı')
+
+    def berpa_cehd(self, a):
+        # internet olmayanda (kompüter yuxudan oyananda və s.) hesabdan atmır — 30 saniyədən bir yenidən cəhd edir
+        try: self.f.berpa(a['refresh']); self.f.email = a.get('email'); self.giris_ok()
+        except Exception as e:
+            if 'İnternet' in str(e) or 'HTTP 5' in str(e):
+                self.log(f'Bağlantı yoxdur, giriş bərpası gözləyir: {e}'); self.v_hal.config(text='bağlantı gözlənilir')
+                self.r.after(30000, lambda: self.berpa_cehd(a))
+            else: self.log(f'Yadda saxlanmış giriş işləmədi: {e}'); self.giris_goster(a.get('email', ''))
 
     def giris_goster(self, email=''):
         self.is_q.pack_forget(); self.giris_q.pack(fill='both', expand=True)
