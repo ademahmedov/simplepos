@@ -57,18 +57,25 @@ window.QIYMETLER = {
   .btn.g{border-color:rgba(246,233,214,.4);color:#f6e9d6}
   .btn.d{background:var(--brand);color:#fff}
   .btn.o{background:transparent;border-color:var(--brand);color:var(--brand)}
-  .bas{position:relative;text-align:center;padding:28px 0 46px}
+  .bas{position:relative;text-align:center;padding:28px 0 64px}
   .bas h1{font-family:"Noto Serif",serif;font-size:40px;margin:0 0 22px;color:#fff}
   .keci{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(246,233,214,.25);border-radius:12px;padding:4px}
   .keci button{all:unset;cursor:pointer;padding:9px 20px;border-radius:9px;font-weight:600;font-size:14.5px;color:#e5d3bd;min-width:96px;text-align:center}
   .keci button.on{background:#f6e9d6;color:var(--brand)}
   .keci .end{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:var(--green);background:#e8efe1;border-radius:20px;padding:1px 7px}
   .fakt{margin-top:16px;font-size:13.5px;color:#c9ab8a}
+  .qrup{max-width:1120px;margin:-30px auto 0;padding:0 22px;position:relative}
+  .qb{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(58,42,31,.10)}
+  .sah{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f3e9da;border-radius:14px;padding:5px;margin-bottom:22px}
+  .sah button{all:unset;cursor:pointer;text-align:center;padding:12px 10px;border-radius:10px;font-weight:600;font-size:15px;color:#6e5b49}
+  .sah button b{font-family:"Noto Serif",serif;font-size:17px;margin-right:6px;color:inherit}
+  .sah button.on{background:var(--brand);color:#fff;box-shadow:0 3px 10px rgba(58,42,31,.25)}
+  .qb .mq{margin-top:22px}
   section{padding:46px 0 10px}
   h2{display:flex;align-items:baseline;gap:12px;font-family:"Noto Serif",serif;font-size:28px;margin:0 0 18px;color:var(--brand)}
   h2 small{font-family:Inter,sans-serif;font-size:14px;font-weight:600;color:var(--muted);letter-spacing:.3px;text-transform:uppercase}
-  .pk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .p{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(58,42,31,.06),0 6px 18px rgba(58,42,31,.06);position:relative}
+  .pk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-top:10px}
+  .p{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(58,42,31,.06),0 6px 18px rgba(58,42,31,.06);position:relative}
   .p.s{border:2px solid var(--oak);padding:21px}
   .p .tag{position:absolute;top:-11px;left:22px;background:var(--oak);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:3px 10px;border-radius:20px}
   .p h3{margin:0;font-size:18px}
@@ -80,17 +87,17 @@ window.QIYMETLER = {
   .p li{padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}
   .p li::before{content:"✓";color:var(--green);font-weight:700;margin-right:8px}
   .p .btn{width:100%}
-  .mq{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
-  .mq div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 22px}
+  .mq{border-top:1px solid var(--line);padding-top:16px}
   .mq h3{margin:0 0 8px;font-size:16px}
-  .mq ul{list-style:none;padding:0;margin:0;columns:1}
+  .mq ul{list-style:none;padding:0;margin:0;columns:2;column-gap:28px}
+  .mq li{break-inside:avoid}
   .mq li{font-size:14px;padding:5px 0;border-top:1px solid var(--line)}
   .mq li::before{content:"✓";color:var(--green);font-weight:700;margin-right:8px}
   .son{text-align:center;padding:40px 0 56px}
   .son .btn{margin:0 6px 8px}
   footer{background:var(--brand);color:#d8c4ad;padding:26px 0;font-size:14px}
   footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
-  @media (max-width:860px){ .pk,.mq{grid-template-columns:1fr} .bas h1{font-size:30px} .pk{gap:22px} }
+  @media (max-width:860px){ .pk{grid-template-columns:1fr} .mq ul{columns:1} .sah button b{display:block;margin:0} .bas h1{font-size:30px} .pk{gap:22px} }
 </style>
 </head>
 <body>
@@ -109,17 +116,16 @@ window.QIYMETLER = {
   </div>
 </header>
 
-<section><div class="wrap"><h2 id="h-satis"></h2><div class="pk" id="pk-satis"></div></div></section>
-<section><div class="wrap"><h2 id="h-muhasibat"></h2><div class="pk" id="pk-muhasibat"></div></div></section>
-
-<section>
-  <div class="wrap">
-    <h2>Bütün paketlərə daxildir</h2>
-    <div class="mq"><div><h3 id="mq-satis"></h3><ul id="mql-satis"></ul></div><div><h3 id="mq-muhasibat"></h3><ul id="mql-muhasibat"></ul></div></div>
+<div class="qrup"><div class="qb">
+  <div class="sah" role="tablist">
+    <button type="button" class="on" data-s="satis"><b>SimplePOS</b>Satış</button>
+    <button type="button" data-s="muhasibat"><b>FACTS</b>Mühasibat</button>
   </div>
-</section>
+  <div class="pk" id="pk"></div>
+  <div class="mq"><h3>Bütün paketlərə daxildir</h3><ul id="mql"></ul></div>
+</div></div>
 
-<div class="son">
+<div class="son" style="padding-top:34px">
   <a class="btn d" href="../app/#qeyd">Dükan kimi qeydiyyat</a>
   <a class="btn o" href="../app/#muhasib">Mühasib kimi qeydiyyat</a>
 </div>
@@ -137,26 +143,26 @@ window.QIYMETLER = {
   const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const n = x => Number(x).toLocaleString('az-AZ').replace(/,/g, ' ');
   const qeyd = { satis: '../app/#qeyd', muhasibat: '../app/#muhasib' };
-  let dovr = 'ay';
-  const ciz = () => ['satis', 'muhasibat'].forEach(k => {
-    const B = Q[k];
-    document.getElementById('h-' + k).innerHTML = `${e(B.ad)} <small>${e(B.baslig)}</small>`;
-    document.getElementById('pk-' + k).innerHTML = B.paketler.map(p => {
+  let dovr = 'ay', sahe = location.hash === '#muhasibat' ? 'muhasibat' : 'satis';
+  const ciz = () => {
+    const B = Q[sahe];
+    document.getElementById('pk').innerHTML = B.paketler.map(p => {
       const qiy = dovr === 'ay' ? p.ay : p.il;
       const alt = dovr === 'il' ? `Aylıq ${n((p.il / 12).toFixed(0))} ${v}-ə bərabər` : `İllik ödənişdə ${n(p.il)} ${v}`;
       return `<div class="p${p.secilmis ? ' s' : ''}">${p.secilmis ? '<div class="tag">Tövsiyə olunur</div>' : ''}
         <h3>${e(p.ad)}</h3><div class="h">${e(p.hecm)}</div>
         <div class="m">${n(qiy)} ${v} <span>/ ${dovr === 'ay' ? 'ay' : 'il'}</span></div><div class="x">${alt}</div>
         <ul>${p.siyahi.map(s => `<li>${e(s)}</li>`).join('')}</ul>
-        <a class="btn ${p.secilmis ? 'd' : 'o'}" href="${qeyd[k]}">${Q.sinaq_gun} gün pulsuz sınayın</a></div>`;
+        <a class="btn ${p.secilmis ? 'd' : 'o'}" href="${qeyd[sahe]}">${Q.sinaq_gun} gün pulsuz sınayın</a></div>`;
     }).join('');
-    document.getElementById('mq-' + k).textContent = `${B.ad} — ${B.baslig.toLowerCase()}`;
-    document.getElementById('mql-' + k).innerHTML = Q.muqayise[k].map(s => `<li>${e(s)}</li>`).join('');
-  });
+    document.getElementById('mql').innerHTML = Q.muqayise[sahe].map(s => `<li>${e(s)}</li>`).join('');
+    document.querySelectorAll('.sah button').forEach(x => x.classList.toggle('on', x.dataset.s === sahe));
+  };
   document.getElementById('fakt').textContent = `${Q.sinaq_gun} gün pulsuz · kart tələb olunmur · limitsiz istifadəçi`;
   document.querySelectorAll('.keci button').forEach(b => b.onclick = () => {
     dovr = b.dataset.d; document.querySelectorAll('.keci button').forEach(x => x.classList.toggle('on', x === b)); ciz();
   });
+  document.querySelectorAll('.sah button').forEach(b => b.onclick = () => { sahe = b.dataset.s; ciz(); });
   ciz();
 })();
 </script>
