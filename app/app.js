@@ -12263,7 +12263,7 @@ async function telegramKart() {
 async function adminPaneleQayit() {
   try { await q(sb.rpc('admin_cix')); S.cache = {}; S.pos = null; YOL.length = 0; history.replaceState(null, '', SAYT() + '#/admin'); await start(); } catch (er) { fail(er); }
 }
-const ADM_TAB = a => `<div class="seg" id="admtab">${[['', 'Şirkətlər'], ['ist', 'Hesablar']].map(([k, t]) => `<button data-t="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+const ADM_TAB = a => `<div class="seg" id="admtab">${[['', 'Şirkətlər'], ['ist', 'Hesablar'], ['ode', 'Ödənişlər'], ['ayar', 'Ayarlar']].map(([k, t]) => `<button data-t="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const admTabBagla = () => $$('#admtab button').forEach(b => b.onclick = () => { location.hash = '#/admin' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
 // sql/49 bazada işlədilibmi (dəstəyə giriş, 30 günlük bağlama); işlədilməyibsə köhnə silmə qaydası göstərilir
 const SQL49 = { v: null };
@@ -12324,11 +12324,38 @@ async function pageAdminIst() {
   };
   $('#axtar').oninput = draw; draw();
 }
+async function pageAdminOde() {
+  shell('admin', 'Admin panel', 'Abunə ödənişləri', ADM_TAB('ode'));
+  admTabBagla();
+  const [rows, ode] = await Promise.all([q(sb.rpc('admin_magazalar')), q(sb.from('abune_odenisleri').select('*').order('tarix', { ascending: false }))]);
+  const ad = new Map(rows.map(r => [r.id, r.ad])), cem = ode.reduce((a, o) => a + num(o.mebleg), 0);
+  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Şirkət</th><th class="n">Məbləğ</th><th class="n">Müddət</th><th>Qeyd</th></tr></thead>
+    <tbody>${ode.map(o => `<tr><td>${fd(o.tarix)}</td><td>${esc(ad.get(o.magaza_id) || '—')}</td><td class="n">${fmt(o.mebleg)} ₼</td><td class="n">${+o.aylar === 12 ? '1 il' : o.aylar + ' ay'}</td><td class="muted">${esc(o.qeyd || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Hələ ödəniş yoxdur</td></tr>'}</tbody>
+    ${ode.length ? `<tfoot><tr><td colspan="2">Cəm</td><td class="n">${fmt(cem)} ₼</td><td></td><td></td></tr></tfoot>` : ''}</table></div>`;
+}
+async function pageAdminAyar() {
+  shell('admin', 'Admin panel', 'Sistem ayarları', ADM_TAB('ayar'));
+  admTabBagla();
+  const sis = { ...(await sistemOxu()) };
+  $('#page').innerHTML = `<div class="card" style="max-width:720px"><h3>Sistem ayarları</h3>
+        <form id="sf"><div class="row2"><div class="field"><label class="f">Əlaqə telefonu</label><input class="in" name="elaqe_telefon" value="${esc(sis.elaqe_telefon || '')}"></div>
+        <div class="field"><label class="f">WhatsApp nömrəsi (994…)</label><input class="in" name="elaqe_whatsapp" value="${esc(sis.elaqe_whatsapp || '')}"></div></div>
+        <div class="field"><label class="f">Əlaqə e-poçtu (giriş səhifəsində göstərilir)</label><input class="in" type="email" name="elaqe_email" value="${esc(sis.elaqe_email || '')}"></div>
+        <div class="row2"><div class="field"><label class="f">Qiymət (məs. "ayda 20 ₼")</label><input class="in" name="qiymet" value="${esc(sis.qiymet || '')}"></div>
+        <div class="field"><label class="f">Pulsuz sınaq (gün)</label><input class="in" type="number" min="0" name="sinaq_gun" value="${esc(sis.sinaq_gun || '14')}"></div></div>
+        <button class="btn primary">Yadda saxla</button></form></div>`;
+  $('#sf').onsubmit = async e => {
+      e.preventDefault(); const f = e.target;
+      try { for (const k of ['elaqe_telefon', 'elaqe_whatsapp', 'elaqe_email', 'qiymet', 'sinaq_gun']) if ((sis[k] || '') !== f[k].value.trim()) {
+          if (k in sis) await q(sb.from('sistem').update({ deyer: f[k].value.trim() }).eq('acar', k)); else await q(sb.from('sistem').insert({ acar: k, deyer: f[k].value.trim() })); }
+        await sistemOxu(); toast('Yadda saxlanıldı'); } catch (er) { fail(er); }
+    };
+}
 async function pageAdmin(params) {
   if (params && params.get('t') === 'ist') return pageAdminIst();
-  shell('admin', 'Admin panel', 'Bütün şirkətlər və abunələr', `${ADM_TAB('')}<input class="in search" id="axtar" placeholder="Axtar: şirkət, ad, telefon, e-poçt">
-    <div class="seg" id="nov">${[['hamisi', 'Hamısı'], ['satis', 'Satış'], ['muhasibat', 'Mühasibat']].map(([k, t], i) => `<button data-n="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
-    <div class="seg" id="fil">${[['hamisi', 'Hamısı'], ['aktiv', 'Aktiv'], ['bitir', 'Bitir (7 gün)'], ['bitib', 'Bitib']].map(([k, t], i) => `<button data-f="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>`);
+  if (params && params.get('t') === 'ode') return pageAdminOde();
+  if (params && params.get('t') === 'ayar') return pageAdminAyar();
+  shell('admin', 'Admin panel', 'Şirkətlər və abunələr', ADM_TAB(''));
   admTabBagla();
   const [rows, sis, ode, dv] = await Promise.all([q(sb.rpc('admin_magazalar')), sistemOxu(), q(sb.from('abune_odenisleri').select('*').order('tarix', { ascending: false })),
     q(sb.rpc('admin_destek_veziyyet')).then(x => { SQL49.v = true; return x; }, () => { SQL49.v = false; return []; })]);
@@ -12341,45 +12368,59 @@ async function pageAdmin(params) {
   const son12 = Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 11 + i); const a = iso(d).slice(0, 7);
     return { ay: a + '-01', c: ode.filter(o => o.tarix.slice(0, 7) === a).reduce((x, o) => x + num(o.mebleg), 0) }; });
   const mx = Math.max(1, ...son12.map(x => x.c));
-  rows.forEach(r => { r.qalan = gunFerqi(r.abune_bitir); });
-  let fil = 'hamisi', nov = 'hamisi';
+  rows.forEach(r => { r.qalan = gunFerqi(r.abune_bitir); r.sinaq = r.aktiv && !num(r.odenilib); r.yeni = Date.now() - Date.parse(r.qeydiyyat) < 30 * 864e5; });
+  const kd = new Date(buAy); kd.setMonth(kd.getMonth() - 1); const kecenAy = iso(kd).slice(0, 7) + '-01';
+  const gelirKecen = ode.filter(o => o.tarix >= kecenAy && o.tarix < buAy).reduce((a, o) => a + num(o.mebleg), 0);
+  const diq = rows.filter(r => !r.silinme && !r.dayandirilib && r.qalan <= 7 && r.qalan >= -7).sort((a, b) => a.qalan - b.qalan);
+  let fil = 'hamisi', nov = 'hamisi', axt = '';
   const wa = t => t ? `https://wa.me/${(t.replace(/\D/g, '').replace(/^0/, '994'))}` : '';
   const draw = () => {
-    const s = ($('#axtar').value || '').toLocaleLowerCase('az');
+    const s = axt.toLocaleLowerCase('az');
     let list = rows.filter(r => !s || [r.ad, r.sahib_ad, r.telefon, r.email, r.uzvler].join(' ').toLocaleLowerCase('az').includes(s));
     if (nov === 'muhasibat') list = list.filter(r => r.sahe === 'muhasibat'); else if (nov === 'satis') list = list.filter(r => r.sahe !== 'muhasibat');
     if (fil === 'aktiv') list = list.filter(r => r.aktiv);
+    if (fil === 'sinaq') list = list.filter(r => r.sinaq);
+    if (fil === 'baglanib') list = list.filter(r => !!r.silinme);
     if (fil === 'bitir') list = list.filter(r => r.aktiv && r.qalan <= 7);
-    if (fil === 'bitib') list = list.filter(r => !r.aktiv);
+    if (fil === 'bitib') list = list.filter(r => !r.aktiv && !r.silinme);
     const say = f => rows.filter(f).length;
     $('#page').innerHTML = `
       <div class="grid kpis">
         <div class="card kpi"><div class="lbl">Şirkətlər</div><div class="val">${rows.length}</div><div class="cmp">satış ${say(r => r.sahe !== 'muhasibat')} · mühasibat ${say(r => r.sahe === 'muhasibat')}</div></div>
-        <div class="card kpi"><div class="lbl">Aktiv</div><div class="val pos">${say(r => r.aktiv)}</div></div>
+        <div class="card kpi"><div class="lbl">Ödənişli abunə</div><div class="val pos">${say(r => r.aktiv && !r.sinaq)}</div></div>
+        <div class="card kpi"><div class="lbl">Sınaq müddətində</div><div class="val">${say(r => r.sinaq)}</div></div>
         <div class="card kpi"><div class="lbl">7 gün içində bitir</div><div class="val">${say(r => r.aktiv && r.qalan <= 7)}</div></div>
-        <div class="card kpi"><div class="lbl">Bitib / dayandırılıb</div><div class="val neg">${say(r => !r.aktiv)}</div></div>
-        <div class="card kpi"><div class="lbl">Gəlir — ${ayAdi(buAy)}</div><div class="val pos">${man(gelirAy)}</div><div class="cmp">Cəmi: ${man(gelirCem)}</div></div>
+        <div class="card kpi"><div class="lbl">Bitib / dayandırılıb</div><div class="val neg">${say(r => !r.aktiv && !r.silinme)}</div><div class="cmp">bağlanıb: ${say(r => !!r.silinme)}</div></div>
+        <div class="card kpi"><div class="lbl">Son 30 gündə qeydiyyat</div><div class="val">${say(r => r.yeni)}</div></div>
+        <div class="card kpi"><div class="lbl">Gəlir — ${ayAdi(buAy)}</div><div class="val pos">${man(gelirAy)}</div><div class="cmp">keçən ay: ${man(gelirKecen)}</div></div>
+        <div class="card kpi"><div class="lbl">Gəlir — son 12 ay</div><div class="val">${man(son12.reduce((a, x) => a + x.c, 0))}</div><div class="cmp">cəmi: ${man(gelirCem)}</div></div>
       </div>
-      <div class="card" style="margin-top:16px"><h3>Abunə gəliri — son 12 ay</h3>
-        <div class="bars">${son12.map(x => `<div class="col" title="${ayAdi(x.ay)}: ${man(x.c)}"><div class="pair"><div class="bar" style="height:${x.c / mx * 100}%;background:var(--c1)"></div></div><div class="lbl">${ayQisa(x.ay)}</div></div>`).join('')}</div></div>
+      <div class="grid two" style="margin-top:16px">
+        <div class="card"><h3>Abunə gəliri — son 12 ay</h3>
+          <div class="bars">${son12.map(x => `<div class="col" title="${ayAdi(x.ay)}: ${man(x.c)}"><div class="pair"><div class="bar" style="height:${x.c / mx * 100}%;background:var(--c1)"></div></div><div class="lbl">${ayQisa(x.ay)}</div></div>`).join('')}</div></div>
+        <div class="card"><h3>Diqqət tələb edir ${diq.length ? `<span class="badge b-amber">${diq.length}</span>` : ''}</h3>
+          ${diq.length ? `<table class="t"><tbody>${diq.slice(0, 8).map(r => `<tr><td><div class="cell-main">${esc(r.ad)}</div><div class="cell-sub">${r.sinaq ? 'Sınaq' : 'Abunə'} · ${r.qalan < 0 ? `${-r.qalan} gün keçib` : r.qalan === 0 ? 'bu gün bitir' : `${r.qalan} gün qalıb`}</div></td>
+            <td class="n" style="white-space:nowrap">${r.telefon ? `<a class="btn sm" href="${wa(r.telefon)}" target="_blank">WhatsApp</a> ` : ''}<button class="btn sm" data-uz="${r.id}" data-ay="1">+1 ay</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Yaxın günlərdə bitən abunə yoxdur</div>'}</div>
+      </div>
+      <div class="card" style="margin-top:16px;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input class="in" id="axtar" placeholder="Axtar: şirkət, ad, telefon, e-poçt" value="${esc(axt)}" style="flex:1;min-width:220px">
+        <div class="seg" id="nov">${[['hamisi', 'Hamısı'], ['satis', 'Satış'], ['muhasibat', 'Mühasibat']].map(([k, t]) => `<button data-n="${k}" class="${k === nov ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="seg" id="fil">${[['hamisi', 'Hamısı'], ['aktiv', 'Aktiv'], ['sinaq', 'Sınaq'], ['bitir', 'Bitir (7 gün)'], ['bitib', 'Bitib'], ['baglanib', 'Bağlanıb']].map(([k, t]) => `<button data-f="${k}" class="${k === fil ? 'on' : ''}">${t}</button>`).join('')}</div>
+      </div>
       <div class="tbl-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>Şirkət</th><th class="hide-m">Əlaqə</th><th class="hide-m">Qeydiyyat</th><th>Abunə</th><th class="n hide-m">Ödəyib</th><th class="n hide-m">Müştəri / satış</th><th class="hide-m">Son iş</th><th class="hide-m"></th></tr></thead>
       <tbody>${list.map(r => `<tr><td><div class="cell-main">${esc(r.ad)} <span class="badge ${r.sahe === 'muhasibat' ? 'b-blue' : 'b-gray'}">${esc(saheAd(r.sahe))}</span>${r.icaze ? ' <span class="badge b-green">Dəstəyə icazə var</span>' : ''}${r.silinme ? ` <span class="badge b-red">Bağlanıb · ${silinmeGun(r)}-dən silinə bilər</span>` : ''}</div><div class="cell-sub">${esc(r.uzvler || r.sahib_ad || '')}${r.uzv_sayi > 1 ? ` · ${r.uzv_sayi} istifadəçi` : ''}${r.admin_qeyd ? ` · <i>${esc(r.admin_qeyd)}</i>` : ''}</div>
           <div class="only-m" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm primary" data-ac="${r.id}">Aç →</button><button class="btn sm green" data-od="${r.id}">₼ Ödəniş</button><button class="btn sm" data-uz="${r.id}" data-ay="1">+1 ay</button><button class="btn sm" data-ed="${r.id}">Düzəlt / Sil</button></div></td>
         <td class="hide-m"><div>${esc(r.telefon || '')}${r.telefon ? ` <a href="${wa(r.telefon)}" target="_blank" title="WhatsApp">WA</a>` : ''}</div><div class="cell-sub">${esc(r.email || '')}</div></td>
         <td class="hide-m">${fd(String(r.qeydiyyat).slice(0, 10))}</td>
-        <td>${fd(r.abune_bitir)}<div>${r.dayandirilib ? '<span class="badge b-red">Dayandırılıb</span>' : r.qalan < 0 ? `<span class="badge b-red">${-r.qalan} gün keçib</span>` : `<span class="badge ${r.qalan <= 7 ? 'b-amber' : 'b-green'}">${r.qalan} gün qalıb</span>`}</div></td>
+        <td>${fd(r.abune_bitir)}<div>${r.sinaq ? '<span class="badge b-blue">Sınaq</span> ' : ''}${r.dayandirilib ? '<span class="badge b-red">Dayandırılıb</span>' : r.qalan < 0 ? `<span class="badge b-red">${-r.qalan} gün keçib</span>` : `<span class="badge ${r.qalan <= 7 ? 'b-amber' : 'b-green'}">${r.qalan} gün qalıb</span>`}</div></td>
         <td class="n hide-m">${num(r.odenilib) ? fmt(r.odenilib) + ' ₼' : '—'}${r.son_odenis ? `<div class="cell-sub">${fd(r.son_odenis)}</div>` : ''}</td>
         <td class="n hide-m">${r.sahe === 'muhasibat' ? `${fmt(r.qaime_sayi)} qaimə` : `${fmt(r.musteri_sayi)} / ${fmt(r.satis_sayi)}`}</td>
         <td class="hide-m">${r.son_aktivlik ? fd(String(r.son_aktivlik).slice(0, 10)) : '—'}</td>
         <td class="n hide-m" style="white-space:nowrap"><button class="btn sm primary" data-ac="${r.id}">Aç →</button> <button class="btn sm green" data-od="${r.id}">₼ Ödəniş</button> <button class="btn sm" data-uz="${r.id}" data-ay="1">+1 ay</button> <button class="btn sm" data-ed="${r.id}">…</button></td></tr>`).join('')
-        || '<tr><td colspan="8" class="empty">Şirkət tapılmadı</td></tr>'}</tbody></table></div>
-      <div class="card" style="margin-top:16px;max-width:720px"><h3>Sistem ayarları</h3><p class="muted" style="margin-top:-6px;font-size:13px">Qeydiyyat səhifəsində və abunə xəbərdarlıqlarında görünür.</p>
-        <form id="sf"><div class="row2"><div class="field"><label class="f">Əlaqə telefonu</label><input class="in" name="elaqe_telefon" value="${esc(sis.elaqe_telefon || '')}"></div>
-        <div class="field"><label class="f">WhatsApp nömrəsi (994…)</label><input class="in" name="elaqe_whatsapp" value="${esc(sis.elaqe_whatsapp || '')}"></div></div>
-        <div class="field"><label class="f">Əlaqə e-poçtu (giriş səhifəsində göstərilir)</label><input class="in" type="email" name="elaqe_email" value="${esc(sis.elaqe_email || '')}"></div>
-        <div class="row2"><div class="field"><label class="f">Qiymət (məs. "ayda 20 ₼")</label><input class="in" name="qiymet" value="${esc(sis.qiymet || '')}"></div>
-        <div class="field"><label class="f">Pulsuz sınaq (gün)</label><input class="in" type="number" min="0" name="sinaq_gun" value="${esc(sis.sinaq_gun || '14')}"></div></div>
-        <button class="btn primary">Yadda saxla</button></form></div>`;
+        || '<tr><td colspan="8" class="empty">Şirkət tapılmadı</td></tr>'}</tbody></table></div>`;
+    const ax = $('#axtar'); ax.oninput = () => { axt = ax.value; const p = ax.selectionStart; draw(); const n = $('#axtar'); n.focus(); n.setSelectionRange(p, p); };
+    $$('#fil button').forEach(b => b.onclick = () => { fil = b.dataset.f; draw(); });
+    $$('#nov button').forEach(b => b.onclick = () => { nov = b.dataset.n; draw(); });
     $$('[data-ac]').forEach(b => b.onclick = async () => {
       const r = rows.find(x => x.id === +b.dataset.ac); b.disabled = true; adminFirmaAc(r.id, r.ad);
     });
@@ -12432,16 +12473,7 @@ async function pageAdmin(params) {
         try { await q(sb.rpc('admin_deyis', { m: r.id, bitir: f.d.value, dayan: f.st.value === '1', qeyd: f.q.value.trim() })); closeModal(); toast('Yadda saxlanıldı'); pageAdmin(); } catch (er) { fail(er); }
       };
     });
-    $('#sf').onsubmit = async e => {
-      e.preventDefault(); const f = e.target;
-      try { for (const k of ['elaqe_telefon', 'elaqe_whatsapp', 'elaqe_email', 'qiymet', 'sinaq_gun']) if ((sis[k] || '') !== f[k].value.trim()) {
-          if (k in sis) await q(sb.from('sistem').update({ deyer: f[k].value.trim() }).eq('acar', k)); else await q(sb.from('sistem').insert({ acar: k, deyer: f[k].value.trim() })); }
-        await sistemOxu(); toast('Yadda saxlanıldı'); } catch (er) { fail(er); }
-    };
   };
-  $('#axtar').oninput = draw;
-  $$('#fil button').forEach(b => b.onclick = () => { fil = b.dataset.f; $$('#fil button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
-  $$('#nov button').forEach(b => b.onclick = () => { nov = b.dataset.n; $$('#nov button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   draw();
 }
 
