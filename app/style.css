@@ -2017,3 +2017,4 @@ html[data-tema] body:has(.shell) .topbar .tools{min-width:0;max-width:100%}
 html[data-tema] body:has(.shell) .topbar .tools .seg{min-width:0;flex-shrink:1}
 .lg-user b,.lg-user small{white-space:nowrap}
 @media screen and (max-width:1180px){.lg-user>div{display:none}}
+.pos-inp{min-width:0}

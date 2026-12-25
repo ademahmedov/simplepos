@@ -720,7 +720,7 @@ const NAVBOLME = [['Satış', ['panel', 'sat', 'satislar', 'musteriler', 'mehsul
 const iscTab = a => `<div class="seg" id="isctab">${[['isciler', 'İşçilər'], ['odenisler', 'Ödənişlər'], ['cixaris', 'Çıxarış']].map(([k, t]) => `<button data-h="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const iscTabBagla = a => {   // tablar həmişə eyni yerdə: başlığın üstündə, solda
   const t = $('.topbar'); if (!t) return; $$('#isctab').forEach(x => x.remove());
-  const d = document.createElement('div'); d.className = 'isc-nav no-print'; d.innerHTML = iscTab(a); t.parentNode.insertBefore(d, t);
+  const d = document.createElement('div'); d.className = 'isc-nav no-print'; d.innerHTML = iscTab(a); t.parentNode.insertBefore(d, t.nextSibling);
   $$('#isctab button').forEach(b => b.onclick = () => { location.hash = '#/' + b.dataset.h; });
 };
 // əsas (konsaltinq) şirkət: kons_esas() — işarəli və ya ilk yaradılan mühasibat şirkəti
@@ -11627,7 +11627,7 @@ async function pageIsciler(params) {
         <td class="n">${i.nov === 'Sahib' ? `<span class="muted">götürüb ${fmt(i.goturduyu)}</span>` : `<b class="${num(i.verilecek) < 0 ? 'neg' : ''}">${fmt(i.verilecek)}</b>`}</td>
         <td class="hide-m">${i.status === 'İşləyir' ? '<span class="badge b-green">İşləyir</span>' : `<span class="badge b-gray">Çıxıb ${fd(i.cixis)}</span>`}</td></tr>`; }).join('')}</tbody>
     </table></div>
-    <p class="muted" style="font-size:13px">Maaş dövrü hər işçinin işə giriş günündən hesablanır (məs. 10-u girib — hər ayın 10-u maaş günüdür). İşçinin üzərinə klikləyin — hesab çıxarışı açılacaq.</p>`;
+    `;
   $$('[data-i]').forEach(tr => tr.onclick = () => location.hash = '#/cixaris/' + tr.dataset.i);
 }
 
