@@ -1856,7 +1856,7 @@ html[data-tema="suse"] body:has(.shell) .topbar{--tb-yuz:rgba(255,255,255,.08);-
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools::before{content:'';order:1;flex:1 1 0;min-width:0}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>*{order:0}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn{order:2}
-html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn[onclick^="history.back"],html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>a.btn[href^="#/"],html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>#qgeri,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>#admgeri{order:-1}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn[onclick^="history.back"],html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>a.btn.geri,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>#qgeri,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>#admgeri{order:-1}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>input,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>select{height:36px!important;min-height:36px!important;box-sizing:border-box;font-size:13.5px!important;border-radius:9px!important}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn{display:inline-flex!important;align-items:center;gap:6px;padding:0 13px!important;font-weight:600;white-space:nowrap}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn .ico{width:16px;height:16px}
@@ -1876,6 +1876,8 @@ html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .btn{h
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools::before{display:none}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec{flex-wrap:wrap!important;height:auto}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in.search{width:100%!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.dovr-sec{flex:1 1 100%}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn{flex:1 1 auto;justify-content:center}
 }
 
 /* peşəkar görünüş: düz rənglər, sakit kölgələr, eyni künc radiusu, xülasə kartları vahid */
