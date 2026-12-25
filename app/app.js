@@ -936,7 +936,9 @@ const vezifeler = sahib => sahib ? VEZIFELER : VEZIFELER.filter(k => k !== 'admi
 const rolSecim = (v, at, bloklu, sahib = true) => `<select class="in" ${at} style="padding:5px 8px;font-size:13px;width:auto">${[...vezifeler(sahib || v === 'admin'), ...(bloklu ? ['bloklu'] : [])].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${VEZIFE_AD[k]}</option>`).join('')}</select>`;
 async function pageHeyet() {
   shell('heyet', 'İstifadəçilər', '', `<button class="btn primary" id="isyeni">${ico('plus')}Yeni işçi</button>`);
-  const [fl, il] = await Promise.all([q(sb.rpc('idare_firmalarim')), q(sb.rpc('isci_siyahi'))]);
+  const [fl, il0] = await Promise.all([q(sb.rpc('idare_firmalarim')), q(sb.rpc('isci_siyahi'))]);
+  // açıq şirkətin istifadəçiləri: başqa şirkətlərin işçiləri və üzvlükləri göstərilmir
+  const mid = S.magaza && S.magaza.id, il = !mid ? il0 : il0.map(x => ({ ...x, uzvluk: (x.uzvluk || []).filter(u => u.m === mid) })).filter(x => x.uzvluk.length);
   if (!fl.length) { $('#page').innerHTML = '<div class="card empty">İstifadəçiləri idarə etmək üçün şirkətdə admin olmalısınız.</div>'; $('#isyeni').style.display = 'none'; return; }
   $('#isyeni').onclick = () => hesabForm(null, fl);
   const gozl = [];
@@ -966,9 +968,9 @@ async function pageHeyet() {
     ${kodVarMi ? `<div class="card" style="margin-top:16px"><h3 style="margin-bottom:4px">Dəvət kodu — ${esc(S.magaza.ad)}</h3>
       <div class="muted" style="font-size:13px;margin-bottom:10px">Kodla qeydiyyatdan keçən şəxs siz təsdiqləyəndən sonra qoşulur.</div>
       <div style="display:flex;align-items:center;gap:10px"><span class="dkod" id="kod">${esc(S.magaza.devet_kodu)}</span><button class="btn sm" id="kodkop">Kopyala</button><button class="btn sm" id="kodyen">Yeni kod</button></div></div>` : ''}`;
-  $$('[data-hd]').forEach(b => b.onclick = () => hesabForm(il.find(x => x.user_id === b.dataset.hd), fl));
+  $$('[data-hd]').forEach(b => b.onclick = () => hesabForm(il0.find(x => x.user_id === b.dataset.hd), fl));
   $$('[data-hs]').forEach(b => b.onclick = async () => {
-    const x = il.find(z => z.user_id === b.dataset.hs), ad = x.ad || girisAd(x.login || x.email);
+    const x = il0.find(z => z.user_id === b.dataset.hs), ad = x.ad || girisAd(x.login || x.email);
     try {
       if (S.admin) {
         if (!await tesdiq(`${ad} (${girisAd(x.email)}) hesabı həmişəlik silinsin? Şirkətləri qalır.`)) return;
