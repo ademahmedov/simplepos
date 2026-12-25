@@ -7819,34 +7819,38 @@ async function kmNisan() {
   const gedis = t => (t.netice || {}).gedis;   // [oxunan, cəmi] — yarımçıq qalan işin vəziyyəti
   const modalAciq = !!document.querySelector('.overlay');
   if ((!isleyen.length && !hazir.length && !sehv.length) || modalAciq) { if (el) el.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'km-nisan'; el.className = 'no-print';
-    el.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:55;max-width:420px;background:#11132a;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 14px 36px rgba(17,19,42,.35);font-size:13.5px;display:flex;flex-direction:column;gap:6px'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'km-nisan'; el.className = 'no-print'; document.body.appendChild(el); }
   const hal = (() => { try { return localStorage.getItem('kmHal') || 'acik'; } catch { return 'acik'; } })();
-  const halYaz = h => { try { localStorage.setItem('kmHal', h); } catch {} kmNisan(); };
+  const halYaz = h => { try { localStorage.setItem('kmHal', h); } catch {} el._h = ''; kmNisan(); };
   { const sd = document.querySelector('.side'), r_ = sd && innerWidth > 900 ? sd.getBoundingClientRect() : null; el.style.left = (r_ && r_.width ? Math.round(r_.right + 16) : 12) + 'px'; }
-  el.style.maxWidth = hal === 'boyuk' ? '560px' : '420px'; el.style.padding = hal === 'mini' ? '0' : '10px 14px'; el.style.borderRadius = hal === 'mini' ? '999px' : '14px';
-  if (hal === 'mini' && !isleyen.some(t => t.status === 'sual')) {   // kiçildilmiş: yalnız nişan — basanda açılır (sual varsa açıq göstərilir)
-    el.innerHTML = `<button id="km-ac" title="Aç" style="all:unset;cursor:pointer;display:flex;gap:8px;align-items:center;padding:8px 14px;color:#fff;font-size:13px">${isleyen.length ? '<span class="spinner" style="width:13px;height:13px;border-width:2px"></span>' : ''}<b>FACTS Köməkçi</b>${isleyen.length ? `<span>${isleyen.length} iş</span>` : ''}${hazir.length ? `<span style="background:#16a34a;border-radius:99px;padding:1px 7px">${hazir.length} hazır</span>` : ''}${sehv.length ? `<span style="background:#dc2626;border-radius:99px;padding:1px 7px">${sehv.length}</span>` : ''}<span style="opacity:.7">▴</span></button>`;
-    $('#km-ac', el).onclick = () => halYaz('acik'); return;
-  }
-  const bas = `<div style="display:flex;align-items:center;gap:6px;margin:-2px -4px 2px 0;font-size:11.5px;color:#9aa0c8;letter-spacing:.04em;text-transform:uppercase"><span style="flex:1">FACTS Köməkçi</span>
-    <button data-kmhal="mini" title="Kiçilt" style="all:unset;cursor:pointer;padding:0 6px;font-size:15px;color:#c7cbe8">–</button><button data-kmhal="${hal === 'boyuk' ? 'acik' : 'boyuk'}" title="${hal === 'boyuk' ? 'Kiçik pəncərə' : 'Böyüt'}" style="all:unset;cursor:pointer;padding:0 6px;font-size:13px;color:#c7cbe8">${hal === 'boyuk' ? '❐' : '▢'}</button></div>`;
-  const zol = t => { const g = gedis(t); return hal === 'boyuk' && g && g[1] ? `<div style="height:4px;background:#2a2d55;border-radius:3px;margin:2px 0 0 22px"><div style="height:100%;width:${Math.min(100, Math.round(g[0] / g[1] * 100))}%;background:#818cf8;border-radius:3px"></div></div>` : ''; };
-  const ST_AD = { bitdi: '✓ bitdi', xeta: '! xəta', gozleyir: 'gözləyir', isleyir: 'işləyir', asan: 'Asan İmza' };
-  const tarixce = hal === 'boyuk' ? `<div style="border-top:1px solid #2a2d55;margin-top:4px;padding-top:6px;font-size:12px;color:#c7cbe8"><div style="color:#9aa0c8;margin-bottom:4px">Son işlər</div>${L.filter(t => !['bank_status', 'bank_yoxla'].includes(t.nov)).slice(0, 8).map(t => `<div style="display:flex;gap:8px;padding:2px 0"><span style="width:40px;color:#9aa0c8">${esc(String(t.yenilenib || t.yaradilib).slice(11, 16))}</span><span style="width:150px"><b style="color:#fff">${esc(KM_NOV[t.nov] || t.nov)}</b></span><span style="width:70px;color:${t.status === 'bitdi' ? '#4ade80' : t.status === 'xeta' ? '#f87171' : '#c7cbe8'}">${ST_AD[t.status] || esc(t.status)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.mesaj || '')}">${esc(t.mesaj || '')}</span></div>`).join('')}</div>` : '';
-  // hər iş ayrıca kartdır: ad + vəziyyət nişanı, altında aydın izah; Asan İmza kodu ayrıca böyük göstərilir
-  const PIL = { gozleyir: ['Növbədə', '#6b7280'], isleyir: ['İşləyir', '#4f46e5'], asan: ['Telefonda təsdiq', '#d97706'], sual: ['Cavabınızı gözləyir', '#dc2626'] };
+  const mini = hal === 'mini' && !isleyen.some(t => t.status === 'sual');   // sual varsa həmişə açıq göstərilir
+  el.className = 'no-print' + (mini ? ' km-mini' : hal === 'boyuk' ? ' km-boyuk' : '');
+  const say = [isleyen.length ? `<span class="km-say">${isleyen.length} iş</span>` : '', hazir.length ? `<span class="km-say ok">${hazir.length} hazır</span>` : '', sehv.length ? `<span class="km-say er">${sehv.length} dayandı</span>` : ''].join('');
+  const ad = t => esc(KM_NOV[t.nov] || t.nov);
   const temiz = t => String(t.mesaj || '').replace(/\s*Yoxlama kodu:\s*\d+\.?/i, '').replace(/^Birbank-a giriş: telefonda PIN1\.?$/i, 'Birbank-a giriş üçün telefonda Asan İmza (PIN1) sorğusunu təsdiqləyin').trim()
-    || (t.status === 'gozleyir' ? 'Köməkçi işi götürməyi gözləyir — kompüterdə FACTS Köməkçi açıq olmalıdır' : t.status === 'asan' ? 'Telefonda Asan İmza sorğusunu təsdiqləyin' : 'İşləyir…');
-  const kart = t => { const [pa, pr] = PIL[t.status] || [t.status, '#6b7280'], sual = t.status === 'sual';
-    return `<div style="background:${sual ? '#3b1d2a' : '#1c1f3d'};border:1px solid ${sual ? '#7f1d1d' : '#2a2d55'};border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px">
-      <div style="display:flex;align-items:center;gap:8px">${sual ? '' : '<span class="spinner" style="width:12px;height:12px;border-width:2px;flex-shrink:0"></span>'}<b style="flex:1">${esc(KM_NOV[t.nov] || t.nov)}</b><span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:${pr}">${pa}</span></div>
-      <div style="font-size:12.5px;color:#d5d8f0;line-height:1.4">${esc(temiz(t))}</div>
-      ${t.status === 'asan' && t.kod ? `<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#c7cbe8">Telefondakı kod: <span style="font-size:18px;font-weight:800;letter-spacing:.12em;color:#fff;background:#2a2d55;border-radius:6px;padding:1px 8px">${esc(t.kod)}</span></div>` : ''}
-      ${sual ? `<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:2px"><button class="btn sm" data-kmc="${t.id}" data-v="dayan">Dayandır</button><button class="btn sm primary" data-kmc="${t.id}" data-v="davam">Davam et</button></div>` : ''}${zol(t)}</div>`; };
-  el.innerHTML = bas + [...isleyen.filter(t => t.status === 'sual'), ...isleyen.filter(t => t.status !== 'sual')].map(kart).join('')
-    + sehv.map(t => `<div style="display:flex;gap:8px;align-items:center"><span style="color:#f87171">!</span><span style="flex:1"><b>${esc(KM_NOV[t.nov] || t.nov)}</b> dayandı${t.mesaj ? `<div style="font-size:12px;color:#c7cbe8">${esc(t.mesaj)}</div>` : ''}</span><button class="btn sm primary" data-kmy="${t.id}">${gedis(t) && gedis(t)[0] ? `Davam et (${gedis(t)[0]}/${gedis(t)[1]})` : 'Yenidən başlat'}</button><button class="btn sm" data-kmx="${t.id}" title="Gizlət">✕</button></div>`).join('')
-    + hazir.map(t => `<div style="display:flex;gap:10px;align-items:center"><span style="color:#4ade80">✓</span><span style="flex:1">${t.nov === 'gomruk_gb' ? `Gömrükdən <b>${t.netice.say}</b> bəyannamə gətirildi` : t.nov === 'qaime_paket' ? `<b>${t.netice.say}</b> qaimə vergi kabinetində <b>qaralamadır</b> — yoxlayıb göndərin` : t.nov === 'qaime_mallari' ? `Vergidən <b>${t.netice.mallar.length}</b> mal hazırdır` : `Vergidən <b>${t.netice.say}</b> qaimə hazırdır`}</span><button class="btn sm primary" data-kmh="${t.id}">${t.nov === 'qaime_paket' ? 'Oldu' : t.nov === 'qaime_mallari' || t.nov === 'gomruk_gb' ? 'Bax' : 'FACTS-a yaz'}</button></div>`).join('') + tarixce;
+    || (t.status === 'gozleyir' ? 'Kompüterdə FACTS Köməkçi açıq olmalıdır' : t.status === 'asan' ? 'Telefonda Asan İmza sorğusunu təsdiqləyin' : 'İşləyir…');
+  const zol = t => { const g = gedis(t); return g && g[1] ? `<div class="km-zol"><i style="width:${Math.min(100, Math.round(g[0] / g[1] * 100))}%"></i></div><span class="km-gd">${g[0]} / ${g[1]}</span>` : ''; };
+  // hər iş eyni sətir quruluşundadır: işarə · ad və izah · vəziyyət və ya düymələr
+  const setir = (cls, isare, bas_, alt, sag, elave = '') => `<div class="km-s ${cls}"><span class="km-i">${isare}</span><div class="km-m"><b>${bas_}</b>${alt ? `<div class="km-a" title="${esc(String(alt).replace(/<[^>]+>/g, ''))}">${alt}</div>` : ''}${elave}</div><div class="km-d">${sag}</div></div>`;
+  const PIL = { gozleyir: 'Növbədə', isleyir: 'İşləyir', asan: 'Telefonda təsdiq' };
+  const isS = t => t.status === 'sual'
+    ? setir('sual', '?', ad(t), esc(temiz(t)), `<button class="btn sm" data-kmc="${t.id}" data-v="dayan">Dayandır</button><button class="btn sm primary" data-kmc="${t.id}" data-v="davam">Davam et</button>`)
+    : setir(t.status, '<span class="spinner"></span>', ad(t), esc(temiz(t)), `<span class="km-p ${t.status}">${PIL[t.status] || esc(t.status)}</span>`,
+      (t.status === 'asan' && t.kod ? `<div class="km-kod">Telefondakı kod <span>${esc(t.kod)}</span></div>` : '') + zol(t));
+  const hzMetn = t => t.nov === 'gomruk_gb' ? `Gömrükdən ${t.netice.say} bəyannamə gətirildi` : t.nov === 'qaime_paket' ? `${t.netice.say} qaimə vergi kabinetində qaralamadır — yoxlayıb göndərin` : t.nov === 'qaime_mallari' ? `Vergidən ${t.netice.mallar.length} mal hazırdır` : `Vergidən ${t.netice.say} qaimə hazırdır`;
+  const hzDug = t => t.nov === 'qaime_paket' ? 'Oldu' : t.nov === 'qaime_mallari' || t.nov === 'gomruk_gb' ? 'Bax' : 'FACTS-a yaz';
+  const ST_AD = { bitdi: 'Bitdi', xeta: 'Xəta', gozleyir: 'Növbədə', isleyir: 'İşləyir', asan: 'Asan İmza', sual: 'Sual', legv: 'Ləğv', dayan: 'Dayandı', davam: 'Davam' };
+  const tarixce = hal === 'boyuk' ? `<div class="km-t"><div class="km-tb">Son işlər</div><table>${L.filter(t => !['bank_status', 'bank_yoxla'].includes(t.nov)).slice(0, 8).map(t => `<tr><td class="nw">${esc(String(t.yenilenib || t.yaradilib).slice(11, 16))}</td><td class="nw"><b>${ad(t)}</b></td><td class="nw km-st ${esc(t.status)}">${ST_AD[t.status] || esc(t.status)}</td><td class="km-tm" title="${esc(t.mesaj || '')}">${esc(t.mesaj || '')}</td></tr>`).join('')}</table></div>` : '';
+  const html = mini
+    ? `<button id="km-ac" class="km-pill" title="Aç">${isleyen.length ? '<span class="spinner"></span>' : ''}<b>FACTS Köməkçi</b>${say}<span class="km-ox">▴</span></button>`
+    : `<div class="km-bas"><b>FACTS Köməkçi</b>${say}<span style="flex:1"></span><button data-kmhal="mini" title="Kiçilt">–</button><button data-kmhal="${hal === 'boyuk' ? 'acik' : 'boyuk'}" title="${hal === 'boyuk' ? 'Kiçik pəncərə' : 'Böyüt'}">${hal === 'boyuk' ? '❐' : '▢'}</button></div><div class="km-l">`
+      + isleyen.filter(t => t.status === 'sual').map(isS).join('')
+      + hazir.map(t => setir('bitdi', '✓', ad(t), esc(hzMetn(t)), `<button class="btn sm primary" data-kmh="${t.id}">${hzDug(t)}</button>`)).join('')
+      + sehv.map(t => setir('xeta', '!', ad(t), esc(t.mesaj || 'İş dayandı'), `<button class="btn sm primary" data-kmy="${t.id}">${gedis(t) && gedis(t)[0] ? `Davam et (${gedis(t)[0]}/${gedis(t)[1]})` : 'Yenidən başlat'}</button><button class="btn sm" data-kmx="${t.id}" title="Gizlət">✕</button>`)).join('')
+      + isleyen.filter(t => t.status !== 'sual').map(isS).join('') + '</div>' + tarixce;
+  if (el._h === html) return;   // dəyişiklik yoxdursa yenidən çəkilmir (titrəmə, düymə üstündən siçan qaçması olmur)
+  el._h = html; el.innerHTML = html;
+  if (mini) { $('#km-ac', el).onclick = () => halYaz('acik'); return; }
   $$('[data-kmhal]', el).forEach(b => b.onclick = () => halYaz(b.dataset.kmhal));
   $$('[data-kmc]', el).forEach(b => b.onclick = async () => { $$('[data-kmc]', el).forEach(x => { x.disabled = true; }); await q(sb.from('vergi_tapsiriqlar').update({ status: b.dataset.v, mesaj: b.dataset.v === 'davam' ? 'Davam edilir…' : 'Dayandırılır…' }).eq('id', +b.dataset.kmc)).catch(er => fail(er)); kmNisan(); });
   $$('[data-kmx]', el).forEach(b => b.onclick = async () => { await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', +b.dataset.kmx)).catch(() => {}); kmNisan(); });
