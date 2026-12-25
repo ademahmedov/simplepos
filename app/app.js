@@ -3773,8 +3773,13 @@ async function pageEvezYox(params) {
   qm.filter(x => num(x.edv) > 0).forEach(x => al(key(x.seriya, x.nomre), { id: x.id, tarix: x.tarix, no: `${x.seriya || ''} ${x.nomre || ''}`.trim(), voen: vn(x.voen), ad: x.kontragent || '', edv: num(x.edv) }));
   ((T && T.netice.setirler) || []).filter(r => !r.tarix || (r.tarix >= a && r.tarix <= b)).forEach(r => { const z = al(key(r.seriya, r.nomre), {}); if (!z.no) Object.assign(z, { tarix: r.tarix, no: `${r.seriya || ''} ${r.nomre || ''}`.trim(), voen: vn(r.voen), edv: num(r.edv) });
     z.ev = r2(z.ev + num(r.evez)); z.aylar.push([r.ay, num(r.evez)]); });
-  (K.L || []).filter(r => (r.tip === 'CURRENT_TO_SUB' || r.tip === 'SUB_TO_SUB') && r.hedef !== 'BUDGET' && num(r.mebleg) < 0).forEach(r => { let m = -num(r.mebleg);
-    const Z = (r.qaimeler || []).map(s_ => M.get(key('', s_))).filter(Boolean); Z.forEach(z => { if (m < 0.005) return; const d = r2(Math.min(m, Math.max(0, z.edv - z.dep))); if (d > 0) { z.dep = r2(z.dep + d); if (!z.dt || r.tarix > z.dt) z.dt = r.tarix; } m = r2(m - d); }); });
+  // depozit köçürməsi: əvvəlcə təyinatda/siyahıda adı çəkilən qaimələrə, qalanı həmin VÖEN-in ƏDV-si ödənilməmiş qaimələrinə (köhnədən yeniyə)
+  const VQ = new Map(); [...M.values()].sort((x, y) => x.tarix < y.tarix ? -1 : x.tarix > y.tarix ? 1 : 0).forEach(z => { if (!VQ.has(z.voen)) VQ.set(z.voen, []); VQ.get(z.voen).push(z); });
+  (K.L || []).filter(r => (r.tip === 'CURRENT_TO_SUB' || r.tip === 'SUB_TO_SUB') && r.hedef !== 'BUDGET' && num(r.mebleg) < 0).sort((x, y) => x.tarix < y.tarix ? -1 : 1).forEach(r => { let m = -num(r.mebleg);
+    const ad = [...(r.qaimeler || []), ...[...String(r.teyinat || '').replace(/(MT\d)\s+(\d)/g, '$1$2').matchAll(/(MT\d{4})\s?(\d{8})/g)].map(x => x[1] + x[2])];
+    const yaz = z => { if (m < 0.005 || !z) return; const d = r2(Math.min(m, Math.max(0, z.edv - z.dep))); if (d > 0) { z.dep = r2(z.dep + d); if (!z.dt || r.tarix > z.dt) z.dt = r.tarix; m = r2(m - d); } };
+    ad.forEach(s_ => yaz(M.get(key('', s_)))); (VQ.get(vn(r.voen)) || []).filter(z => z.tarix <= r.tarix).forEach(yaz); });
+  M.forEach(z => { if (z.ev > z.dep) z.dep = z.ev; });   // bəyannamədə əvəzləşən hissə depozitə ödənilmiş sayılır (çıxarış o dövrü əhatə etməsə də)
   // əvəzləşmə yalnız depozitə ödənilən ƏDV-yə düşür: qalıq = depozitə ödənilib − əvəzləşdirilib; son bəyannamədən sonra ödənilənlər növbəti bəyannaməni gözləyir
   const sonB = ((T && T.netice.beyannameler) || []).reduce((m, x) => x.ay > m ? x.ay : m, ''), sonBS = sonB ? ayinSonu(sonB) : '';
   const L = [...M.values()].filter(z => z.no).sort((x, y) => x.tarix < y.tarix ? -1 : x.tarix > y.tarix ? 1 : 0).map(z => { const qal = r2(Math.max(0, z.edv - z.ev));
