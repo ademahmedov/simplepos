@@ -397,7 +397,7 @@ function loginView(msg, rejim, bilgi) {
     <div class="mq-sec" id="mqsec"></div>
     <input type="hidden" name="sahe" value="mebel">
     <div id="yenidukan">
-      <div class="field"><label class="f">Dükanın adı</label><input class="in" name="mg" placeholder="məs. Ulduz Mebel"></div></div>
+      <div class="field"><label class="f">Mağazanın adı</label><input class="in" name="mg" placeholder="məs. Ulduz Mebel"></div></div>
     <div id="muhinfo" class="muted mq-info" style="display:none;font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:12px">Bir hesabla bir neçə şirkətin uçotu. Hər yeni şirkət ${esc(sinaq)} gün pulsuz.</div>
     <div id="kodlu" style="display:none">
       <div class="field"><label class="f">Dəvət kodu</label><input class="in" name="kod" maxlength="6" style="text-transform:uppercase;letter-spacing:3px;font-weight:600" placeholder="ABC123">
@@ -408,7 +408,7 @@ function loginView(msg, rejim, bilgi) {
     <div class="field"><label class="f">Şifrə</label><input class="in" type="password" name="p" minlength="8" autocomplete="new-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Qeydiyyatdan keç</button>
     ${BREND ? '<div style="text-align:center;margin-top:12px"><a href="#" id="kodlink2" style="font-size:13px">Dəvət kodum var</a></div>' : ''}
-    <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0" id="sinaqinfo">Yeni dükan ${esc(sinaq)} gün pulsuz işləyir.${S.sistem.qiymet ? ' Sonra: ' + esc(S.sistem.qiymet) + '.' : ''}</p></div>`;
+    <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0" id="sinaqinfo">Yeni mağaza ${esc(sinaq)} gün pulsuz işləyir. <a href="../tanitim/qiymetler.html">Qiymətlər</a></p></div>`;
   if (true) {
     const [bh, ba] = { giris: isciRej ? ['İşçi girişi', 'Şirkət kodu, istifadəçi adı və şifrə ilə daxil olun'] : ['Daxil olun', 'Hesabınıza daxil olmaq üçün məlumatlarınızı yazın'], qeyd: ['Hesab yaradın', `Sınaq müddəti ${S.sistem.sinaq_gun || 14} gün pulsuzdur`],
       unut: ['Şifrəni bərpa edin', ''], yeni: [ilk ? 'Yeni şifrə təyin edin' : 'Yeni şifrə', ''] }[rejim];
@@ -458,7 +458,7 @@ function loginView(msg, rejim, bilgi) {
       e.preventDefault();
       if ($('#addim2').style.display === 'none') return err('Əvvəlcə sahəni seçin.');
       const data = { ad: f.ad.value.trim() };
-      if (nv === 'yeni') { if (!f.mg.value.trim()) return err('Dükanın adını yazın.'); data.magaza_adi = f.mg.value.trim(); data.telefon = f.tel.value.trim(); data.sahe = f.sahe.value; }
+      if (nv === 'yeni') { if (!f.mg.value.trim()) return err('Mağazanın adını yazın.'); data.magaza_adi = f.mg.value.trim(); data.telefon = f.tel.value.trim(); data.sahe = f.sahe.value; }
       else if (nv === 'muh') { data.hesab = 'muhasib'; data.telefon = f.tel.value.trim(); }
       else { if (!kodAd) return err('Düzgün dəvət kodu yazın.'); data.devet_kodu = f.kod.value.trim().toUpperCase(); }
       const sx = sifreXeta(f.p.value); if (sx) return err(sx);
@@ -585,7 +585,7 @@ function fxSehife(o) {
     em && `<a class="fx-ela-i" href="mailto:${esc(em)}">${fxIkon('poct')}<div><small>E-poçt</small><b>${esc(em)}</b></div></a>`].filter(Boolean).join('');
   return `<div class="fx">
   <header class="fx-nav"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div>
-    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}</nav>
+    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}<a class="fx-nav-gir" href="../tanitim/qiymetler.html" style="text-decoration:none">Qiymətlər</a></nav>
     <div class="fx-nav-d"><button type="button" class="fx-nav-gir" data-fxk="lf">Daxil ol</button><button type="button" class="btn primary sm" data-rj="qeyd">Qeydiyyat</button></div></header>
   <section class="fx-hero">${FX_ART}
     <div class="fx-sol"><h1>Bütün biznesiniz,<br><span>bir platformada</span></h1>
@@ -602,7 +602,7 @@ function fxSehife(o) {
   <section class="fx-bolme" id="fx-bas"><div class="fx-bas"><small>Başlanğıc</small><h2>Üç addımda işə başlayın</h2></div>
     <div class="fx-add">${[['Qeydiyyatdan keçin', `Hesab yaradın — ilk ${esc(String(gun))} gün pulsuzdur, kart məlumatı tələb olunmur.`], ['Şirkətinizi əlavə edin', 'Şirkətin rekvizitlərini daxil edin; bir hesaba istənilən sayda şirkət əlavə etmək olar.'], ['Məlumatları yükləyin', 'e-taxes.gov.az-dan qaimə fayllarını və bank çıxarışlarını idxal edin — qalanını sistem hesablayır.']]
       .map(([b, t], i) => `<div class="fx-add-k"><span>${i + 1}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div>
-    <div class="fx-cta"><div><b>Sınaq müddəti ${esc(String(gun))} gün pulsuzdur</b>${sis.qiymet ? `<span>Sonra: ${esc(sis.qiymet)}</span>` : ''}</div><button type="button" class="btn primary" data-rj="qeyd">Pulsuz başlayın</button></div></section>
+    <div class="fx-cta"><div><b>Sınaq müddəti ${esc(String(gun))} gün pulsuzdur</b><span><a href="../tanitim/qiymetler.html" style="color:inherit">Paketlər və qiymətlər</a></span></div><button type="button" class="btn primary" data-rj="qeyd">Pulsuz başlayın</button></div></section>
   <section class="fx-bolme fx-acr" id="fx-teh"><div class="fx-bas"><small>Təhlükəsizlik</small><h2>Məlumatlarınız etibarlı qorunur</h2><p>Maliyyə məlumatları həssasdır — sistem bunu nəzərə alınaraq qurulub.</p></div>
     <div class="fx-imk-g fx-teh-g">${TEH.map(([i, b, t]) => `<div class="fx-imk-k"><span class="fx-ik">${fxIkon(i)}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div></section>
   <section class="fx-bolme" id="fx-ela"><div class="fx-bas"><small>Əlaqə</small><h2>Bizimlə əlaqə</h2><p>Sualınız, təklifiniz və ya təqdimat istəyiniz varsa, bizə yazın — qısa müddətdə cavab veririk.</p></div>
