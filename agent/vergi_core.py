@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.37'
+VERSIYA = '1.9.38'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1988,8 +1988,13 @@ class Icraci:
                              'mesaj': f'ƏDV depozit çıxarışı oxundu — {len(L)} əməliyyat'})
 
     def _edv_evez(self, t, p, v):
-        a, b = p.get('a'), p.get('b')
-        N = v.edv_evez(a, b, ir=lambda m: self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': m}))
+        a, b = p.get('a'), p.get('b'); ir = lambda m: self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': m})
+        # 1) gələn qaimələr — FACTS-a yazılmaq üçün saxlanır
+        ir(f'Gələn qaimələr oxunur: {a} — {b}')
+        Q = v.gelen_qaimeler(a, b, irəli=lambda k: ir(f'Gələn qaimələr oxunur… {k}'))
+        self.f.bitmis_yaz(t['magaza_id'], t.get('voen'), 'gelen_qaimeler', {'a': a, 'b': b}, {'qaimeler': Q, 'say': len(Q), 'voen': t.get('voen'), 'a': a, 'b': b, 'istiqamet': 'gelen', 'tam': bool(getattr(v, 'son_tam', False))}, f'{len(Q)} gələn qaimə oxundu')
+        # 2) bəyannamələrin əvəzləşmə əlavələri
+        N = v.edv_evez(a, b, ir=ir)
         try:   # eyni dövrün ƏDV depozit çıxarışı da (qarşı tərəfin depozitinə köçürmələr)
             self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'ƏDV depozit çıxarışı oxunur: {a} — {b}'})
             L = v.depozit_cixaris(a, b, dayan=lambda: self.f.status_al(t['id']) == 'legv')

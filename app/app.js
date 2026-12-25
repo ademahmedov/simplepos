@@ -3761,6 +3761,10 @@ async function pageEvezYox(params) {
   const il = +today().slice(0, 4), a = params.get('a') || `${il - 2}-01-01`, b = params.get('b') || today(), f = params.has('f') ? params.get('f') : 'qalan', w = canWrite();
   shell('evezyox', 'Əvəzləşmə yoxlaması', '', dovrHtml(a, b) + (w ? `<button class="btn primary" id="eyal">${ico('down')}Bəyannamələri al</button>` : '') + `<button class="btn" id="eyx">${ico('down')}Excel</button>`);
   dovrBagla($('.topbar .tools'), (x, y) => { location.hash = '#/evezyox?' + new URLSearchParams({ a: x || a, b: y || b, f }); });
+  if (w) {   // köməkçinin gətirdiyi gələn qaimələr hələ yazılmayıbsa — əvvəl onları FACTS-a yaz
+    const QT = await q(sb.from('vergi_tapsiriqlar').select('id,netice').eq('magaza_id', S.magaza.id).eq('nov', 'gelen_qaimeler').eq('status', 'bitdi').eq('idxal', false).order('id')).catch(() => []);
+    for (const t of QT) { try { if ((t.netice || {}).say > 0) await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice), undefined, t.netice); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; } catch (er) { fail(er); break; } }
+  }
   const [TT, qm, K] = await Promise.all([q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,netice').eq('magaza_id', S.magaza.id).eq('nov', 'edv_evez').order('id', { ascending: false }).limit(2)).catch(() => []),
     all(() => sb.from('v_qaimeler').select('id,tarix,seriya,nomre,voen,kontragent,edv,status').eq('istiqamet', 'gelen').gte('tarix', a).lte('tarix', b).order('tarix').order('id')).then(aktivQ),
     (edvKabinet('0000-00-00', '0000-00-00'), S.cache.edvKab)]);
