@@ -4333,7 +4333,7 @@ function maasAy(x, ay) { const T = (Array.isArray(x.maas_tarixce) ? x.maas_tarix
 function emekGun(x, ay, sonT, basT) {
   const son = ayinSonu(ay); let a = x.ise_qebul && x.ise_qebul > ay ? x.ise_qebul : ay; if (basT && basT > a) a = basT; let b = x.cixis && x.cixis < son ? x.cixis : son;
   if (sonT && sonT >= ay && sonT < b) b = sonT;
-  const cem = isGunleri(ay, son), is = a > b ? 0 : isGunleri(a, b);
+  const cem = isGunleri(ay, son), is = a > b ? 0 : Math.max(0, isGunleri(a, b) - (x.id != null ? eoXaric(x.id, a, b) : 0));
   const mA = maasAy(x, ay);
   return { is, cem, tam: is >= cem, maas: cem ? r2(mA * Math.min(is, cem) / cem) : mA, aylik: mA };
 }
@@ -4341,8 +4341,7 @@ const sT0 = d => d;
 // hesablanmamış ay üçün əmək haqqı sətirləri: işçilərin giriş/çıxış tarixi və maaş tarixçəsinə görə (Əmək haqqı səhifəsindəki "Hesabla" ilə eyni)
 function emekAyAvto(isc, f) {
   const son = ayinSonu(f), il = +f.slice(0, 4);
-  return isc.filter(x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= f)).map(x => { const R = emekHesabla(emekGun(x, f).maas, il, x.esas_is);
-    return { ay: f, emekdas_id: x.id, hesablanan: emekGun(x, f).maas, gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v, avto: true }; });
+  return isc.filter(x => (!x.ise_qebul || x.ise_qebul <= son) && (!x.cixis || x.cixis >= f)).map(x => ({ ...emekSetir(x, f, '', '', il), avto: true }));
 }
 // hesablanmış aylar + qalan aylar (ilk işə qəbuldan "son" ayınadək) avtomatik
 function emekHamisi(eh, isc, son) {
@@ -4354,6 +4353,12 @@ function emekHamisi(eh, isc, son) {
 }
 function emekHesabla(g, il, esas) {
   g = num(g); const R = {};
+  // dövlət və neft-qaz sektoru (Ayarlar: emek_sektor = 'dovlet'): gəlir vergisi 14% (əsas iş yerində 200 ₼ güzəştlə) / 350 + 25%, DSMF 3% + 22%, tibbi 2% (8000-dək) + 0,5%
+  if ((S.cache.ayar || {}).emek_sektor === 'dovlet') {
+    R.gv = g <= 2500 ? 0.14 * Math.max(0, g - (esas ? 200 : 0)) : 350 + 0.25 * (g - 2500); R.dsmf_i = 0.03 * g; R.dsmf_v = 0.22 * g; R.iss_i = 0.005 * g; R.iss_v = 0.005 * g;
+    R.tib_i = g <= 8000 ? 0.02 * g : 160 + 0.005 * (g - 8000); R.tib_v = R.tib_i;
+    Object.keys(R).forEach(k => { R[k] = r2(R[k]); });
+    R.net = r2(g - R.gv - R.dsmf_i - R.iss_i - R.tib_i); R.xerc = r2(g + R.dsmf_v + R.iss_v + R.tib_v); return R; }
   if (il < 2026) R.gv = g <= 8000 ? 0 : 0.14 * (g - 8000);
   else { const [p, b1, b2] = il === 2026 ? [0.03, 75, 625] : il === 2027 ? [0.05, 125, 675] : [0.07, 175, 725];
     R.gv = g <= 2500 ? p * Math.max(0, g - (esas ? 200 : 0)) : g <= 8000 ? b1 + 0.10 * (g - 2500) : b2 + 0.14 * (g - 8000); }
@@ -4595,7 +4600,7 @@ async function pageEmekOdenis(params) {
     let eh = bT || sT ? [] : await all(() => sb.from('emek_haqqi').select('*').eq('ay', a).order('id'));
     if (eh.length) saxli = true;
     if (!eh.length) {
-      eh = isci.filter(x => (!x.ise_qebul || x.ise_qebul <= (sT || son)) && (!x.cixis || x.cixis >= (bT || a))).map(x => { const R = emekHesabla(emekGun(x, a, sT, bT).maas, ilA, x.esas_is); return { emekdas_id: x.id, hesablanan: emekGun(x, a, sT, bT).maas, gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
+      eh = isci.filter(x => (!x.ise_qebul || x.ise_qebul <= (sT || son)) && (!x.cixis || x.cixis >= (bT || a))).map(x => { const { ay: _a, ...o } = emekSetir(x, a, sT, bT, ilA); void _a; return o; });
       if (eh.length) avto = true;
     }
     eh.forEach(r => { const o = NET.get(r.emekdas_id) || { id: r.emekdas_id, h: 0, t: 0, od: true }; o.h += num(r.hesablanan); o.t += num(r.gelir_vergisi) + num(r.dsmf_isci) + num(r.issizlik_isci) + num(r.tibbi_isci); o.od = o.od && !!r.odenilib; NET.set(r.emekdas_id, o); });
@@ -4657,9 +4662,9 @@ function vergiMuddetleri(A, isciSay) {
 const sadeMi = A => A.vergi_rejimi === 'Sadələşdirilmiş vergi';
 const sadeDerece = A => { const v = num(String(A.sade_derece || '').replace(',', '.')); return v > 0 ? v : 2; };
 const edvRent = A => { const v = num(String(A.edv_rent || '').replace(',', '.')); return A.edv_rent == null || A.edv_rent === '' ? 8 : v; };
-const EMEK_TABLAR = [['ay', 'Aylıq hesablama'], ['isci', 'Əməkdaşlar']];
+const EMEK_TABLAR = [['ay', 'Aylıq hesablama'], ['ela', 'Əlavə ödənişlər'], ['isci', 'Əməkdaşlar']];
 async function pageEmek(params, nav) {
-  const tab = ['isci', 'sah', 'od'].includes(params.get('t')) ? params.get('t') : 'ay', w = canWrite();
+  const tab = ['isci', 'sah', 'od', 'ela'].includes(params.get('t')) ? params.get('t') : 'ay', w = canWrite(), A_ = await ayarlar();
   if (params.get('t') === 'sah') { location.replace('#/msatis'); return; }   // köhnə keçidlər
   if (params.get('t') === 'od') { location.replace('#/budce'); return; }
   const D_ = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '';
@@ -4669,10 +4674,12 @@ async function pageEmek(params, nav) {
   const ay = ayBasi(dA), tekAy = ayBasi(dB) === ay;
   const yazi = tab === 'isci' ? 'İnsan resursları' : dA === ay && dB === ayinSonu(ay) ? ayAdi(ay) : `${fd(dA)} – ${fd(dB)}`;
   shell(nav || (tab === 'isci' ? 'ir' : 'emek'), tab === 'isci' ? 'Əməkdaşlar' : 'Əmək haqqı', yazi, `<div class="seg" id="et">${EMEK_TABLAR.map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    ${dovrHtml(dA, dB)}${tab === 'ay' ? (w && tekAy ? `<button class="btn primary" id="ehes">Hesabla</button>` : '') : w ? `<label class="btn" style="cursor:pointer">${ico('down')}e-sosial Excel<input type="file" id="esx" accept=".xls,.xlsx" hidden></label><button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : ''}`);
-  dovrBagla($('.topbar .tools'), (a, b) => { if (a && b) location.hash = (tab === 'isci' ? '#/ir?' : '#/emek?') + new URLSearchParams(tab === 'isci' ? { a, b, s: params.get('s') || 'isl' } : { t: 'ay', a, b }); });
-  $$('#et button').forEach(b => b.onclick = () => { location.hash = b.dataset.t === 'isci' ? `#/ir?a=${dA}&b=${dB}` : `#/emek?t=ay&a=${ay}&b=${ayinSonu(ay)}`; });
+    ${dovrHtml(dA, dB)}${tab === 'ay' ? `<select class="in" id="esek" style="width:auto" ${w ? '' : 'disabled'}>${[['', 'Özəl qeyri-neft sektoru'], ['dovlet', 'Dövlət və neft-qaz sektoru']].map(([k, t]) => `<option value="${k}" ${(A_.emek_sektor || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` + (w && tekAy ? `<button class="btn primary" id="ehes">Hesabla</button>` : '') : tab === 'ela' ? '' : w ? `<label class="btn" style="cursor:pointer">${ico('down')}e-sosial Excel<input type="file" id="esx" accept=".xls,.xlsx" hidden></label><button class="btn primary" id="eyeni">${ico('plus')}Yeni əməkdaş</button>` : ''}`);
+  dovrBagla($('.topbar .tools'), (a, b) => { if (a && b) location.hash = (tab === 'isci' ? '#/ir?' : '#/emek?') + new URLSearchParams(tab === 'isci' ? { a, b, s: params.get('s') || 'isl' } : { t: tab === 'ela' ? 'ela' : 'ay', a, b }); });
+  $$('#et button').forEach(b => b.onclick = () => { location.hash = b.dataset.t === 'isci' ? `#/ir?a=${dA}&b=${dB}` : b.dataset.t === 'ela' ? `#/emek?t=ela&a=${dA}&b=${dB}` : `#/emek?t=ay&a=${ay}&b=${ayinSonu(ay)}`; });
+  if ($('#esek')) $('#esek').onchange = async e => { try { await ayarYaz(A_, 'emek_sektor', e.target.value); S.cache = {}; toast('Sektor dəyişdi. Ayların əmək haqqını yenidən hesablayın', 6000); refresh(); } catch (er) { fail(er); } };
   const isci = await all(() => sb.from('emekdaslar').select('*').order('ad'));
+  if (tab === 'ela') return pageEmekEla(isci, dA, dB);
   if (tab === 'isci') {
     if ($('#eyeni')) $('#eyeni').onclick = () => emekdasForm(null);
     if ($('#esx')) $('#esx').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) esosialIdxal(f, isci); };
@@ -4700,8 +4707,7 @@ async function pageEmek(params, nav) {
     const sT = dB < son ? dB : '', bT = dA > ay ? dA : '';
     if (rows.length && !await tesdiq('Bu ayın hesablaması yenidən aparılsın? Əl ilə dəyişdikləriniz də yenilənəcək.')) return;
     try {
-      const v = aktiv.map(x => { const G = emekGun(x, ay, sT, bT), R = emekHesabla(G.maas, il, x.esas_is);
-        return { emekdas_id: x.id, ay, hesablanan: G.maas, gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v }; });
+      const v = aktiv.map(x => emekSetir(x, ay, sT, bT, il));
       await q(sb.from('emek_haqqi').delete().eq('ay', ay));
       await q(sb.from('emek_haqqi').insert(v)); await ayarYaz(AY, sonK, sT); await ayarYaz(AY, basK, bT); S.cache.ayar = null; toast(sT || bT ? `Hesablandı: ${fd(dA)} – ${fd(dB)}` : 'Hesablandı (tam ay)'); refresh();
     } catch (er) { fail(er); }
@@ -9048,6 +9054,74 @@ async function nagdAylar(L, A) { const lim = nagdLimit(A), M = new Map();
 async function nagdLimitYoxla(v) {
   const A = await ayarlar(), L = await KODB.hamisi(), X = (await nagdAylar(L, A)).find(z => z.ay === String(v.t).slice(0, 7));
   if (X) toast(`${ayAdi(X.ay + '-01')} ayında vergi ödəyicilərinə nağd ödənişlər ${fmt(X.m, 2)} ₼ oldu — aylıq ${fmt(X.lim, 0)} ₼ həddini keçir`, 8000);
+}
+/* ---------- Əmək haqqı: əlavə ödənişlər (məzuniyyət, xəstəlik vərəqəsi, işdən çıxma kompensasiyası) ----------
+   Ayarlarda (eo:<id>): { emekdas_id, nov, a, b (dövr), gun, faiz, ay (hesablama ayı YYYY-MM), m }.
+   Orta əmək haqqı (ƏM 177): son 12 ayın hesablanmış əmək haqqı / 12 / 30,4 — bir təqvim günü üçün.
+   Məzuniyyət və xəstəlik günləri ayın iş günlərindən çıxılır; xəstəlik müavinəti gəlir vergisi və sosial sığortaya cəlb edilmir. */
+const EO_NOV = { mezuniyyet: 'Məzuniyyət', xestelik: 'Xəstəlik vərəqəsi', kompensasiya: 'İstifadə olunmamış məzuniyyətə görə kompensasiya', azad: 'İşdən azad olunma müavinəti' };
+const EODB = jDB('eo');
+function eoHamisi() { const A = S.cache.ayar || {}; if (eoHamisi.A === A) return eoHamisi.L; eoHamisi.A = A;
+  return (eoHamisi.L = Object.keys(A).filter(k => k.startsWith('eo:')).map(k => { try { return { ...JSON.parse(A[k]), id: k.slice(3) }; } catch (_) { return null; } }).filter(Boolean)); }
+function eoXaric(id, a, b) {
+  return eoHamisi().filter(x => x.emekdas_id === id && ['mezuniyyet', 'xestelik'].includes(x.nov) && x.a && x.b && x.a <= b && x.b >= a)
+    .reduce((t, x) => t + isGunleri(x.a > a ? x.a : a, x.b < b ? x.b : b), 0);
+}
+function eoAy(id, ay) { const k = String(ay).slice(0, 7), R = { v: 0, z: 0 };
+  eoHamisi().filter(x => x.emekdas_id === id && x.ay === k).forEach(x => { if (x.nov === 'xestelik') R.z = r2(R.z + num(x.m)); else R.v = r2(R.v + num(x.m)); });
+  return R; }
+function emekSetir(x, ay, sT, bT, il) {
+  const G = emekGun(x, ay, sT, bT), E = eoAy(x.id, ay), R = emekHesabla(r2(G.maas + E.v), il, x.esas_is);
+  return { emekdas_id: x.id, ay, hesablanan: r2(G.maas + E.v + E.z), gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v };
+}
+async function eoOrta(x, bas) {
+  const L = [], f0 = ayBasi(bas);
+  for (let i = 1; i <= 12; i++) { const d = new Date(f0 + 'T00:00:00'); d.setMonth(d.getMonth() - i); const f = iso(d).slice(0, 8) + '01';
+    if (x.ise_qebul && ayinSonu(f) < x.ise_qebul) break; L.push(f); }
+  if (!L.length) return r2(maasAy(x, bas) / 30.4);
+  const eh = await all(() => sb.from('emek_haqqi').select('ay,hesablanan').eq('emekdas_id', x.id).gte('ay', L[L.length - 1]).lte('ay', L[0]).order('id')).catch(() => []);
+  const M = new Map(eh.map(r => [String(r.ay).slice(0, 7), num(r.hesablanan)]));
+  const cem = L.reduce((t, f) => t + (M.has(f.slice(0, 7)) ? M.get(f.slice(0, 7)) : emekGun(x, f).maas), 0);
+  return r2(cem / L.length / 30.4);
+}
+async function pageEmekEla(isci, dA, dB) {
+  const w = canWrite(), L = eoHamisi().filter(x => (x.a || x.ay + '-01') <= dB && (x.b || ayinSonu(x.ay + '-01')) >= dA).sort((p, q_) => (p.a || p.ay) < (q_.a || q_.ay) ? -1 : 1);
+  const ad = id => (isci.find(z => z.id === id) || {}).ad || '—';
+  $('#page').innerHTML = `${w ? `<div style="margin-bottom:12px"><button class="btn primary" id="eoy">${ico('plus')}Yeni əlavə ödəniş</button></div>` : ''}${L.length ? `<div class="tbl-wrap"><table class="t" id="eot"><thead><tr><th>Əməkdaş</th><th>Növ</th><th>Dövr</th><th class="n">Gün</th><th>Hesablama ayı</th><th class="n">Məbləğ</th></tr></thead>
+    <tbody>${L.map(x => `<tr data-eo="${esc(x.id)}" style="cursor:pointer"><td>${esc(ad(x.emekdas_id))}</td><td>${EO_NOV[x.nov] || x.nov}</td><td class="nw">${x.a ? `${fd(x.a)} – ${fd(x.b)}` : ''}</td><td class="n">${x.gun || ''}</td><td class="nw">${ayAdi(x.ay + '-01')}</td><td class="n">${fmt(num(x.m), 2)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="5">${L.length}</td><td class="n">${fmt(L.reduce((t, x) => t + num(x.m), 0), 2)}</td></tr></tfoot></table></div>` : '<div class="card empty">Bu dövrdə əlavə ödəniş yoxdur</div>'}`;
+  if (w) $('#eoy').onclick = () => eoForm(null, isci);
+  $$('#eot tbody tr').forEach(tr => tr.onclick = () => eoForm(L.find(x => x.id === tr.dataset.eo), isci));
+}
+function eoForm(x, isci) {
+  const w = canWrite(), akt = isci.filter(z => !z.cixis || z.cixis >= ayBasi(today()) || (x && z.id === x.emekdas_id));
+  const m = modal(x ? EO_NOV[x.nov] : 'Əlavə ödəniş', `<form id="eof"><div class="row2"><div class="field"><label class="f">Əməkdaş</label><select class="in" name="e">${akt.map(z => `<option value="${z.id}" ${x && x.emekdas_id === z.id ? 'selected' : ''}>${esc(z.ad)}</option>`).join('')}</select></div>
+      <div class="field"><label class="f">Növ</label><select class="in" name="nov">${Object.entries(EO_NOV).map(([k, t]) => `<option value="${k}" ${x && x.nov === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
+    <div class="row2" id="eodv"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${x ? x.a || '' : ''}"></div><div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${x ? x.b || '' : ''}"></div></div>
+    <div class="row3"><div class="field"><label class="f" id="eogl">Gün</label><input class="in" name="gun" value="${x ? esc(String(x.gun || '')) : ''}" inputmode="decimal"></div>
+      <div class="field" id="eofz"><label class="f">Faiz</label><input class="in" name="faiz" value="${x ? esc(String(x.faiz || 100)) : '100'}" inputmode="decimal"></div>
+      <div class="field"><label class="f">Hesablama ayı</label><input class="in" type="month" name="ay" value="${x ? x.ay : today().slice(0, 7)}" required></div></div>
+    <div class="row2"><div class="field"><label class="f">Orta gündəlik əmək haqqı</label><input class="in" name="orta" value="${x ? esc(String(x.orta || '')) : ''}" inputmode="decimal"></div>
+      <div class="field"><label class="f">Məbləğ, ₼</label><input class="in" name="m" value="${x ? esc(String(x.m)) : ''}" required inputmode="decimal"></div></div></form>`,
+    `${x && w ? '<button class="btn danger" id="eosil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="eook">Yadda saxla</button>' : ''}`);
+  const f = $('#eof', m), n_ = v => num(String(v).replace(/\s/g, '').replace(',', '.'));
+  const hesabla = () => { const nv = f.nov.value, o = n_(f.orta.value), g = n_(f.gun.value), fz = n_(f.faiz.value) || 100;
+    if (o > 0 && g > 0) f.m.value = String(r2(nv === 'azad' ? o * 30.4 * g : o * g * (nv === 'xestelik' ? fz / 100 : 1))); };
+  const gor = () => { const nv = f.nov.value, dv = ['mezuniyyet', 'xestelik'].includes(nv);
+    $('#eodv', m).style.display = dv ? '' : 'none'; $('#eofz', m).style.display = nv === 'xestelik' ? '' : 'none'; $('#eogl', m).textContent = nv === 'azad' ? 'Ay sayı' : dv ? 'Təqvim günü' : 'Gün'; };
+  const orta = async () => { const z = isci.find(e => e.id === +f.e.value); if (!z) return; f.orta.value = String(await eoOrta(z, f.a.value || (f.ay.value ? f.ay.value + '-01' : today()))); hesabla(); };
+  const gunH = () => { if (f.a.value && f.b.value && f.b.value >= f.a.value) { f.gun.value = String(Math.round((new Date(f.b.value) - new Date(f.a.value)) / 864e5) + 1); if (!x) f.ay.value = f.a.value.slice(0, 7); } hesabla(); };
+  gor(); if (!x) orta();
+  if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
+  f.nov.onchange = () => { gor(); if (f.nov.value === 'azad' && !f.gun.value) f.gun.value = '1'; hesabla(); }; f.e.onchange = orta; f.a.onchange = () => { gunH(); orta(); }; f.b.onchange = gunH;
+  [f.gun, f.faiz, f.orta].forEach(i => i.oninput = hesabla);
+  if ($('#eosil', m)) $('#eosil', m).onclick = async () => { if (!await tesdiq('Əlavə ödəniş silinsin?')) return; try { await EODB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  $('#eook', m).onclick = async () => { if (!f.reportValidity()) return; const nv = f.nov.value, dv = ['mezuniyyet', 'xestelik'].includes(nv), mb = r2(n_(f.m.value));
+    if (dv && (!f.a.value || !f.b.value || f.b.value < f.a.value)) return toast('Dövrü yazın'); if (!(mb > 0)) return toast('Məbləği yazın');
+    const v = { emekdas_id: +f.e.value, nov: nv, ...(dv ? { a: f.a.value, b: f.b.value } : {}), gun: n_(f.gun.value) || '', ...(nv === 'xestelik' ? { faiz: n_(f.faiz.value) || 100 } : {}), ay: f.ay.value, orta: r2(n_(f.orta.value)), m: mb };
+    try { await EODB.yaz(x ? x.id : 'o' + Date.now().toString(36), v); closeModal();
+      const var_ = await q(sb.from('emek_haqqi').select('id').eq('ay', v.ay + '-01').limit(1)).catch(() => []);
+      toast(var_.length ? `Yadda saxlanıldı. ${ayAdi(v.ay + '-01')} ayının əmək haqqını yenidən hesablayın` : 'Yadda saxlanıldı', 6000); refresh(); } catch (er) { fail(er); } };
 }
 /* ---------- Mühasibat uçotu: hesablar planı, avtomatik müxabirləşmələr, dövriyyə-saldo, balans, mənfəət və zərər ----------
    Yazılışlar ayrıca saxlanmır — proqramdakı sənədlərdən (qaimələr, ödənişlər, bank, əmək haqqı, gömrük, aylıq satış,
