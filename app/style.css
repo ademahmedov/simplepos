@@ -1896,3 +1896,38 @@ html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-ust{displa
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-ust>select.in{height:36px!important;min-height:36px!important;box-sizing:border-box;padding:0 10px!important;font-size:13.5px!important;border-radius:9px!important;width:auto!important}
 }
 @media screen and (max-width:640px){html:not([data-tema="klassik"]) body:has(.shell) .grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}}
+
+/* telefon görünüşü: tablar bir sətirdə, kompakt xülasə kartları, Azərbaycan formatında tarix, alt menyu zolağı */
+.tx-az{position:relative;display:block;min-width:0}
+.tx-az:has(>input[style*="width"]),.topbar .tx-az,.dovr .tx-az,.dovr-sec .tx-az{display:inline-block;vertical-align:middle}
+.tx-az>input{color:transparent!important;-webkit-text-fill-color:transparent!important}
+.tx-az>b{position:absolute;left:11px;right:8px;top:50%;transform:translateY(-50%);pointer-events:none;font-weight:400;font-size:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tm-ink,#11132a)}
+.tx-az>b.bos{color:var(--tm-muted,#8a8fa8)}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .tx-az>b{left:7px;font-size:13.5px}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .tx-az>input{height:36px!important;min-height:36px!important;box-sizing:border-box;font-size:13.5px!important;border-radius:9px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .tx-az>input{height:32px!important;min-height:32px!important}
+@media screen and (max-width:760px){
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools{gap:8px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .seg{flex:1 1 100%;max-width:100%;overflow-x:auto;scrollbar-width:none}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .seg::-webkit-scrollbar{display:none}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .seg button{flex:1 0 auto;white-space:nowrap;padding:0 10px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn{flex:1 1 auto;justify-content:center}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-ust{flex:1 1 100%}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec{flex:1 1 auto;flex-wrap:nowrap!important;height:36px}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .tx-az:has(>input[type=month]),html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec>input[type=month]{display:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .tx-az,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec input[type=date]{width:auto;flex:1 1 0;min-width:0}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .tx-az>input{width:100%!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-ust>select.in{flex:0 0 auto}
+html:not([data-tema="klassik"]) body:has(.shell) .grid.kpis{gap:8px!important;margin-bottom:14px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .card.kpi{padding:11px 12px!important;border-radius:10px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .kpi .lbl{font-size:11.5px!important;line-height:1.3}
+html:not([data-tema="klassik"]) body:has(.shell) .kpi .val{font-size:16.5px!important;margin-top:4px;white-space:nowrap}
+html:not([data-tema="klassik"]) body:has(.shell) .kpi .cmp{font-size:11px!important;margin-top:2px}
+html:not([data-tema="klassik"]) body:has(.shell) .dovr{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none}
+html:not([data-tema="klassik"]) body:has(.shell) .dovr>*{flex:0 0 auto}
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav{background:var(--tb-bar,#fff)!important;border-top:1px solid rgba(17,19,42,.08)!important;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom))!important;pointer-events:auto}
+html[data-tema="gece"] body:has(.shell) .bottom-nav{--tb-bar:#0b0d24;border-top-color:rgba(255,255,255,.08)!important}
+html[data-tema="suse"] body:has(.shell) .bottom-nav{--tb-bar:rgba(27,17,69,.96);border-top-color:rgba(255,255,255,.14)!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a{background:transparent!important;box-shadow:none!important;color:#4f46e5!important;padding:6px 22px!important;font-size:14px!important;border-radius:10px!important}
+html[data-tema="gece"] body:has(.shell) .bottom-nav a,html[data-tema="suse"] body:has(.shell) .bottom-nav a{color:#c7cbff!important}
+}

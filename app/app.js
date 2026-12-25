@@ -65,6 +65,17 @@ function fmt(v, dec) {
 }
 const man = v => fmt(v) + ' ₼';
 function fd(d) { if (!d) return ''; const [y, m, x] = String(d).slice(0, 10).split('-'); return `${x}.${m}.${y}`; }
+/* telefonda tarix və ay sahələrini cihaz öz dilində göstərir (məs. "1 Oca 2026"): üstündə Azərbaycan formatında yazı göstərilir */
+function tarixAzQur() {
+  if (!window.matchMedia || !matchMedia('(pointer:coarse)').matches) return;
+  document.querySelectorAll('input[type=date]:not([data-az]),input[type=month]:not([data-az])').forEach(i => {
+    i.dataset.az = '1'; const w = document.createElement('span'); w.className = 'tx-az'; i.parentNode.insertBefore(w, i); w.appendChild(i);
+    const b = document.createElement('b'); b.setAttribute('aria-hidden', 'true'); w.appendChild(b);
+    const y = () => { const v = i.value; b.textContent = !v ? (i.type === 'month' ? 'Ay' : 'gg.aa.iiii') : i.type === 'month' ? ayAdi(v + '-01') : fd(v); b.classList.toggle('bos', !v); };
+    y(); i.addEventListener('input', y); i.addEventListener('change', y); i.addEventListener('blur', y);
+  });
+}
+if (typeof MutationObserver !== 'undefined') setTimeout(() => { let t = 0; new MutationObserver(() => { if (!t) t = requestAnimationFrame(() => { t = 0; tarixAzQur(); }); }).observe(document.body, { childList: true, subtree: true }); tarixAzQur(); }, 0);
 function today() { const d = new Date(); return iso(d); }
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function ayAdi(d) { const [y, m] = String(d).split('-'); return `${AYLAR[+m - 1]} ${y}`; }
@@ -7548,7 +7559,7 @@ function odenisIdxal() {
 async function pageOdenis(params) {
   await odSinx();
   const tab = params.get('t') || 'qaime', w = canWrite(), D = dovrPanel(params, '#/odenis');
-  shell(tab === 'gozl' ? 'gozl' : 'odenis', 'Ödənişlər', '', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${tab !== 'gozl' ? D.ust : ''}${w ? `<button class="btn primary" id="evyuk">${ico('up')}Import</button>` : ''}`);
+  shell(tab === 'gozl' ? 'gozl' : 'odenis', 'Ödənişlər', '', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${tab !== 'gozl' ? D.ust : ''}${w ? `<button class="btn primary" id="evyuk">${ico('up')}Import</button>` : ''}`);
   if ($('#evyuk')) $('#evyuk').onclick = () => odenisIdxal();
   $$('#ot button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); p.set('t', b.dataset.t); location.hash = '#/odenis?' + p; });
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
@@ -7647,7 +7658,7 @@ async function pageOdenis(params) {
     const texniki = r => num(r.mebleg) < 1 && /^(\[keçmiş dövr\]|Əvəzləşmə faylına görə tam)/.test(r.qeyd || '');
     const rows = rows0.filter(r => !texniki(r)), gizliT = rows0.length - rows.length;
     const sum = (l, k) => l.reduce((a, r) => a + num(r[k]), 0);
-    $('.topbar .sub').textContent = `${rows.length} ödəniş · ödənilən ${man(sum(rows.filter(r => r.istiqamet === 'gelen'), 'mebleg'))} · alınan ${man(sum(rows.filter(r => r.istiqamet === 'geden'), 'mebleg'))}`;
+    $('.topbar .sub').textContent = `${fd(D.a)} – ${fd(D.b)}`;
     $('#page').innerHTML = `${gizliT ? `<p class="muted" style="font-size:12.5px;margin:0 0 8px">${gizliT} texniki qəpik düzəlişi (${fmt(sum(rows0.filter(texniki), 'mebleg'), 2)} ₼) siyahıda göstərilmir.</p>` : ''}${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Qaimə</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th></tr></thead>
       <tbody>${rows.map(r => `<tr><td>${fd(r.tarix)}</td><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-red' : 'b-green'}">${r.istiqamet === 'gelen' ? 'Ödənilib' : 'Alınıb'}</span></td><td>${esc(qisaAd(r.kontragent))}</td><td class="muted">${esc(r.voen || '')}</td><td>${esc(qaimeNo(r))}</td>
         <td class="n"><b>${fmt(r.mebleg, 2)}</b></td><td class="n">${fmt(r.edv, 2)}</td><td>${esc(hAd(r.hesab_id))}</td><td>${esc(r.qeyd || '')}</td></tr>`).join('')}</tbody>
