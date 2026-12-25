@@ -6678,13 +6678,13 @@ async function pageMuqRed(id, params) {
 }
 
 // Saytı telefonda / kompüterdə ayrıca proqram kimi quraşdırmaq (PWA)
-const quraşdırılıb = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const quraşdırılıb = () => /FACTSApp/.test(navigator.userAgent) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 async function proqramQur() {
   const ad = BREND_AD;
   if (window.QURASDIR) { const e = window.QURASDIR; window.QURASDIR = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome === 'accepted') toast(ad + ' quraşdırıldı — ikonu iş masasında / ekranda tapın', 5000); return; }
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const addim = ios ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Safari</b>-də açın (Chrome-da yox).</li><li>Aşağıdakı <b>Paylaş</b> düyməsinə basın (kvadrat və yuxarı ox ⬆️).</li><li>Siyahıdan <b>“Ana ekrana əlavə et”</b> (Add to Home Screen) seçin.</li><li><b>Əlavə et</b>ə basın — ekranda ${ad} ikonu çıxacaq.</li></ol>`
-    : android ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Chrome</b>-da açın.</li><li>Yuxarı sağdakı <b>⋮</b> menyusuna basın.</li><li><b>“Proqramı quraşdır”</b> və ya <b>“Ana ekrana əlavə et”</b> seçin.</li></ol>`
+    : android ? `<p><a class="btn primary" href="https://github.com/ademahmedov/simplepos/releases/download/android/FACTS.apk">${ico('down')}Android tətbiqini endir (APK)</a></p><p class="muted" style="margin:0">Faylı açın, telefon soruşsa bu mənbədən quraşdırmaya icazə verin. Və ya:</p><ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Chrome</b>-da açın.</li><li>Yuxarı sağdakı <b>⋮</b> menyusuna basın.</li><li><b>“Proqramı quraşdır”</b> və ya <b>“Ana ekrana əlavə et”</b> seçin.</li></ol>`
     : `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Google Chrome</b> və ya <b>Microsoft Edge</b>-də açın.</li><li>Ünvan sətrinin sağındakı <b>quraşdırma ikonuna</b> (⊕ və ya monitor) basın — yoxdursa, <b>⋮ → Yayımla, saxla və paylaş → Səhifəni proqram kimi quraşdır</b>.</li><li>${ad} ayrıca pəncərədə açılacaq, iş masasında və Başlat menyusunda ikonu olacaq.</li></ol>`;
   modal(`${ad} — proqram kimi quraşdırın`, `<p style="margin-top:0">Quraşdırandan sonra ${ad} ayrıca ikonla, öz pəncərəsində açılır. Yeniləmələr özü gəlir — yenidən yükləmək lazım deyil.</p>${addim}`, '<button class="btn primary" data-close>Aydındır</button>');
 }

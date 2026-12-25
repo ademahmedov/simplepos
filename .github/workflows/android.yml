@@ -1,0 +1,53 @@
+name: FACTS Android (APK)
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: İmza açarı
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS_S: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/facts.jks"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS_S" ]; then
+            echo "$KS_B64" | base64 -d > "$KS"; P="$KS_PASS_S"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD yoxdur — müvəqqəti açarla imzalanır"
+            P=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$KS" -storepass "$P" -keypass "$P" -alias facts -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FACTS"
+          fi
+          echo "::add-mask::$P"
+          echo "KS_FILE=$KS" >> "$GITHUB_ENV"
+          echo "KS_PASS=$P" >> "$GITHUB_ENV"
+      - name: Yığ
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          gradle -p android assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk FACTS.apk
+          ls -l FACTS.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FACTS-apk
+          path: FACTS.apk
+      - name: Releases-ə yüklə
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android >/dev/null 2>&1 || gh release create android --title "FACTS Android tətbiqi" --notes "Android telefon üçün FACTS tətbiqi. FACTS.apk faylını endirib quraşdırın." --latest
+          gh release upload android FACTS.apk --clobber
