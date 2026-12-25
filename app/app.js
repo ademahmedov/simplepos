@@ -9890,7 +9890,7 @@ function mkYazilis(be, bh, kurF, hk, y, b) {
 async function pageMezenne() {
   const w = canWrite(), [L, bh] = await Promise.all([MKDB.hamisi(), bankHesablari()]);
   const V = [...new Set(['USD', 'EUR', ...bh.map(h => String(h.valyuta || 'AZN').toUpperCase()).filter(v => v !== 'AZN')])];
-  shell('mezenne', 'Valyuta məzənnələri', '', w ? `<button class="btn primary" id="mky">${ico('plus')}Yeni</button>` : '');
+  shell('mezenne', 'Valyuta məzənnələri', '', w ? `<button class="btn" id="mkamb">${ico('down')}Mərkəzi Bankdan yüklə</button><button class="btn primary" id="mky">${ico('plus')}Yeni</button>` : '');
   const R = L.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.id)).sort((p_, q_) => p_.id < q_.id ? 1 : -1);
   $('#page').innerHTML = R.length ? `<div class="tbl-wrap" style="max-width:640px"><table class="t" id="mkt"><thead><tr><th>Tarix</th>${V.map(v => `<th class="n">${v}</th>`).join('')}</tr></thead>
     <tbody>${R.map(x => `<tr data-mk="${x.id}" style="cursor:pointer"><td class="nw">${fd(x.id)}</td>${V.map(v => `<td class="n">${num(x[v]) ? fmt(num(x[v]), 4) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Məzənnə daxil edilməyib</div>';
@@ -9904,6 +9904,41 @@ async function pageMezenne() {
       try { await MKDB.yaz(t, o); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } }; };
   $$('#mkt tbody tr').forEach(tr => tr.onclick = () => form(R.find(x => x.id === tr.dataset.mk)));
   if (w) $('#mky').onclick = () => form(null);
+  if (w) $('#mkamb').onclick = () => mkAmb(V, R);
+}
+/* AMB-nin rəsmi məzənnələri (cbar.az XML) — brauzer birbaşa oxuya bilmədiyi üçün Supabase funksiyası cbar-mezenne vasitəsilə */
+function mkAmb(V, R) {
+  const t0 = today(), m = modal('Mərkəzi Bankdan yüklə', `<form id="mbf"><div class="seg" id="mbrj" style="margin-bottom:12px"><button type="button" data-r="g" class="on">Bir gün</button><button type="button" data-r="h">Hər gün</button><button type="button" data-r="s">Ay sonları</button></div>
+    <div class="row2"><div class="field"><label class="f" id="mbal">Tarix</label><input class="in" type="date" name="a" value="${t0}" required></div><div class="field" id="mbbf" style="visibility:hidden"><label class="f">Tarixədək</label><input class="in" type="date" name="b" value="${t0}"></div></div></form>`,
+    `<button class="btn" data-close>Bağla</button><button class="btn primary" id="mbok">Yüklə</button>`);
+  const f = $('#mbf', m); let rj = 'g';
+  $$('#mbrj button', m).forEach(b => b.onclick = () => { rj = b.dataset.r; $$('#mbrj button', m).forEach(z => z.classList.toggle('on', z === b));
+    $('#mbbf', m).style.visibility = rj === 'g' ? 'hidden' : ''; $('#mbal', m).textContent = rj === 'g' ? 'Tarix' : 'Tarixdən';
+    if (rj === 's' && f.a.value === t0) f.a.value = t0.slice(0, 5) + '01-01'; });
+  const geri = () => { const bt = $('#mbok', m); if (bt) { bt.disabled = false; bt.textContent = 'Yüklə'; } };
+  $('#mbok', m).onclick = async () => {
+    if (!f.reportValidity()) return; const a = f.a.value, b = rj === 'g' ? a : f.b.value || a; if (b < a) return toast('Tarix aralığı səhvdir');
+    const T = [];
+    if (rj === 'g') T.push(a);
+    else if (rj === 'h') for (let d = new Date(a + 'T00:00:00'); iso(d) <= b && T.length <= 400; d.setDate(d.getDate() + 1)) T.push(iso(d));
+    else for (let f_ = a.slice(0, 7) + '-01'; f_ <= b; f_ = ayArt(f_.slice(0, 7), 1) + '-01') { const s = ayinSonu(f_); if (s <= b && s <= t0) T.push(s); }
+    if (!T.length) return toast('Seçilmiş aralıqda tarix yoxdur'); if (T.length > 400) return toast('Ən çoxu 400 gün seçin');
+    const bt = $('#mbok', m); bt.disabled = true; bt.textContent = 'Yüklənir…'; const N = {}, Y = [];
+    try { for (const h of hisse(T, 60)) { const { data, error } = await sb.functions.invoke('cbar-mezenne', { body: { tarixler: h } }); if (error) throw error;
+        Object.assign(N, data.netice || {}); Y.push(...(data.tapilmadi || [])); } }
+    catch (er) { geri(); return fail(new Error('Mərkəzi Bankla əlaqə alınmadı')); }
+    const B = {}; R.forEach(x => { B[x.id] = x; }); const yaz = [], ust = [];
+    T.forEach(t => { const n = N[t]; if (!n) return; const o = {}; V.forEach(v => { if (n[v] > 0) o[v] = n[v]; }); if (!Object.keys(o).length) return;
+      const k = B[t], kv = k ? Object.fromEntries(V.filter(v => num(k[v]) > 0).map(v => [v, num(k[v])])) : {};
+      if (V.every(v => !o[v] || Math.abs(num(kv[v]) - o[v]) < 0.00005)) return;
+      (Object.keys(kv).some(v => o[v] && Math.abs(kv[v] - o[v]) >= 0.00005) ? ust : yaz).push([t, { ...kv, ...o }]); });
+    let L = yaz;
+    if (ust.length) { const c = await tesdiq(`${ust.length === 1 ? fd(ust[0][0]) + ' tarixi' : ust.length + ' tarix'} üçün yazılmış məzənnə Mərkəzi Bankınkından fərqlidir. Üstələnsin?`, { ok: 'Üstələ', legv: 'Köhnəni saxla', ucuncu: 'Ləğv et' });
+      if (c == null) return geri(); if (c) L = [...yaz, ...ust]; }
+    const bg = (await ayarlar()).bagli_tarix, Q = L.filter(([t]) => !(bg && t <= bg));
+    try { for (const [t, o] of Q) await MKDB.yaz(t, o); } catch (er) { geri(); return fail(er); }
+    closeModal();
+    toast([Q.length ? `${Q.length} tarix üçün məzənnə yazıldı` : 'Yeni məzənnə yoxdur', L.length > Q.length ? `${L.length - Q.length} tarix bağlı dövrdədir` : '', Y.length ? `${Y.length} tarix tapılmadı` : ''].filter(Boolean).join(' · '), 5000); refresh(); };
 }
 /* ---------- Məzuniyyət ehtiyatı ----------
    Ayarlarda mez_gun (illik məzuniyyət günü) yazılıbsa: hər ayın sonunda hesablanmış əmək haqqından (məzuniyyət ödənişi çıxılmaqla)
