@@ -740,6 +740,21 @@ function navBolmeler(active) {
 }
 // açıq şirkətə görə görünüş: mühasibat → Ledgera, dükan → SimplePOS; şirkət yoxdursa — hesabın növünə görə
 function brendSec() { brendQur(S.magaza ? (muhFirma() ? 'ledgera' : '') : (S.muhasibHesab || GIRIS_BREND ? 'ledgera' : '')); }
+/* telefonda başlıq düymələri çox olanda: əsas düymə görünür, qalanları "Daha çox" siyahısına yığılır */
+function tbDahaQur(active) {
+  const tb = $('.topbar'); if (!tb) return;
+  tb.classList.toggle('tb-menyu', active === 'menyu');
+  if (window.innerWidth > 760) return;
+  const T = $('.tools', tb); if (!T) return;
+  const L = [...T.children].filter(e => e.classList.contains('btn') && !e.classList.contains('primary') && e.style.display !== 'none' && !e.matches('[onclick^="history.back"],#qgeri,a[href^="#/"]'));
+  if (L.length < 3) return;
+  const d = document.createElement('div'); d.className = 'tb-daha';
+  d.innerHTML = `<button type="button" class="btn">${ico('grid')}Daha çox</button><div class="tb-daha-m" hidden></div>`;
+  T.appendChild(d); const m = d.lastChild; L.forEach(e => m.appendChild(e));
+  d.firstChild.onclick = ev => { ev.stopPropagation(); m.hidden = !m.hidden; };
+  m.addEventListener('click', () => { setTimeout(() => { m.hidden = true; }, 0); });
+}
+document.addEventListener('click', e => { document.querySelectorAll('.tb-daha-m:not([hidden])').forEach(m => { if (!m.parentNode.contains(e.target)) m.hidden = true; }); });
 function shell(active, title, sub, tools, body) {
   brendSec();
   const mbSec = (LG && S.magaza && !S.adminBaxir) || (S.coxFirma && !(S.magaza && muhFirma()));   // mühasibatda şirkət seçimi yuxarı paneldədir
@@ -768,6 +783,7 @@ function shell(active, title, sub, tools, body) {
   if ($('#fsec')) $('#fsec').onchange = e => firmaSec(+e.target.value);
   if ($('#mbfirma') && !LG) $('#mbfirma').onclick = () => { location.hash = '#/firmalar'; };
   if (LG) lgBagla();
+  tbDahaQur(active);
   const nv = $('.side nav');
   if (nv) { nv.scrollTop = navSt; const ac = $('a.active', nv);
     if (ac) { const r = ac.getBoundingClientRect(), q = nv.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) ac.scrollIntoView({ block: 'nearest' }); } }
