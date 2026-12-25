@@ -7095,6 +7095,12 @@ function rekvizitPdf(A) {
     <script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
   w.document.close();
 }
+// bağlanan dövrün mühasibat yazılışlarını saxla — sonradan proqram dəyişsə də bağlı dövrün rəqəmləri dəyişməsin
+async function ysSaxla(t) {
+  const Y = await defterQur(t), L = Y.filter(e => e.t <= t).map(({ t: t_, dt, kt, m, mz, mn, v }) => ({ t: t_, dt, kt, m, mz, mn, v }));
+  await q(sb.from('ayarlar').delete().like('acar', 'ys:%')); await q(sb.from('ayarlar').insert({ acar: 'ys:' + t, deyer: JSON.stringify(L) }));
+  return L.length;
+}
 async function ayarYaz(A, k, v) {
   if ((A[k] || '') === v) return;
   if (k in A) await q(sb.from('ayarlar').update({ deyer: v }).eq('acar', k)); else await q(sb.from('ayarlar').insert({ acar: k, deyer: v }));
@@ -8906,10 +8912,11 @@ function mhForm(x) {
   ciz(); f.nov.onchange = ciz; if (!w) $$('input,select', f).forEach(e => e.disabled = true);
   if (!w) return;
   $('#mhys', m).onclick = () => { S_.push({ ad: '', olcu: 'ədəd', m: '', d: '' }); ciz(); };
-  if ($('#mhsil', m)) $('#mhsil', m).onclick = async () => { if (!await tesdiq('Sənəd silinsin?')) return; try { await MHDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  if ($('#mhsil', m)) $('#mhsil', m).onclick = async () => { if (await bagliDovr(x.t) || !await tesdiq('Sənəd silinsin?')) return; try { await MHDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
   $('#mhok', m).onclick = async () => { if (!f.reportValidity()) return; const cx = f.nov.value === 'cixis';
     const s = S_.filter(z => String(z.ad || '').trim()).map(z => ({ ad: String(z.ad).trim(), olcu: String(z.olcu || '').trim(), m: num(String(z.m).replace(',', '.')), ...(cx ? {} : { d: r2(num(String(z.d).replace(',', '.'))) }) }));
     if (!s.length) return toast('Mal yazın'); const p = s.findIndex(z => !(z.m > 0)); if (p >= 0) return toast(`${sir(p + 1)} sətirdə miqdar düzgün deyil`);
+    if (await bagliDovr(f.t.value, x && x.t)) return;
     try { await MHDB.yaz(x ? x.id : 'm' + Date.now().toString(36), { t: f.t.value, nov: f.nov.value, sened: f.sened.value.trim(), kontragent: f.kontragent.value.trim(), menbe: x ? x.menbe || 'el' : 'el', voen: x ? x.voen || '' : '', s });
       closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } };
 }
@@ -8923,7 +8930,7 @@ async function mhImport() {
     <div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${today()}" required></div><div class="field"><label class="f">Sənəd</label><input class="in" name="sened" value="${esc(fl.name.replace(/\.[^.]+$/, ''))}"></div></div>
     <div class="muted">${s.length} mal · ${fmt(s.reduce((t, z) => t + z.d, 0), 2)} ₼</div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="mhiok">Yadda saxla</button>`);
   const f = $('#mhif', m);
-  $('#mhiok', m).onclick = async () => { if (!f.reportValidity()) return; const cx = f.nov.value === 'cixis';
+  $('#mhiok', m).onclick = async () => { if (!f.reportValidity() || await bagliDovr(f.t.value)) return; const cx = f.nov.value === 'cixis';
     try { await MHDB.yaz('i' + Date.now().toString(36), { t: f.t.value, nov: f.nov.value, sened: f.sened.value.trim(), menbe: 'import', s: cx ? s.map(({ d, ...z }) => (void d, z)) : s }); closeModal(); toast(`${s.length} mal yazıldı`); refresh(); } catch (er) { fail(er); } };
 }
 // e-taxes: dövrdəki gələn və göndərilən qaimələrin mal sətirləri (FACTS Köməkçi) — hər qaimə bir sənəd (mh:e<id>), təkrar gətiriləndə yenilənir
@@ -8965,6 +8972,9 @@ async function mhVergiIdxal(t) {
 /* ---------- Kassa: mədaxil və məxaric orderləri, kassa kitabı ----------
    Orderlər ayarlarda (ko:<id>): { t, nov: 'medaxil' | 'mexaric', no, sexs, esas, hesab, voen, m }. Uçot: mədaxil Dt 221 — Kt hesab, məxaric Dt hesab — Kt 221.
    Bankla kassa arasındakı köçürmələr, aylıq satış və POS bank çıxarışından avtomatik yazılır — orderdə seçilmir. */
+// bağlı dövr (Ayarlar → Dövrün bağlanması): o tarixədək sənəd yazmaq, dəyişmək, silmək olmaz
+async function bagliDovr(...T) { const A = await ayarlar(), b = A.bagli_tarix; const t = T.filter(Boolean).find(z => b && String(z).slice(0, 10) <= b);
+  if (t) { toast(`Dövr bağlıdır: ${fd(b)} tarixinədək olan sənədi dəyişmək olmaz`, 5000); return true; } return false; }
 const jDB = p => ({
   hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', p + ':%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: x.acar.slice(p.length + 1) }; } catch (_) { return null; } }).filter(Boolean),
   yaz: async (id, row) => { const v = { ...row }; delete v.id; const k = p + ':' + id, d = JSON.stringify(v); const u = await q(sb.from('ayarlar').update({ deyer: d }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: d })); S.cache.ayar = null; },
@@ -9023,8 +9033,8 @@ async function koForm(x, nov) {
   const f = $('#kof', m), vf = () => { $('#kovf', m).style.display = koKont(f.hesab.value) ? '' : 'none'; }; vf(); f.hesab.onchange = vf;
   f.sexs.onchange = () => { const k = KN.find(z => z.ad === f.sexs.value); if (k && !f.voen.value) f.voen.value = k.voen || ''; };
   if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
-  if ($('#kosil', m)) $('#kosil', m).onclick = async () => { if (!await tesdiq(`${koNo(x)} silinsin?`)) return; try { await KODB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
-  $('#kook', m).onclick = async () => { if (!f.reportValidity()) return; const mb = r2(num(f.m.value.replace(/\s/g, '').replace(',', '.'))); if (!(mb > 0)) return toast('Məbləği düzgün yazın');
+  if ($('#kosil', m)) $('#kosil', m).onclick = async () => { if (await bagliDovr(x.t) || !await tesdiq(`${koNo(x)} silinsin?`)) return; try { await KODB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  $('#kook', m).onclick = async () => { if (!f.reportValidity()) return; const mb = r2(num(f.m.value.replace(/\s/g, '').replace(',', '.'))); if (!(mb > 0)) return toast('Məbləği düzgün yazın'); if (await bagliDovr(f.t.value, x && x.t)) return;
     try { let no = x ? x.no : 0;
       if (!x) { const L = await KODB.hamisi(); no = 1 + Math.max(0, ...L.filter(z => z.nov === nov && String(z.t).slice(0, 4) === f.t.value.slice(0, 4)).map(z => +z.no || 0)); }
       const v = { t: f.t.value, nov, no, sexs: f.sexs.value.trim(), esas: f.esas.value.trim(), hesab: f.hesab.value, voen: koKont(f.hesab.value) ? f.voen.value.replace(/\D/g, '') : '', m: mb };
@@ -9115,9 +9125,9 @@ function eoForm(x, isci) {
   if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
   f.nov.onchange = () => { gor(); if (f.nov.value === 'azad' && !f.gun.value) f.gun.value = '1'; hesabla(); }; f.e.onchange = orta; f.a.onchange = () => { gunH(); orta(); }; f.b.onchange = gunH;
   [f.gun, f.faiz, f.orta].forEach(i => i.oninput = hesabla);
-  if ($('#eosil', m)) $('#eosil', m).onclick = async () => { if (!await tesdiq('Əlavə ödəniş silinsin?')) return; try { await EODB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  if ($('#eosil', m)) $('#eosil', m).onclick = async () => { if (await bagliDovr(x.ay + '-01') || !await tesdiq('Əlavə ödəniş silinsin?')) return; try { await EODB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
   $('#eook', m).onclick = async () => { if (!f.reportValidity()) return; const nv = f.nov.value, dv = ['mezuniyyet', 'xestelik'].includes(nv), mb = r2(n_(f.m.value));
-    if (dv && (!f.a.value || !f.b.value || f.b.value < f.a.value)) return toast('Dövrü yazın'); if (!(mb > 0)) return toast('Məbləği yazın');
+    if (dv && (!f.a.value || !f.b.value || f.b.value < f.a.value)) return toast('Dövrü yazın'); if (!(mb > 0)) return toast('Məbləği yazın'); if (await bagliDovr(f.ay.value + '-01', x && x.ay + '-01')) return;
     const v = { emekdas_id: +f.e.value, nov: nv, ...(dv ? { a: f.a.value, b: f.b.value } : {}), gun: n_(f.gun.value) || '', ...(nv === 'xestelik' ? { faiz: n_(f.faiz.value) || 100 } : {}), ay: f.ay.value, orta: r2(n_(f.orta.value)), m: mb };
     try { await EODB.yaz(x ? x.id : 'o' + Date.now().toString(36), v); closeModal();
       const var_ = await q(sb.from('emek_haqqi').select('id').eq('ay', v.ay + '-01').limit(1)).catch(() => []);
@@ -9183,10 +9193,10 @@ async function ahForm(x) {
   ciz(); ezG(); [f.egun, f.enorma, f.efakt].forEach(i => i.oninput = ezG);
   if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
   $('#ahys', m).onclick = () => { S_.push({ tarix: f.t.value, sened: '', mezmun: '', hesab: '721', m: '', edv: '' }); ciz(); };
-  if ($('#ahsil', m)) $('#ahsil', m).onclick = async () => { if (!await tesdiq(`Avans hesabatı № ${x.no} silinsin?`)) return; try { await AHDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  if ($('#ahsil', m)) $('#ahsil', m).onclick = async () => { if (await bagliDovr(x.t) || !await tesdiq(`Avans hesabatı № ${x.no} silinsin?`)) return; try { await AHDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
   $('#ahok', m).onclick = async () => { if (!f.reportValidity()) return;
     const s = S_.filter(z => n_(z.m) > 0).map(z => ({ tarix: z.tarix || f.t.value, sened: String(z.sened || '').trim(), mezmun: String(z.mezmun || '').trim(), hesab: z.hesab || '721', m: r2(n_(z.m)), ...(n_(z.edv) > 0 ? { edv: r2(n_(z.edv)) } : {}) }));
-    if (!s.length) return toast('Xərc sənədlərini yazın'); const p = s.findIndex(z => num(z.edv) > z.m); if (p >= 0) return toast(`${sir(p + 1)} sətirdə ƏDV məbləğdən çoxdur`);
+    if (!s.length) return toast('Xərc sənədlərini yazın'); if (await bagliDovr(f.t.value, x && x.t)) return; const p = s.findIndex(z => num(z.edv) > z.m); if (p >= 0) return toast(`${sir(p + 1)} sətirdə ƏDV məbləğdən çoxdur`);
     try { let no = x ? x.no : 0; if (!x) { const L = await AHDB.hamisi(); no = 1 + Math.max(0, ...L.filter(z => String(z.t).slice(0, 4) === f.t.value.slice(0, 4)).map(z => +z.no || 0)); }
       const g = n_(f.egun.value), v = { t: f.t.value, no, sexs: f.sexs.value.trim(), esas: f.esas.value.trim(), ...(g > 0 ? { ez: { gun: g, norma: n_(f.enorma.value), fakt: n_(f.efakt.value) } } : {}), s };
       await AHDB.yaz(x ? x.id : 'a' + Date.now().toString(36), v); closeModal(); toast(`Avans hesabatı № ${no} yadda saxlanıldı`); refresh(); } catch (er) { fail(er); } };
@@ -9689,6 +9699,14 @@ async function defterQur0(b) {
     y(x.tarix, '521.1', '241', num(x.edv), `ƏDV əvəzləşməsi: idxal, bəyannamə ${x.beyanname || ''}`, 'Əvəzləşmə');   // idxalda ödənilmiş ƏDV mallar buraxıldığı ayda əvəzləşir
     y(x.tarix, '205', '521.3', num(x.rusum) + num(x.diger), `Gömrük rüsumu və yığımlar (malın maya dəyərinə), bəyannamə ${x.beyanname || ''}`, 'Gömrük');
     if (gbNeq(x) > 0) y(x.tarix, '205', '531', gbNeq(x), `Nəqliyyat xərci (malın maya dəyərinə), bəyannamə ${x.beyanname || ''}`, 'Gömrük', 'X:Nəqliyyat (idxal)'); });
+  // məzənnə fərqi: xarici təchizatçıya valyuta ilə borc tam ödənəndə — borcun (gömrük məzənnəsi ilə) və ödənişin manat dəyəri arasındakı fərq
+  { const BV = new Map(), al = (k, v) => { const key = k + '|' + v; let o = BV.get(key); if (!o) BV.set(key, o = { k, c: 0, az: 0, t: '' }); return o; };
+    gm.filter(x => x.nov === 'idxal' && num(x.mebleg_valyuta) > 0).forEach(x => { const k = xAcar(x.terefdas); if (!k) return; const o = al(k, String(x.valyuta || 'USD').toUpperCase());
+      o.c = r2(o.c + num(x.mebleg_valyuta)); o.az = r2(o.az + r2(num(x.mebleg_valyuta) * (num(x.mezenne) || (String(x.valyuta).toUpperCase() === 'USD' ? (num(x.usd_mezenne) || 1.7) : 0)))); });
+    be.filter(x => x._xv && x.nov === 'Məxaric' && x._val != null && !MXB[x.id]).forEach(x => { const h = bh.find(z => z.id === x.hesab_id); if (!BV.has(x._xv + '|' + String((h && h.valyuta) || '').toUpperCase())) return;
+      const o = al(x._xv, String(h.valyuta).toUpperCase()); o.c = r2(o.c - num(x._val)); o.az = r2(o.az - r2(num(x.mebleg) - bankXidmet(x, BXB))); if (x.tarix > o.t) o.t = x.tarix; });
+    BV.forEach(o => { if (!o.t || Math.abs(o.c) > 0.01 || Math.abs(o.az) < 0.01) return; const ad = o.k.slice(2);
+      if (o.az > 0) y(o.t, '531', '611', o.az, `Məzənnə fərqi (gəlir): ${ad}`, 'Məzənnə fərqi', o.k); else y(o.t, '731', '531', -o.az, `Məzənnə fərqi (xərc): ${ad}`, 'Məzənnə fərqi', o.k); }); }
   // aylıq (pərakəndə) satış və satılmış malın maya dəyəri — Mənfəət/Zərər qaydası ilə
   const il1 = BAS ? +BAS.slice(0, 4) : +((qm.find(x => !x.ilkin) || qm[0] || {}).tarix || today()).slice(0, 4), il2 = +b.slice(0, 4);
   // illərin hesablaması bir-birini gözləmədən paralel
@@ -9719,18 +9737,24 @@ async function defterQur0(b) {
       const key = h + '|' + e.v, o = B_.get(key) || { h, v: e.v, s: 0, t: '' }; o.s = r2(o.s + (d ? e.m : -e.m)); if (e.t >= o.t) { o.t = e.t; o.mn = e.mn; } B_.set(key, o); }));
     B_.forEach(o => { if (Math.abs(o.s) < 0.005 || Math.abs(o.s) > 0.25 || /qaimə$/i.test(o.mn || '')) return; const mz = 'Yuvarlaqlaşdırma fərqi (qəpik) bağlandı';
       if (o.s > 0) y(o.t, '731', o.h, o.s, mz, 'Yuvarlaqlaşdırma', o.v); else y(o.t, o.h, '611', -o.s, mz, 'Yuvarlaqlaşdırma', o.v); }); }
+  // bağlanmış dövr: yazılışlar dövr bağlananda saxlanılıb (ys:<tarix>) — bağlı tarixədək olan yazılışlar sonradan dəyişmir
+  { const FZ = /^\d{4}-\d{2}-\d{2}$/.test(A.bagli_tarix || '') ? A.bagli_tarix : '';
+    if (FZ) { const ys = await q(_sbFrom('ayarlar').select('deyer').eq('acar', 'ys:' + FZ).maybeSingle()).catch(() => null); let L = null; try { L = ys && JSON.parse(ys.deyer); } catch (_) { L = null; }
+      if (Array.isArray(L)) { const yeni = Y.filter(e => e.t > FZ); Y.length = 0; L.forEach(e => { if (e.t <= b) Y.push(e); }); yeni.forEach(e => Y.push(e)); Y.donmus = FZ; }
+      else if (ys === null && b >= FZ && canWrite() && ysSaxla.k !== S.magaza.id + FZ) { ysSaxla.k = S.magaza.id + FZ; setTimeout(() => ysSaxla(FZ).catch(() => {}), 0); } } }   // əvvəl bağlanmış dövr — yazılışlar indi saxlanılır
+  const yk = (t, ...r_) => { if (Y.donmus && t <= Y.donmus) return; y(t, ...r_); };
   // il sonunun bağlanması (başa çatmış illər): gəlir və xərc hesabları → 801, mənfəət vergisi xərci (Dt 901 — Kt 521),
   // xalis nəticə → 341, növbəti ilin əvvəlində 341 → 343 (keçmiş illərin bölüşdürülməmiş mənfəəti)
   { const buIl = +today().slice(0, 4), PY = ilMenfeetler(Y), iller = [...PY.keys()].filter(z => z < buIl && `${z}-12-31` <= b).sort(), mvOk = !fsMi(A) && !sadeMi(A), ilBas = BAS ? +BAS.slice(0, 4) : iller[0];
     iller.forEach(il => { const t = `${il}-12-31`, t2 = `${il + 1}-01-01`, H = new Map();
       Y.forEach(e => { if (+e.t.slice(0, 4) !== il || e.mn === BAGLANIS) return; [[e.dt, 1], [e.kt, -1]].forEach(([k, s_]) => { if (/^[67]/.test(hpAna(k))) H.set(k, r2((H.get(k) || 0) + s_ * e.m)); }); });
       let P = 0; [...H.entries()].sort((p_, q_) => p_[0].localeCompare(q_[0], 'en', { numeric: true })).forEach(([k, v]) => { if (Math.abs(v) < 0.005) return; P = r2(P - v);
-        if (v < 0) y(t, k, '801', -v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); else y(t, '801', k, v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); });
+        if (v < 0) yk(t, k, '801', -v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); else yk(t, '801', k, v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); });
       const mv = mvOk ? mvHesabY(PY, A, il, ilBas).vergi : 0;
-      if (mv > 0) { y(t, '901', '521', mv, `Mənfəət vergisi hesablanıb — ${il}`, 'Mənfəət vergisi'); y(t, '801', '901', mv, `Mənfəət vergisi xərcinin bağlanması — ${il}`, BAGLANIS); }
+      if (mv > 0) { yk(t, '901', '521', mv, `Mənfəət vergisi hesablanıb — ${il}`, 'Mənfəət vergisi'); yk(t, '801', '901', mv, `Mənfəət vergisi xərcinin bağlanması — ${il}`, BAGLANIS); }
       const N = r2(P - mv);
-      if (N > 0) { y(t, '801', '341', N, `Xalis mənfəət — ${il}`, BAGLANIS); y(t2, '341', '343', N, `${il} ilin xalis mənfəəti keçmiş illərin mənfəətinə`, BAGLANIS); }
-      else if (N < 0) { y(t, '341', '801', -N, `Xalis zərər — ${il}`, BAGLANIS); y(t2, '343', '341', -N, `${il} ilin xalis zərəri keçmiş illərin nəticəsinə`, BAGLANIS); } }); }
+      if (N > 0) { yk(t, '801', '341', N, `Xalis mənfəət — ${il}`, BAGLANIS); yk(t2, '341', '343', N, `${il} ilin xalis mənfəəti keçmiş illərin mənfəətinə`, BAGLANIS); }
+      else if (N < 0) { yk(t, '341', '801', -N, `Xalis zərər — ${il}`, BAGLANIS); yk(t2, '343', '341', -N, `${il} ilin xalis zərəri keçmiş illərin nəticəsinə`, BAGLANIS); } }); }
   Y.sort((p, q_) => p.t < q_.t ? -1 : p.t > q_.t ? 1 : 0);
   // bank əməliyyatlarının qaydalarla dəqiqləşdirilmiş kateqoriyası (çıxarışda göstərmək üçün)
   Y.bankKat = new Map(be.filter(x => !MXB[x.id] && x.kateqoriya && x.kateqoriya !== KAT0.get(x.id) && BANK_KAT.includes(x.kateqoriya)).map(x => [x.id, x.kateqoriya]));
@@ -11456,7 +11480,7 @@ const qrafikBadge = st => ({ odenib: '<span class="badge b-green">Ödənilib</sp
 
 async function ayarlar() {
   if (S.cache.ayar) return S.cache.ayar;
-  const r = await q(sb.from('ayarlar').select('*'));
+  const r = await all(() => sb.from('ayarlar').select('*').not('acar', 'like', 'mh:%').not('acar', 'like', 'ys:%').order('acar'));
   S.cache.ayar = Object.fromEntries(r.map(a => [a.acar, a.deyer || ''])); hpYukle(S.cache.ayar.hp_alt);
   if (muhFirma()) { const k0 = konsFirma(); q(sb.rpc('kons_esas')).then(e => { konsQeyd(e); if (konsFirma() !== k0 && $('.side nav')) route(); }).catch(() => {}); }
   return S.cache.ayar;
@@ -11904,7 +11928,7 @@ async function pageAyarlar(params) {
   if ($('#dovrok')) $('#dovrok').onclick = async () => {
     const t = $('#dovrt').value; if (!t) return toast('Tarixi seçin');
     if (!await tesdiq(`${fd(t)} tarixinədək (daxil) olan bütün məlumat bağlansın? Bundan sonra o dövrə heç kim yaza, dəyişə və silə bilməyəcək.`)) return;
-    try { await q(sb.rpc('dovr_bagla', { t })); S.cache.ayar = null; toast(`${fd(t)}-dək dövr bağlandı`); route(); } catch (er) { fail(er); }
+    try { await q(sb.rpc('dovr_bagla', { t })); S.cache.ayar = null; await ysSaxla(t).catch(() => {}); toast(`${fd(t)}-dək dövr bağlandı`); route(); } catch (er) { fail(er); }
   };
   if ($('#dovrac')) $('#dovrac').onclick = async () => {
     if (!await tesdiq('Bağlı dövr açılsın? Köhnə məlumat yenidən dəyişdirilə biləcək.')) return;
