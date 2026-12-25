@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qiymətlər — SimplePOS və FACTS</title>
+<meta name="description" content="SimplePOS (satış) və FACTS (mühasibat) abunə paketləri. 14 gün pulsuz sınaq, limitsiz istifadəçi.">
+<meta name="theme-color" content="#3a2a1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap">
+<script>
+/* ===== QİYMƏTLƏR — yalnız bu bloku dəyişin =====
+   ay  = aylıq qiymət (AZN), il = illik qiymət (AZN)            */
+window.QIYMETLER = {
+  valyuta: '₼',
+  sinaq_gun: 14,
+  satis: {
+    ad: 'SimplePOS', baslig: 'Satış',
+    paketler: [
+      { ad: 'Başlanğıc', ay: 25, il: 250, hecm: '1 dükan',
+        siyahi: ['Bütün satış imkanları', 'Limitsiz istifadəçi', 'Limitsiz məhsul və müştəri', 'Telegram gündəlik xülasə'] },
+      { ad: 'Biznes', ay: 49, il: 490, hecm: '3 dükana qədər', secilmis: true,
+        siyahi: ['Bütün satış imkanları', 'Limitsiz istifadəçi', 'Dükanlar arasında keçid', 'Hər dükan üzrə ayrıca hesabat'] },
+      { ad: 'Şəbəkə', ay: 89, il: 890, hecm: 'Limitsiz dükan',
+        siyahi: ['Bütün satış imkanları', 'Limitsiz istifadəçi', 'Dükanlar arasında keçid', 'Hər dükan üzrə ayrıca hesabat'] }
+    ]
+  },
+  muhasibat: {
+    ad: 'FACTS', baslig: 'Mühasibat',
+    paketler: [
+      { ad: 'Fərdi', ay: 49, il: 490, hecm: '5 şirkətə qədər',
+        siyahi: ['Bütün mühasibat imkanları', 'Limitsiz istifadəçi', 'FACTS Köməkçi (Windows)', 'Telegram gündəlik xülasə'] },
+      { ad: 'Peşəkar', ay: 99, il: 990, hecm: '15 şirkətə qədər', secilmis: true,
+        siyahi: ['Bütün mühasibat imkanları', 'Limitsiz istifadəçi', 'FACTS Köməkçi (Windows)', 'İşçilərə şirkət üzrə hüquqlar'] },
+      { ad: 'Konsaltinq', ay: 179, il: 1790, hecm: '30 şirkətə qədər',
+        siyahi: ['Bütün mühasibat imkanları', 'Limitsiz istifadəçi', 'FACTS Köməkçi (Windows)', 'İşçilərə şirkət üzrə hüquqlar'] }
+    ]
+  },
+  muqayise: {
+    satis: ['Nisyə və kredit satışı, ödəniş qrafiki', 'Gecikən borclar', 'Çek, qəbz və kredit müqaviləsi çapı', 'Məhsullar, barkod və anbar', 'Kassa və xərclər', 'İşçilər, maaş və satıcı faizi', 'Excel və PDF-ə ixrac'],
+    muhasibat: ['Gələn və göndərilən e-qaimələr', 'Bank çıxarışları və ödənişlər', 'ƏDV depozit hesabı', 'Əmək haqqı', 'Büdcə ödənişləri', 'Debitor və kreditor borcları', 'Excel və PDF-ə ixrac']
+  }
+};
+</script>
+<style>
+  :root{--ink:#2b2118;--muted:#8c7a68;--line:#eadfcf;--bg:#f6f0e6;--card:#fffdf9;--brand:#3a2a1f;--oak:#a8693a;--oak2:#8e552c;--gold:#d9a46c;--green:#4f7a4a}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  header{background:linear-gradient(160deg,#3d2c20 0%,#24190f 100%);color:#f6e9d6;position:relative;overflow:hidden}
+  header::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(95deg,rgba(255,255,255,.025) 0 2px,transparent 2px 11px),radial-gradient(ellipse at top left,rgba(217,164,108,.35),transparent 55%)}
+  nav{position:relative;display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+  .logo{display:flex;align-items:center;gap:10px;font-family:"Noto Serif",serif;font-size:22px;font-weight:700;text-decoration:none}
+  .logo svg{width:34px;height:34px;color:var(--gold)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border-radius:11px;font-weight:600;text-decoration:none;border:1px solid transparent;font-size:15px;cursor:pointer}
+  .btn.g{border-color:rgba(246,233,214,.4);color:#f6e9d6}
+  .btn.d{background:var(--brand);color:#fff}
+  .btn.o{background:transparent;border-color:var(--brand);color:var(--brand)}
+  .bas{position:relative;text-align:center;padding:28px 0 46px}
+  .bas h1{font-family:"Noto Serif",serif;font-size:40px;margin:0 0 22px;color:#fff}
+  .keci{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(246,233,214,.25);border-radius:12px;padding:4px}
+  .keci button{all:unset;cursor:pointer;padding:9px 20px;border-radius:9px;font-weight:600;font-size:14.5px;color:#e5d3bd;min-width:96px;text-align:center}
+  .keci button.on{background:#f6e9d6;color:var(--brand)}
+  .keci .end{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:var(--green);background:#e8efe1;border-radius:20px;padding:1px 7px}
+  .fakt{margin-top:16px;font-size:13.5px;color:#c9ab8a}
+  section{padding:46px 0 10px}
+  h2{display:flex;align-items:baseline;gap:12px;font-family:"Noto Serif",serif;font-size:28px;margin:0 0 18px;color:var(--brand)}
+  h2 small{font-family:Inter,sans-serif;font-size:14px;font-weight:600;color:var(--muted);letter-spacing:.3px;text-transform:uppercase}
+  .pk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .p{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(58,42,31,.06),0 6px 18px rgba(58,42,31,.06);position:relative}
+  .p.s{border:2px solid var(--oak);padding:21px}
+  .p .tag{position:absolute;top:-11px;left:22px;background:var(--oak);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:3px 10px;border-radius:20px}
+  .p h3{margin:0;font-size:18px}
+  .p .h{color:var(--muted);font-weight:600;font-size:14px;margin-top:2px}
+  .p .m{font-family:"Noto Serif",serif;font-size:38px;font-weight:700;color:var(--brand);margin:14px 0 0;white-space:nowrap}
+  .p .m span{font-family:Inter,sans-serif;font-size:14px;font-weight:600;color:var(--muted)}
+  .p .x{font-size:13px;color:var(--muted);height:20px}
+  .p ul{list-style:none;padding:0;margin:14px 0 20px;flex:1}
+  .p li{padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}
+  .p li::before{content:"✓";color:var(--green);font-weight:700;margin-right:8px}
+  .p .btn{width:100%}
+  .mq{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+  .mq div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 22px}
+  .mq h3{margin:0 0 8px;font-size:16px}
+  .mq ul{list-style:none;padding:0;margin:0;columns:1}
+  .mq li{font-size:14px;padding:5px 0;border-top:1px solid var(--line)}
+  .mq li::before{content:"✓";color:var(--green);font-weight:700;margin-right:8px}
+  .son{text-align:center;padding:40px 0 56px}
+  .son .btn{margin:0 6px 8px}
+  footer{background:var(--brand);color:#d8c4ad;padding:26px 0;font-size:14px}
+  footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+  @media (max-width:860px){ .pk,.mq{grid-template-columns:1fr} .bas h1{font-size:30px} .pk{gap:22px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav><a class="logo" href="./"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21v17h30V21"/><path d="M6 13l4-7h28l4 7v2a5 5 0 0 1-9 3 5 5 0 0 1-9 0 5 5 0 0 1-9 0 5 5 0 0 1-9-3z"/><path d="M20 38v-9h8v9"/></svg>SimplePOS</a>
+      <a class="btn g" href="../app/">Daxil ol</a></nav>
+    <div class="bas">
+      <h1>Abunə paketləri</h1>
+      <div class="keci" role="tablist">
+        <button type="button" class="on" data-d="ay">Aylıq</button>
+        <button type="button" data-d="il">İllik <span class="end">2 ay pulsuz</span></button>
+      </div>
+      <div class="fakt" id="fakt"></div>
+    </div>
+  </div>
+</header>
+
+<section><div class="wrap"><h2 id="h-satis"></h2><div class="pk" id="pk-satis"></div></div></section>
+<section><div class="wrap"><h2 id="h-muhasibat"></h2><div class="pk" id="pk-muhasibat"></div></div></section>
+
+<section>
+  <div class="wrap">
+    <h2>Bütün paketlərə daxildir</h2>
+    <div class="mq"><div><h3 id="mq-satis"></h3><ul id="mql-satis"></ul></div><div><h3 id="mq-muhasibat"></h3><ul id="mql-muhasibat"></ul></div></div>
+  </div>
+</section>
+
+<div class="son">
+  <a class="btn d" href="../app/#qeyd">Dükan kimi qeydiyyat</a>
+  <a class="btn o" href="../app/#muhasib">Mühasib kimi qeydiyyat</a>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div><b style="color:#f6e9d6">SimplePOS</b> · <b style="color:#f6e9d6">FACTS</b></div>
+    <div id="elaqe"></div>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const Q = window.QIYMETLER, v = Q.valyuta;
+  const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const n = x => Number(x).toLocaleString('az-AZ').replace(/,/g, ' ');
+  const qeyd = { satis: '../app/#qeyd', muhasibat: '../app/#muhasib' };
+  let dovr = 'ay';
+  const ciz = () => ['satis', 'muhasibat'].forEach(k => {
+    const B = Q[k];
+    document.getElementById('h-' + k).innerHTML = `${e(B.ad)} <small>${e(B.baslig)}</small>`;
+    document.getElementById('pk-' + k).innerHTML = B.paketler.map(p => {
+      const qiy = dovr === 'ay' ? p.ay : p.il;
+      const alt = dovr === 'il' ? `Aylıq ${n((p.il / 12).toFixed(0))} ${v}-ə bərabər` : `İllik ödənişdə ${n(p.il)} ${v}`;
+      return `<div class="p${p.secilmis ? ' s' : ''}">${p.secilmis ? '<div class="tag">Tövsiyə olunur</div>' : ''}
+        <h3>${e(p.ad)}</h3><div class="h">${e(p.hecm)}</div>
+        <div class="m">${n(qiy)} ${v} <span>/ ${dovr === 'ay' ? 'ay' : 'il'}</span></div><div class="x">${alt}</div>
+        <ul>${p.siyahi.map(s => `<li>${e(s)}</li>`).join('')}</ul>
+        <a class="btn ${p.secilmis ? 'd' : 'o'}" href="${qeyd[k]}">${Q.sinaq_gun} gün pulsuz sınayın</a></div>`;
+    }).join('');
+    document.getElementById('mq-' + k).textContent = `${B.ad} — ${B.baslig.toLowerCase()}`;
+    document.getElementById('mql-' + k).innerHTML = Q.muqayise[k].map(s => `<li>${e(s)}</li>`).join('');
+  });
+  document.getElementById('fakt').textContent = `${Q.sinaq_gun} gün pulsuz · kart tələb olunmur · limitsiz istifadəçi`;
+  document.querySelectorAll('.keci button').forEach(b => b.onclick = () => {
+    dovr = b.dataset.d; document.querySelectorAll('.keci button').forEach(x => x.classList.toggle('on', x === b)); ciz();
+  });
+  ciz();
+})();
+</script>
+<script src="../app/config.js"></script>
+<script>
+(async () => {
+  try {
+    const C = window.SAT_CONFIG || {};
+    const r = await fetch(C.SUPABASE_URL + '/rest/v1/sistem?select=acar,deyer', { headers: { apikey: C.SUPABASE_ANON_KEY } });
+    const S = Object.fromEntries((await r.json()).map(x => [x.acar, x.deyer || '']));
+    const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const w = (S.elaqe_whatsapp || '').replace(/\D/g, '');
+    document.getElementById('elaqe').innerHTML = [S.elaqe_telefon && `📞 <a href="tel:${e(S.elaqe_telefon.replace(/\s/g, ''))}">${e(S.elaqe_telefon)}</a>`,
+      w && `<a href="https://wa.me/${w}" target="_blank">WhatsApp</a>`].filter(Boolean).join(' · ');
+  } catch (_) {}
+})();
+</script>
+</body>
+</html>
