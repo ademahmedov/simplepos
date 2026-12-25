@@ -1846,3 +1846,33 @@ html[data-tema] body:has(.shell) .topbar{padding-bottom:14px!important;margin-bo
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tb-ico{width:36px!important;height:36px!important;border-radius:10px!important}
 html[data-tema] body:has(.shell) .topbar h2{font-size:21px!important}
 }
+
+/* başlıq altındakı alətlər sətri: süzgəclər solda, əməliyyat düymələri sağda; hamısı eyni hündürlükdə */
+@media screen{
+html[data-tema] body:has(.shell) .topbar{--tb-yuz:#fff;--tb-ser:#dfe1ee;--tb-esas:#4f46e5;--tb-esas2:#4338ca}
+html[data-tema="gece"] body:has(.shell) .topbar{--tb-yuz:#0b0d24;--tb-ser:rgba(255,255,255,.14);--tb-esas:#6366f1;--tb-esas2:#5458e8}
+html[data-tema="suse"] body:has(.shell) .topbar{--tb-yuz:rgba(255,255,255,.08);--tb-ser:rgba(255,255,255,.2);--tb-esas:#6366f1;--tb-esas2:#5458e8}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools::before{content:'';order:1;flex:1 1 0;min-width:0}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>*{order:0}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn{order:2}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.btn[onclick^="history.back"],html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>a.btn[href^="#/"],html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>#qgeri,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>#admgeri{order:-1}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>input,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>select{height:36px!important;min-height:36px!important;box-sizing:border-box;font-size:13.5px!important;border-radius:9px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn{display:inline-flex!important;align-items:center;gap:6px;padding:0 13px!important;font-weight:600;white-space:nowrap}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn .ico{width:16px;height:16px}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn.primary{background:var(--tb-esas)!important;border-color:var(--tb-esas)!important;color:#fff!important;filter:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .btn.primary:hover{background:var(--tb-esas2)!important;border-color:var(--tb-esas2)!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in,html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>select{padding:0 10px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in.search{width:240px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .seg{height:36px;box-sizing:border-box;padding:3px!important;border-radius:9px!important;display:inline-flex;align-items:stretch}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .seg button{padding:0 12px!important;font-size:13px!important;border-radius:7px!important;font-weight:600}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec{height:36px;box-sizing:border-box;gap:0!important;padding:0 3px;border:1px solid var(--tb-ser);border-radius:9px;background:var(--tb-yuz);flex-wrap:nowrap!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .in{height:32px!important;min-height:32px!important;border:0!important;background:transparent!important;box-shadow:none!important;padding:0 6px!important;font-size:13.5px!important;border-radius:7px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec input[type=month].in{border-right:1px solid var(--tb-ser)!important;border-radius:0!important;margin-right:4px;padding-right:10px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .muted{padding:0 2px}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec .btn{height:26px!important;min-height:26px!important;padding:0 8px!important;border:0!important;background:transparent!important}
+}
+@media screen and (max-width:760px){
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools::before{display:none}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec{flex-wrap:wrap!important;height:auto}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in.search{width:100%!important}
+}
