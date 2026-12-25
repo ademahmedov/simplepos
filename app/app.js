@@ -585,7 +585,7 @@ function fxSehife(o) {
     em && `<a class="fx-ela-i" href="mailto:${esc(em)}">${fxIkon('poct')}<div><small>E-poçt</small><b>${esc(em)}</b></div></a>`].filter(Boolean).join('');
   return `<div class="fx">
   <header class="fx-nav"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div>
-    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}<a class="fx-nav-gir" href="../tanitim/qiymetler.html" style="text-decoration:none">Qiymətlər</a></nav>
+    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}<a class="fx-nav-gir" href="../tanitim/qiymetler.html" style="text-decoration:none;color:#c5d6f0">Qiymətlər</a></nav>
     <div class="fx-nav-d"><button type="button" class="fx-nav-gir" data-fxk="lf">Daxil ol</button><button type="button" class="btn primary sm" data-rj="qeyd">Qeydiyyat</button></div></header>
   <section class="fx-hero">${FX_ART}
     <div class="fx-sol"><h1>Bütün biznesiniz,<br><span>bir platformada</span></h1>
