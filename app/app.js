@@ -832,11 +832,11 @@ function lgBagla() {
   function userMenyu(btn) {
     const say = S.magaza && S.xeber && S.xeber.m === S.magaza.id ? S.xeber.n : 0;
     const d = lgMenyu(btn, `<div class="lg-dd-bas"><b>${esc(S.ad)}</b><small>${esc(girisAd(S.user.email))}</small></div>
-      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><button data-teh>🔒 Təhlükəsizlik</button>${quraşdırılıb() ? '' : '<button data-qur>📲 Proqram kimi quraşdır</button>'}<hr><button data-cix>Çıxış</button>`);
+      ${S.magaza && muhFirma() ? `<a href="#/xeber">Xəbərdarlıqlar${say ? ` <span class="badge b-red" style="margin-left:auto">${say}</span>` : ''}</a>` : ''}${(S.magaza && navGorunur('heyet')) || S.admin ? '<a href="#/heyet">İstifadəçilər</a>' : ''}${S.magaza ? '<a href="#/ayarlar">Ayarlar</a>' : ''}<a href="#/firmalar">Şirkətlər</a><button data-teh>🔒 Təhlükəsizlik</button><button data-qur>📲 Proqramı yüklə</button><hr><button data-cix>Çıxış</button>`);
     if (!d) return;
     $$('a', d).forEach(a => a.addEventListener('click', () => d.remove()));
     $('[data-cix]', d).onclick = () => { d.remove(); $('#out').click(); };
-    if ($('[data-qur]', d)) $('[data-qur]', d).onclick = () => { d.remove(); proqramQur(); };
+    if ($('[data-qur]', d)) $('[data-qur]', d).onclick = () => { d.remove(); proqramYukle(); };
     if ($('[data-teh]', d)) $('[data-teh]', d).onclick = () => { d.remove(); tehlukesizlikModal(); };
     d.insertAdjacentHTML('beforeend', '<hr>' + temaSecHtml()); temaBagla(d);
   }
@@ -6826,6 +6826,8 @@ async function pageMuqRed(id, params) {
 
 // Saytı telefonda / kompüterdə ayrıca proqram kimi quraşdırmaq (PWA)
 const quraşdırılıb = () => /FACTSApp/.test(navigator.userAgent) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const yuklemeDuymeleri = () => `<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="${APP_ENDIR}FACTS.apk">${ico('down')}Android</a><button type="button" class="btn">${ico('down')}iPhone</button><a class="btn" href="${APP_ENDIR}FACTS-Setup.exe">${ico('down')}Windows</a></div>`;
+const proqramYukle = () => modal('Proqramı yükləyin', yuklemeDuymeleri(), '<button class="btn" data-close>Bağla</button>');
 async function proqramQur() {
   const ad = BREND_AD;
   if (window.QURASDIR) { const e = window.QURASDIR; window.QURASDIR = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome === 'accepted') toast(ad + ' quraşdırıldı — ikonu iş masasında / ekranda tapın', 5000); return; }
@@ -12650,7 +12652,7 @@ async function pageAyarlar(params) {
           <div class="field"><label class="f">Telefon</label><input class="in" name="tel" value="${esc(S.magaza.telefon || '')}" ${yaz ? '' : 'disabled'}></div>
           ${yaz ? '<div><button class="btn primary">Yadda saxla</button></div>' : ''}</form></div>
       <div class="card" style="margin-top:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">🔒 Təhlükəsizlik</h3><p class="muted" style="font-size:13px;margin:0">Şifrənin dəyişdirilməsi və fəaliyyət olmadıqda avtomatik çıxış müddəti (hazırda: ${(CIXIS_SECIM.find(x => x[0] === cixisDeq()) || [0, cixisDeq() + ' dəqiqə'])[1]}).</p></div><button class="btn" id="tehb">Ayarla</button></div>
-      ${quraşdırılıb() ? '' : `<div class="card" style="margin-top:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><h3 style="margin:0 0 4px">📲 Telefonda və kompüterdə proqram kimi</h3><p class="muted" style="font-size:13px;margin:0">iPhone, Android və Windows-da ayrıca ikonla, öz pəncərəsində açılır. Yeniləmələr özü gəlir.</p></div><button class="btn primary" id="qurb">Proqram kimi quraşdır</button></div>`}
+      <div class="card" style="margin-top:16px"><h3 style="margin:0 0 10px">📲 Proqramı yükləyin</h3>${yuklemeDuymeleri()}</div>
       <div class="card" id="dovrk"><h3 style="margin-bottom:4px">Dövrün bağlanması ${A.bagli_tarix ? `<span class="badge b-amber">🔒 ${fd(A.bagli_tarix)}-dək bağlıdır</span>` : '<span class="badge b-green">açıqdır</span>'}</h3>
         <p class="muted" style="font-size:13px;margin:0 0 10px">Bəyannamə verildikdən sonra həmin dövrü bağlayın: bağlı tarixədək olan qaimə, ödəniş, bank, gömrük, əmək haqqı${muh ? '' : ', satış və xərc'} məlumatı əlavə edilə, dəyişdirilə və silinə bilməz.</p>
         ${S.rol === 'admin' || S.magaza.sahib_id === S.user.id || S.admin ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="in" type="date" id="dovrt" value="${A.bagli_tarix || ayinSonu(ayBasi(new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)))}" style="width:auto">
