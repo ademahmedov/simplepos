@@ -1773,3 +1773,6 @@ body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
 .t tr.legv td{color:var(--muted);opacity:.55;text-decoration:line-through;text-decoration-color:rgba(127,127,127,.5)}
 .t tr.legv{cursor:not-allowed}
 .t tr.legv td .badge,.t tr.legv td button,.t tr.legv td input{pointer-events:none}
+/* TOPLAM zolağında "çatmır / qaytarılacaq" — bütün temalarda oxunaqlı nişan */
+html body .pos-toplam small b.neg,html body .pos-toplam small b.pos{color:#fff!important;padding:2px 8px;border-radius:6px;font-weight:700;white-space:nowrap}
+html body .pos-toplam small b.neg{background:#d92d20!important}html body .pos-toplam small b.pos{background:#16a34a!important}
