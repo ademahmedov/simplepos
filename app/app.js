@@ -2204,7 +2204,7 @@ async function pageSat(params) {
     const c = cem(), e = endirim(), y = yekun(), od = num($('#sode').value);
     $('#scem').textContent = fmt(y, 2) + ' ₼';
     const say = C().s.reduce((a, x) => a + x.miqdar, 0);
-    $('#sinfo').innerHTML = `${C().s.length} məhsul · ${fmt(say)} ədəd${e ? ` · endirim ${fmt(e, 2)} ₼` : ''}${od > y + 0.001 && y > 0 ? ` · <span class="sinfo-x" style="background:#16a34a">qaytarılacaq: ${fmt(od - y, 2)} ₼</span>` : od > 0 && od < y - 0.001 ? ` · <span class="sinfo-x" style="background:#d92d20">çatmır: ${fmt(y - od, 2)} ₼</span>` : ''}`;
+    $('#sinfo').innerHTML = `${C().s.length} məhsul · ${fmt(say)} ədəd${e ? ` · endirim ${fmt(e, 2)} ₼` : ''}${od > y + 0.001 && y > 0 ? ` · <span class="sinfo-x" style="color:#9fe0a0">qaytarılacaq: ${fmt(od - y, 2)} ₼</span>` : od > 0 && od < y - 0.001 ? ` · <span class="sinfo-x" style="color:#ffb4a8">çatmır: ${fmt(y - od, 2)} ₼</span>` : ''}`;
   };
   const stokYoxla = () => C().s.forEach(x => { const p = mehs.find(z => z.id === x.mehsul_id);
     x.uyari = p && p.anbar_izle && x.miqdar > num(p.anbar) ? `Anbarda ${fmt(p.anbar)} ədəd var` : ''; });
