@@ -95,10 +95,26 @@
 <p>Bu siyasətə edilən dəyişikliklər barədə qüvvəyə minmə tarixindən ən azı 10 (on) gün əvvəl Platformada və ya e-poçt vasitəsilə məlumat verilir.</p>
 
 <h2 id="m13">13. Əlaqə</h2>
-<div class="rek">
-<div><span>Telefon</span><b><a href="tel:+994602250202">+994 60 225 02 02</a></b></div>
-<div><span>E-poçt</span><b><a href="mailto:ahmedovadem@gmail.com">ahmedovadem@gmail.com</a></b></div>
-</div>
+<div class="rek" id="rek"></div>
+<script src="../app/config.js"></script>
+<script>
+(async () => {
+  const el = document.getElementById('rek');
+  const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let S = {};
+  try {
+    const C = window.SAT_CONFIG || {};
+    const r = await fetch(C.SUPABASE_URL + '/rest/v1/sistem?select=acar,deyer', { headers: { apikey: C.SUPABASE_ANON_KEY } });
+    S = Object.fromEntries((await r.json()).map(x => [x.acar, (x.deyer || '').trim()]));
+  } catch (_) {}
+  const tel = S.elaqe_telefon, em = S.elaqe_email;
+  const rows = [['Şirkətin adı', S.operator_ad && e(S.operator_ad)], ['VÖEN', S.operator_voen && e(S.operator_voen)],
+    ['Hüquqi ünvan', S.operator_unvan && e(S.operator_unvan)],
+    ['Telefon', tel && `<a href="tel:${e(tel.replace(/\s/g, ''))}">${e(tel)}</a>`],
+    ['E-poçt', em && `<a href="mailto:${e(em)}">${e(em)}</a>`]].filter(x => x[1]);
+  el.innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+})();
+</script>
 
 </article></main>
 <footer>

@@ -19,7 +19,7 @@
   </div>
 </header>
 <main class="sened"><article class="kart">
-<nav class="mz" aria-label="Bölmələr"><a href="#b4">Abunə</a> <a href="#b6">Məlumatlar</a> <a href="#b7">Dəstək girişi</a> <a href="#b8">Silinmə</a> <a href="#b12">Məsuliyyət</a> <a href="#b16">Əlaqə</a></nav>
+<nav class="mz" aria-label="Bölmələr"><a href="#b4">Abunə</a> <a href="#b6">Məlumatlar</a> <a href="#b7">Dəstək girişi</a> <a href="#b8">Silinmə</a> <a href="#b12">Məsuliyyət</a> <a href="#b16">Rekvizitlər</a></nav>
 <h2 id="b1">1. Ümumi müddəalar</h2>
 <p>1.1. Bu İstifadə şərtləri (bundan sonra — «Şərtlər») FACTS platformasından (bundan sonra — «Platforma») istifadə qaydalarını müəyyən edir və Xidmət təminatçısı ilə Platformada qeydiyyatdan keçmiş şəxs arasında bağlanmış müqavilə hesab olunur.</p>
 <p>1.2. Platformada qeydiyyatdan keçməklə və ya ondan istifadə etməklə İstifadəçi bu Şərtləri və <a href="mexfilik-siyaseti.html">Məxfilik siyasətini</a> oxuduğunu, başa düşdüyünü və onlarla razı olduğunu təsdiq edir. Şərtlərlə razı olmayan şəxs Platformadan istifadə etməməlidir.</p>
@@ -103,11 +103,27 @@
 <h2 id="b15">15. Tətbiq olunan hüquq və mübahisələrin həlli</h2>
 <p>Bu Şərtlər Azərbaycan Respublikasının qanunvericiliyi ilə tənzimlənir. Tərəflər arasında yaranan mübahisələr danışıqlar yolu ilə həll edilir; razılıq əldə edilmədikdə mübahisə Azərbaycan Respublikasının məhkəmələrində baxılır.</p>
 
-<h2 id="b16">16. Əlaqə</h2>
-<div class="rek">
-<div><span>Telefon</span><b><a href="tel:+994602250202">+994 60 225 02 02</a></b></div>
-<div><span>E-poçt</span><b><a href="mailto:ahmedovadem@gmail.com">ahmedovadem@gmail.com</a></b></div>
-</div>
+<h2 id="b16">16. Xidmət təminatçısı</h2>
+<div class="rek" id="rek"></div>
+<script src="../app/config.js"></script>
+<script>
+(async () => {
+  const el = document.getElementById('rek');
+  const e = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let S = {};
+  try {
+    const C = window.SAT_CONFIG || {};
+    const r = await fetch(C.SUPABASE_URL + '/rest/v1/sistem?select=acar,deyer', { headers: { apikey: C.SUPABASE_ANON_KEY } });
+    S = Object.fromEntries((await r.json()).map(x => [x.acar, (x.deyer || '').trim()]));
+  } catch (_) {}
+  const tel = S.elaqe_telefon, em = S.elaqe_email;
+  const rows = [['Şirkətin adı', S.operator_ad && e(S.operator_ad)], ['VÖEN', S.operator_voen && e(S.operator_voen)],
+    ['Hüquqi ünvan', S.operator_unvan && e(S.operator_unvan)],
+    ['Telefon', tel && `<a href="tel:${e(tel.replace(/\s/g, ''))}">${e(tel)}</a>`],
+    ['E-poçt', em && `<a href="mailto:${e(em)}">${e(em)}</a>`]].filter(x => x[1]);
+  el.innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+})();
+</script>
 
 </article></main>
 <footer>

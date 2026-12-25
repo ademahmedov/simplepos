@@ -28,6 +28,7 @@ li{margin:0 0 6px}
 .rek div{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
 .rek div:first-child{border-top:0}
 .rek span{color:var(--muted)}
+.rek:empty{border-color:transparent;min-height:86px}
 mark{background:#fff3c4;color:inherit;border-radius:4px;padding:0 4px}
 footer{background:#081a3a;color:#9fb6d8;padding:26px 0;font-size:14px;margin-top:48px}
 footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}

@@ -12628,12 +12628,17 @@ async function pageAdminAyar() {
         <form id="sf"><div class="row2"><div class="field"><label class="f">Əlaqə telefonu</label><input class="in" name="elaqe_telefon" value="${esc(sis.elaqe_telefon || '')}"></div>
         <div class="field"><label class="f">WhatsApp nömrəsi (994…)</label><input class="in" name="elaqe_whatsapp" value="${esc(sis.elaqe_whatsapp || '')}"></div></div>
         <div class="field"><label class="f">Əlaqə e-poçtu (giriş səhifəsində göstərilir)</label><input class="in" type="email" name="elaqe_email" value="${esc(sis.elaqe_email || '')}"></div>
+        <h4 style="margin:18px 0 10px;font-size:14.5px">Hüquqi səhifələrdəki rekvizitlər</h4>
+        <div class="field"><label class="f">Şirkətin adı</label><input class="in" name="operator_ad" value="${esc(sis.operator_ad || '')}"></div>
+        <div class="row2"><div class="field"><label class="f">VÖEN</label><input class="in" name="operator_voen" inputmode="numeric" maxlength="10" value="${esc(sis.operator_voen || '')}"></div>
+        <div class="field"><label class="f">Hüquqi ünvan</label><input class="in" name="operator_unvan" value="${esc(sis.operator_unvan || '')}"></div></div>
+        <h4 style="margin:18px 0 10px;font-size:14.5px">Abunə</h4>
         <div class="row2"><div class="field"><label class="f">Qiymət (məs. "ayda 20 ₼")</label><input class="in" name="qiymet" value="${esc(sis.qiymet || '')}"></div>
         <div class="field"><label class="f">Pulsuz sınaq (gün)</label><input class="in" type="number" min="0" name="sinaq_gun" value="${esc(sis.sinaq_gun || '14')}"></div></div>
         <button class="btn primary">Yadda saxla</button></form></div>`;
   $('#sf').onsubmit = async e => {
       e.preventDefault(); const f = e.target;
-      try { for (const k of ['elaqe_telefon', 'elaqe_whatsapp', 'elaqe_email', 'qiymet', 'sinaq_gun']) if ((sis[k] || '') !== f[k].value.trim()) {
+      try { for (const k of ['elaqe_telefon', 'elaqe_whatsapp', 'elaqe_email', 'operator_ad', 'operator_voen', 'operator_unvan', 'qiymet', 'sinaq_gun']) if ((sis[k] || '') !== f[k].value.trim()) {
           if (k in sis) await q(sb.from('sistem').update({ deyer: f[k].value.trim() }).eq('acar', k)); else await q(sb.from('sistem').insert({ acar: k, deyer: f[k].value.trim() })); }
         await sistemOxu(); toast('Yadda saxlanıldı'); } catch (er) { fail(er); }
     };
