@@ -4984,7 +4984,7 @@ async function ucotNetice(il) {
   const top = { ...A[0] }; Object.keys(top).forEach(k => { if (k !== 'f') top[k] = 0; });
   const uy = (k, h) => String(k) === h || String(k).startsWith(h + '.');
   const qoy = (o, k, m) => { o[k] = r2(o[k] + m); top[k] = r2(top[k] + m); };
-  Y.forEach(e => { if (e.t < a || e.t > b) return; const o = A[+e.t.slice(5, 7) - 1];
+  Y.forEach(e => { if (e.t < a || e.t > b || e.mn === BAGLANIS) return; const o = A[+e.t.slice(5, 7) - 1];
     [[e.dt, 1], [e.kt, -1]].forEach(([h, s_]) => { const m = s_ * e.m; h = String(h);
       if (uy(h, '601')) { qoy(o, 'satis', -m); if (e.mn === 'Aylıq satış') qoy(o, 'perakende', -m); }
       else if (/^6/.test(h)) qoy(o, 'diger', -m);
@@ -5006,7 +5006,7 @@ async function pageMZ(params) {
   shell('mz', 'Mənfəət / Zərər', String(il), `<select class="in" id="mil" style="width:auto">${[0, 1, 2, 3].map(i => new Date().getFullYear() - i).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>`);
   $('#mil').onchange = e => { location.hash = '#/mz?il=' + e.target.value; };
   $('#page').innerHTML = '<div class="card empty">Hesablanır…</div>';
-  const [{ A, setir, MQ, evvel, evvelMenbe }, N] = await Promise.all([mzMelumat(il), ucotNetice(il)]);
+  const [{ A, setir, MQ, evvel, evvelMenbe }, N, MV] = await Promise.all([mzMelumat(il), ucotNetice(il), mvHesab(il).catch(() => null)]);
   const T = N.top, mf = T.menfeet, xerc = r2(T.gelir - mf);
   const malAy = new Map(setir.map(x => [x.f, x.mal]));
   const inp = (id, v, ph) => w ? `<input class="in" id="${id}" style="text-align:right;padding:5px 8px;width:150px" value="${v != null && v !== '' ? esc(v) : ''}" placeholder="${ph}">` : '';
@@ -5016,8 +5016,19 @@ async function pageMZ(params) {
       <div class="card kpi"><div class="lbl">Gəlir</div><div class="val">${man(T.gelir)}</div><div class="cmp">satış ${man(T.satis)}${T.diger ? ` · digər ${man(T.diger)}` : ''}</div></div>
       <div class="card kpi"><div class="lbl">Xərclər</div><div class="val">${man(xerc)}</div><div class="cmp">maya dəyəri ${man(T.maya)}</div></div>
       <div class="card kpi"><div class="lbl">${mf >= 0 ? 'Mənfəət' : 'Zərər'}</div><div class="val ${mf >= 0 ? 'pos' : 'neg'}">${man(Math.abs(mf))}</div><div class="cmp">${il}</div></div>
-      <div class="card kpi"><div class="lbl">Mənfəət vergisi (20%)</div><div class="val">${man(Math.max(0, mf) * 0.2)}</div><div class="cmp">ilin nəticəsinə görə</div></div></div>
+      ${MV ? `<div class="card kpi"><div class="lbl">Mənfəət vergisi</div><div class="val">${man(MV.vergi)}</div><div class="cmp">vergiyə cəlb olunan ${man(MV.baza)}</div></div>` : ''}</div>
     ${T.tey > 0.005 ? `<div class="banner b-amber-bg" style="margin-top:16px">${man(T.tey)} məbləğində gələn qaimənin növü (mal / xidmət) təyin olunmayıb — <a href="#/kontragent?t=nov">Kontragentlər → Mal / Xidmət</a> bölməsində seçin.</div>` : ''}
+    ${MV ? `<div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Mənfəət vergisi · ${il}</h3>
+      <table class="t" data-flt="0" style="max-width:680px"><tbody>
+        <tr><td>Uçot üzrə mənfəət (zərər)</td><td class="n">${fmt(MV.menfeet, 2)}</td></tr>
+        <tr><td>+ Gəlirdən çıxılmayan xərclər</td><td class="n">${w ? inp('mvcix', mvYazi(A, il).cix, '0') : fmt(MV.cix, 2)}</td></tr>
+        <tr><td>− Azadolmalar və güzəştlər</td><td class="n">${w ? inp('mvguz', mvYazi(A, il).guz, '0') : fmt(MV.guz, 2)}</td></tr>
+        ${MV.mikro ? `<tr><td>− Mikro sahibkarlıq subyektinin güzəşti (75%)</td><td class="n">${fmt(MV.mikro, 2)}</td></tr>` : ''}
+        ${il === MV.il1 ? `<tr><td>Uçotdan əvvəlki illərin keçirilən zərəri</td><td class="n">${w ? inp('mvkec', mvYazi(A, il).kec, '0') : fmt(num(mvYazi(A, il).kec), 2)}</td></tr>` : ''}
+        <tr><td>− Keçmiş illərin zərəri</td><td class="n">${fmt(MV.zerer, 2)}</td></tr>
+        <tr><td><b>Vergiyə cəlb olunan mənfəət</b></td><td class="n"><b>${fmt(MV.baza, 2)}</b></td></tr>
+        <tr><td><b>Mənfəət vergisi (20%)</b></td><td class="n"><b>${fmt(MV.vergi, 2)}</b></td></tr>
+        ${MV.qalanZerer > 0.004 ? `<tr><td>Sonrakı illərə keçən zərər</td><td class="n">${fmt(MV.qalanZerer, 2)}</td></tr>` : ''}</tbody></table></div>` : ''}
     <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Mal qalığı · ${il}</h3>
       <table class="t" data-flt="0" style="max-width:680px"><tbody>
         <tr><td>Keçən ildən qalıq (01.01.${il})</td><td class="n">${w && !MQ.mh ? inp('mqev', A['mal_qaliq_' + il], fmt(evvel, 2)) : fmt(evvel, 2)}${evvelMenbe ? `<div class="cell-sub">${evvelMenbe}</div>` : ''}</td></tr>
@@ -5034,6 +5045,8 @@ async function pageMZ(params) {
   const saxla = (id, k) => { if ($(id)) $(id).onchange = async ev => { try { const v = ev.target.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
     await ayarYaz(A, k, v); S.cache.ayar = null; toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } }; };
   saxla('#mqev', 'mal_qaliq_' + il); saxla('#mqson', 'mal_qaliq_son_' + il);
+  [['#mvcix', 'cix'], ['#mvguz', 'guz'], ['#mvkec', 'kec']].forEach(([id, k]) => { if ($(id)) $(id).onchange = async ev => { try { const v = ev.target.value.trim().replace(/\s/g, '').replace(',', '.'); if (v && isNaN(+v)) return toast('Rəqəm yazın');
+    const O = mvYazi(A, il); if (v) O[k] = v; else delete O[k]; await ayarYaz(A, 'mv_' + il, JSON.stringify(O)); S.cache = {}; toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } }; });
 }
 
 /* ---------- İllik bəyannamə (gəlir / mənfəət vergisi) ----------
@@ -9204,6 +9217,32 @@ const MXDB = {
   hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'mx:%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: +x.acar.slice(3) }; } catch (_) { return null; } }).filter(Boolean),
   yaz: async (id, row) => { const v = JSON.stringify(row), k = 'mx:' + id; const u = await q(sb.from('ayarlar').update({ deyer: v }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: v })); S.cache.ayar = null; },
   sil: async id => { await q(sb.from('ayarlar').delete().eq('acar', 'mx:' + id)); S.cache.ayar = null; } };
+/* İl sonunun bağlanması və mənfəət vergisi.
+   Vergiyə cəlb olunan mənfəət = uçot mənfəəti + gəlirdən çıxılmayan xərclər − azadolma və güzəştlər − mikro sahibkar güzəşti (VM 106.1.20, 75%)
+   − keçmiş illərin zərəri (VM 121, 5 ilədək); dərəcə 20% (VM 105.1). Əl ilə daxil edilənlər ayarlarda: mv_<il> = { cix, guz, kec }. */
+const BAGLANIS = 'İl sonu bağlanışı', MV_DERECE = 0.2;
+function ilMenfeetler(Y) { const M = new Map();
+  Y.forEach(e => { if (e.mn === BAGLANIS) return; const il = +String(e.t).slice(0, 4);
+    [[e.dt, -1], [e.kt, 1]].forEach(([k, s_]) => { if (/^[67]/.test(hpAna(k))) M.set(il, r2((M.get(il) || 0) + s_ * e.m)); }); });
+  return M; }
+const mvYazi = (A, il) => { try { return JSON.parse(A['mv_' + il] || '{}'); } catch (_) { return {}; } };
+const mvMikro = (A, il) => { try { return JSON.parse(A['beyan_' + il] || '{}').mikro === '1'; } catch (_) { return false; } };
+function mvHesabY(PY, A, il, il1) {
+  const Z = [], kec = num(mvYazi(A, il1).kec); if (kec > 0) Z.push({ il: il1 - 1, m: kec });
+  let R = null;
+  for (let y_ = Math.min(il1 || il, il); y_ <= il; y_++) { const O = mvYazi(A, y_), menfeet = r2(PY.get(y_) || 0), cix = r2(num(O.cix)), guz = r2(num(O.guz));
+    const baza0 = r2(menfeet + cix - guz), mikro = baza0 > 0 && mvMikro(A, y_) ? r2(baza0 * 0.75) : 0;
+    let qal = r2(baza0 - mikro), zerer = 0;
+    if (baza0 < 0) { Z.push({ il: y_, m: -baza0 }); qal = 0; }
+    else Z.filter(z => z.m > 0.004 && z.il >= y_ - 5).forEach(z => { const a_ = Math.min(z.m, qal); z.m = r2(z.m - a_); qal = r2(qal - a_); zerer = r2(zerer + a_); });
+    R = { il: y_, menfeet, cix, guz, mikro, zerer, baza: Math.max(0, qal), vergi: r2(Math.max(0, qal) * MV_DERECE), qalanZerer: r2(Z.filter(z => z.il >= y_ - 4).reduce((t, z) => t + z.m, 0)) }; }
+  return R;
+}
+async function mvHesab(il) {
+  const A = await ayarlar(); if (fsMi(A) || sadeMi(A)) return null;
+  const Y = await defterQur(`${il}-12-31`), PY = ilMenfeetler(Y), BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? +A.ucot_basla.slice(0, 4) : Math.min(...PY.keys(), il);
+  return { ...mvHesabY(PY, A, il, BAS), il1: BAS };
+}
 // mühasibat yazılışları: məlumat dəyişməyibsə (dv eyni) əvvəlki nəticə qaytarılır
 async function defterQur(b) {
   const dv = await dvAl(), C = defterQur.C && defterQur.C.dv === dv ? defterQur.C : (defterQur.C = { dv, L: new Map() });
@@ -9423,6 +9462,18 @@ async function defterQur0(b) {
       const key = h + '|' + e.v, o = B_.get(key) || { h, v: e.v, s: 0, t: '' }; o.s = r2(o.s + (d ? e.m : -e.m)); if (e.t >= o.t) { o.t = e.t; o.mn = e.mn; } B_.set(key, o); }));
     B_.forEach(o => { if (Math.abs(o.s) < 0.005 || Math.abs(o.s) > 0.25 || /qaimə$/i.test(o.mn || '')) return; const mz = 'Yuvarlaqlaşdırma fərqi (qəpik) bağlandı';
       if (o.s > 0) y(o.t, '731', o.h, o.s, mz, 'Yuvarlaqlaşdırma', o.v); else y(o.t, o.h, '611', -o.s, mz, 'Yuvarlaqlaşdırma', o.v); }); }
+  // il sonunun bağlanması (başa çatmış illər): gəlir və xərc hesabları → 801, mənfəət vergisi xərci (Dt 901 — Kt 521),
+  // xalis nəticə → 341, növbəti ilin əvvəlində 341 → 343 (keçmiş illərin bölüşdürülməmiş mənfəəti)
+  { const buIl = +today().slice(0, 4), PY = ilMenfeetler(Y), iller = [...PY.keys()].filter(z => z < buIl && `${z}-12-31` <= b).sort(), mvOk = !fsMi(A) && !sadeMi(A), ilBas = BAS ? +BAS.slice(0, 4) : iller[0];
+    iller.forEach(il => { const t = `${il}-12-31`, t2 = `${il + 1}-01-01`, H = new Map();
+      Y.forEach(e => { if (+e.t.slice(0, 4) !== il || e.mn === BAGLANIS) return; [[e.dt, 1], [e.kt, -1]].forEach(([k, s_]) => { if (/^[67]/.test(hpAna(k))) H.set(k, r2((H.get(k) || 0) + s_ * e.m)); }); });
+      let P = 0; [...H.entries()].sort((p_, q_) => p_[0].localeCompare(q_[0], 'en', { numeric: true })).forEach(([k, v]) => { if (Math.abs(v) < 0.005) return; P = r2(P - v);
+        if (v < 0) y(t, k, '801', -v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); else y(t, '801', k, v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); });
+      const mv = mvOk ? mvHesabY(PY, A, il, ilBas).vergi : 0;
+      if (mv > 0) { y(t, '901', '521', mv, `Mənfəət vergisi hesablanıb — ${il}`, 'Mənfəət vergisi'); y(t, '801', '901', mv, `Mənfəət vergisi xərcinin bağlanması — ${il}`, BAGLANIS); }
+      const N = r2(P - mv);
+      if (N > 0) { y(t, '801', '341', N, `Xalis mənfəət — ${il}`, BAGLANIS); y(t2, '341', '343', N, `${il} ilin xalis mənfəəti keçmiş illərin mənfəətinə`, BAGLANIS); }
+      else if (N < 0) { y(t, '341', '801', -N, `Xalis zərər — ${il}`, BAGLANIS); y(t2, '343', '341', -N, `${il} ilin xalis zərəri keçmiş illərin nəticəsinə`, BAGLANIS); } }); }
   Y.sort((p, q_) => p.t < q_.t ? -1 : p.t > q_.t ? 1 : 0);
   // bank əməliyyatlarının qaydalarla dəqiqləşdirilmiş kateqoriyası (çıxarışda göstərmək üçün)
   Y.bankKat = new Map(be.filter(x => !MXB[x.id] && x.kateqoriya && x.kateqoriya !== KAT0.get(x.id) && BANK_KAT.includes(x.kateqoriya)).map(x => [x.id, x.kateqoriya]));
@@ -9575,7 +9626,7 @@ async function pageMuhuc(params) {
       `;
   } else if (t === 'mz') {
     // 1 №-li MMUS, Əlavə 4 — xərclərin funksiyaları üzrə
-    const v = k => r2(D.filter(x => hpAna(x.k) === k).reduce((s_, x) => s_ + x.d - x.kr, 0));
+    const DM = dsc(Y.filter(e => e.mn !== BAGLANIS), a, b), v = k => r2(DM.filter(x => hpAna(x.k) === k).reduce((s_, x) => s_ + x.d - x.kr, 0));
     const gelir = -r2(v('601') + v('602') + v('603')), maya = v('701'), umumi = r2(gelir - maya), sair = -v('611'), kom = v('711'), inz = v('721'), sx = v('731'), day = -r2(v('621') + v('741'));
     const emel = r2(umumi + sair - kom - inz - sx + day), mal = -r2(v('631') + v('751')), pay = -v('811'), vqm = r2(emel + mal + pay), vg = r2(v('901') + v('902')), adi = r2(vqm - vg), fov = -r2(v('641') + v('761')), xalis = r2(adi + fov);
     const R = [['60', 'Əsas əməliyyat gəliri', gelir], ['70', 'Satışın maya dəyəri', -maya], ['', 'Ümumi mənfəət (zərər)', umumi, 1], ['61', 'Sair əməliyyat gəlirləri', sair], ['71', 'Kommersiya xərcləri', -kom], ['72', 'İnzibati xərclər', -inz], ['73', 'Sair əməliyyat xərcləri', -sx],
