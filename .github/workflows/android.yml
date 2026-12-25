@@ -20,18 +20,18 @@ jobs:
           gradle-version: '8.9'
       - name: İmza açarı
         env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          KS_PASS_S: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_SEED: ${{ secrets.ANDROID_SEED }}
         run: |
-          KS="$RUNNER_TEMP/facts.jks"
-          if [ -n "$KS_B64" ] && [ -n "$KS_PASS_S" ]; then
-            echo "$KS_B64" | base64 -d > "$KS"; P="$KS_PASS_S"
-          else
-            echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD yoxdur — müvəqqəti açarla imzalanır"
-            P=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore "$KS" -storepass "$P" -keypass "$P" -alias facts -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FACTS"
-          fi
+          KS="$RUNNER_TEMP/facts.p12"
+          P=$(openssl rand -hex 16)
           echo "::add-mask::$P"
+          if [ -n "$ANDROID_SEED" ]; then
+            python -m pip install -q cryptography
+            python -I android/acar.py "$KS" "$P"
+          else
+            echo "::warning::ANDROID_SEED yoxdur — müvəqqəti açarla imzalanır"
+            keytool -genkeypair -keystore "$KS" -storetype pkcs12 -storepass "$P" -keypass "$P" -alias facts -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FACTS"
+          fi
           echo "KS_FILE=$KS" >> "$GITHUB_ENV"
           echo "KS_PASS=$P" >> "$GITHUB_ENV"
       - name: Yığ

@@ -16,6 +16,7 @@ android {
         release {
             if (ksFile) {
                 storeFile file(ksFile)
+                storeType 'pkcs12'
                 storePassword System.getenv('KS_PASS')
                 keyAlias System.getenv('KS_ALIAS') ?: 'facts'
                 keyPassword System.getenv('KS_PASS')
