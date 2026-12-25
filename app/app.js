@@ -16,11 +16,12 @@ const BREND_AD = 'FACTS';   // mühasibat görünüşünün adı — dəyişmək
 let BREND = GIRIS_BREND, SUAR = '';
 function brendQur(b) {
   BREND = b ? 'ledgera' : '';
-  CFG.FIRMA_ADI = BREND ? BREND_AD : POS_AD;
-  SUAR = BREND ? 'Mühasibat uçotu' : 'Nisyə və kredit satışının uçotu';
-  try { LOGO = BREND ? LOGO_LEDGERA : LOGO_POS; } catch (_) { /* ilk çağırışda loqolar hələ elan olunmayıb */ }
-  document.body.classList.toggle('br-ledgera', !!BREND);
-  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = BREND ? '#0f2c56' : '#3a2a1f';
+  // Görünüş hər iki bölmədə eynidir (FACTS); BREND yalnız mühasibat bölməsinin iş məntiqini seçir
+  CFG.FIRMA_ADI = BREND_AD;
+  SUAR = BREND ? 'Mühasibat uçotu' : 'Satış və kassa';
+  try { LOGO = LOGO_LEDGERA; } catch (_) { /* ilk çağırışda loqolar hələ elan olunmayıb */ }
+  document.body.classList.add('br-ledgera');
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = '#0f2c56';
 }
 brendQur(GIRIS_BREND);
 // fayl yolları (kodlar.json və s.) app.js-in yanındadır
@@ -164,7 +165,7 @@ const LEDGERA_ART = `<svg class="lg-art" viewBox="0 0 420 300" fill="none" aria-
   <path d="M30 210 L100 170 L170 185 L240 120 L330 55" stroke="#8fc0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M312 50 L338 48 L332 74" stroke="#8fc0ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
-let LOGO = BREND ? LOGO_LEDGERA : LOGO_POS;
+let LOGO = LOGO_LEDGERA;
 // Dükanın sahəsi: nümunə yazılar ona uyğun dəyişir
 const SAHELER = [['muhasibat', 'Mühasibat uçotu (qaimə, ƏDV, əmək haqqı)'], ['mebel', 'Mebel'], ['elektronika', 'Elektronika və məişət texnikası'], ['telefon', 'Telefon və aksesuar'], ['geyim', 'Geyim və ayaqqabı'],
   ['tikinti', 'Tikinti materialları'], ['xalca', 'Xalça və ev tekstili'], ['zinet', 'Zərgərlik'], ['market', 'Market və ərzaq'], ['diger', 'Digər']];
@@ -726,7 +727,7 @@ function shell(active, title, sub, tools, body) {
    <aside class="side"><div class="logo">${LOGO}<div><span>${esc(CFG.FIRMA_ADI)}</span>${BREND ? '' : `<small>${S.magaza ? esc(S.magaza.ad) : S.admin ? 'Admin' : ''}</small>`}</div></div>
     ${BREND && S.magaza && !S.adminBaxir ? `<button class="lg-sirket" id="lgsir" type="button"><span class="lg-ini">${esc(basHerf(S.magaza.ad))}</span><div><b>${esc(S.magaza.ad)}</b><small>Aktiv şirkət</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
     ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && muhFirma()) ? `<div class="firma-sec"><select id="fsec" title="Firmanı dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
-    <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) && !(BREND && S.magaza) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza && !BREND ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Dükan'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
+    <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) && !(BREND && S.magaza) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza && !BREND ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Mağaza'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
     <div class="who"><b>${esc(S.ad)}</b>${esc((S.user.email || '').replace(ISCI_DOMEN, ''))}<br><span style="font-size:11.5px;opacity:.8">${S.admin && !S.magaza ? 'Super admin' : S.magaza && S.magaza.sahib_id === S.user.id ? 'Şirkət sahibi' : VEZIFE_AD[S.rol] || ''}</span><br><button id="out">Çıxış</button></div></aside>
    <div class="mobile-bar"><button id="geri" class="mb-geri" ${active === 'menyu' || (S.rol === 'kuryer' && active === 'yigim') ? 'style="visibility:hidden"' : ''}>‹ Geri</button><b ${mbSec ? 'id="mbfirma" style="cursor:pointer"' : ''}>${LOGO}${esc(firmaAdi())}${mbSec ? ' ▾' : ''}</b><button id="out2">Çıxış</button></div>
    <main class="main">${BREND ? lgUst() : ''}${S.adminBaxir ? `<div class="admin-bar no-print"><span>Admin rejimi: <b>${esc(S.magaza.ad)}</b> şirkətinə baxırsınız — hər şeyi görə və düzəldə bilərsiniz</span><button class="btn sm" id="admgeri">← Admin panelə qayıt</button></div>` : ''}${S.magaza && muhFirma() && S.rol !== 'kuryer' ? mUstPanel(active) : ''}${abuneBanner()}<div class="topbar">${(() => { const n_ = [...(typeof NAV !== 'undefined' ? NAV : []), ...(typeof NAV_M !== 'undefined' ? NAV_M : [])].find(n => n[0] === active); return n_ && ICON[n_[2]] ? `<span class="tb-ico no-print" aria-hidden="true">${ico(n_[2])}</span>` : ''; })()}<div><h2>${title}</h2><div class="sub">${sub || ''}</div></div><div class="tools">${tools || ''}</div></div>
@@ -6599,7 +6600,7 @@ async function pageMuqRed(id, params) {
 // Saytı telefonda / kompüterdə ayrıca proqram kimi quraşdırmaq (PWA)
 const quraşdırılıb = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 async function proqramQur() {
-  const ad = BREND === 'ledgera' ? BREND_AD : 'SimplePOS';
+  const ad = BREND_AD;
   if (window.QURASDIR) { const e = window.QURASDIR; window.QURASDIR = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome === 'accepted') toast(ad + ' quraşdırıldı — ikonu iş masasında / ekranda tapın', 5000); return; }
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const addim = ios ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Safari</b>-də açın (Chrome-da yox).</li><li>Aşağıdakı <b>Paylaş</b> düyməsinə basın (kvadrat və yuxarı ox ⬆️).</li><li>Siyahıdan <b>“Ana ekrana əlavə et”</b> (Add to Home Screen) seçin.</li><li><b>Əlavə et</b>ə basın — ekranda ${ad} ikonu çıxacaq.</li></ol>`
@@ -12046,7 +12047,10 @@ async function pageAyarlar(params) {
   if (params.get('t') === 'ist') { location.hash = '#/heyet'; return; }
   const t = BOL.some(x => x[0] === params.get('t')) ? params.get('t') : 'umumi';
   shell('ayarlar', 'Ayarlar', '', '');
-  const [A, ist0] = await Promise.all([ayarlar(), q(sb.from('uzvler').select('*').eq('magaza_id', S.magaza.id).order('yaradildi'))]);
+  const [A, ist0, D] = await Promise.all([ayarlar(), q(sb.from('uzvler').select('*').eq('magaza_id', S.magaza.id).order('yaradildi')),
+    t === 'umumi' ? q(sb.rpc('destek_melumat')).catch(() => null) : null]);
+  const dz = x => new Date(x).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const dAcik = !!(D && D.bitir && new Date(D.bitir) > new Date());
   const ist = ist0.filter(i => !i.admin_giris || i.user_id === S.user.id);
   const rolAd = { gozleyir: '— Təsdiq gözləyir —', admin: 'Admin', muhasib: 'Mühasib', operator: 'Operator', sahibkar: 'Direktor', kuryer: 'Kuryer', bloklu: 'Bloklanıb' };
   const dis = w ? '' : 'disabled';
@@ -12062,7 +12066,10 @@ async function pageAyarlar(params) {
           ${sat('İstifadəçilər', String(ist.length))}
           ${S.sistem.qiymet ? sat('Qiymət', esc(S.sistem.qiymet)) : ''}
           ${el ? sat('Uzatmaq üçün', el) : ''}</tbody></table></div>
-      <div class="card" style="margin-top:16px"><h3>${muh ? 'Şirkət' : 'Dükan'}</h3>
+      ${D ? `<div class="card" style="margin-top:16px"><h3>Dəstəyə giriş ${dAcik ? `<span class="badge b-green">${dz(D.bitir)}-dək icazə var</span>` : '<span class="badge b-gray">bağlıdır</span>'}</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${dAcik ? '<button class="btn" data-ds="0">İcazəni geri al</button>' : '<button class="btn primary" data-ds="24">24 saatlıq icazə ver</button><button class="btn" data-ds="72">3 günlük icazə ver</button>'}</div>
+        ${(D.girisler || []).length ? `<table class="t" style="margin-top:12px;width:auto"><thead><tr><th>Giriş vaxtı</th><th>Dəstək əməkdaşı</th></tr></thead><tbody>${D.girisler.map(g => `<tr><td>${dz(g.zaman)}</td><td>${esc(g.email || '')}</td></tr>`).join('')}</tbody></table>` : ''}</div>` : ''}
+      <div class="card" style="margin-top:16px"><h3>${muh ? 'Şirkət' : 'Mağaza'}</h3>
         <form id="mgf" class="row3" style="margin:0"><div class="field"><label class="f">${muh ? 'Şirkətin adı' : 'Dükanın adı'}</label><input class="in" name="ad" value="${esc(S.magaza.ad)}" ${yaz ? '' : 'disabled'} required></div>
           <div class="field" ${BREND ? 'style="display:none"' : ''}><label class="f">Sahə</label><select class="in" name="sahe" ${yaz ? '' : 'disabled'}>${saheOpt(S.magaza.sahe || 'mebel')}</select></div>
           <div class="field"><label class="f">Telefon</label><input class="in" name="tel" value="${esc(S.magaza.telefon || '')}" ${yaz ? '' : 'disabled'}></div>
@@ -12134,6 +12141,9 @@ async function pageAyarlar(params) {
       if (await tesdiq(`Sahə "${saheAd(e.target.value)}" olaraq dəyişdirilsin?${e.target.value === 'muhasibat' ? ' Menyuda qaimə, ƏDV və əmək haqqı bölmələri açılacaq.' : ''}`)) $('#mgf').requestSubmit();
       else e.target.value = S.magaza.sahe || 'mebel';
     };
+    $$('[data-ds]').forEach(b => b.onclick = async () => { b.disabled = true;
+      try { await q(sb.rpc('destek_icaze_ver', { saat: +b.dataset.ds })); toast(+b.dataset.ds ? 'Dəstəyə giriş icazəsi verildi' : 'İcazə geri alındı'); pageAyarlar(params); }
+      catch (er) { b.disabled = false; fail(er); } });
     $('#mgf').onsubmit = async e => {
       e.preventDefault(); const f = e.target;
       try { await q(sb.from('magazalar').update({ ad: f.ad.value.trim(), telefon: f.tel.value.trim() || null, sahe: f.sahe.value }).eq('id', S.magaza.id));
@@ -12179,7 +12189,7 @@ async function telegramKart() {
        <div><small style="display:block">Göndərmə saatı (Bakı)</small><b><select class="in" id="tgsaat" style="padding:4px 8px;width:auto">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === saat ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('')}</select></b></div></div>` :
       `<ol style="font-size:13.5px;padding-left:18px;margin:0 0 12px;line-height:1.7">
         <li>Telegram-da <a href="https://t.me/BotFather" target="_blank"><b>@BotFather</b></a>-i açın, <b>/newbot</b> yazın.</li>
-        <li>Bota ad verin (məs. <i>SimplePOS hesabat</i>), sonra sonu <b>bot</b> ilə bitən istifadəçi adı (məs. <i>simplepos_hesabat_bot</i>).</li>
+        <li>Bota ad verin (məs. <i>FACTS hesabat</i>), sonra sonu <b>bot</b> ilə bitən istifadəçi adı (məs. <i>facts_hesabat_bot</i>).</li>
         <li>BotFather-in verdiyi uzun kodu (token) aşağıya yapışdırın.</li></ol>`}
     <form id="tgf" class="field" style="display:flex;gap:8px;align-items:flex-end">
       <div style="flex:1"><label class="f">${qosulub ? 'Tokeni dəyiş' : 'Bot tokeni'}</label><input class="in" type="password" name="tk" autocomplete="off" placeholder="${qosulub ? '••••••••' : '123456789:ABC…'}"></div>
@@ -12276,14 +12286,14 @@ async function pageAdminIst() {
     $('#toplusil').onclick = () => {
       const sl = rows.filter(r => sec.has(r.user_id)), fn = new Set(sl.flatMap(r => (r.firmalar || []).map(f => f.ad)));
       const m = modal(`${sl.length} istifadəçini sil`, `<div style="max-height:180px;overflow:auto;font-size:13.5px;margin-bottom:10px">${sl.map(r => `<div>${esc(r.email)}${r.ad ? ` <span class="muted">· ${esc(r.ad)}</span>` : ''}</div>`).join('')}</div>
-        ${fn.size ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxslərin olan şirkətləri də <b>bütün məlumatları ilə</b> sil (${fn.size} şirkətə bağlıdırlar; başqa üzvü olan şirkətlərə toxunulmur)</span></label>` : ''}
-        <div class="banner b-red-bg" style="margin-top:12px;font-size:13px">Bu əməliyyat geri qaytarılmır.</div>`,
+        ${fn.size ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxslərin olan şirkətləri də bağla (${fn.size} şirkətə bağlıdırlar; başqa üzvü olan şirkətlərə toxunulmur; 30 gün ərzində bərpa etmək olar)</span></label>` : ''}
+        <div class="banner b-red-bg" style="margin-top:12px;font-size:13px">Hesabın silinməsi geri qaytarılmır.</div>`,
         `<button class="btn" data-close>Ləğv et</button><button class="btn danger" id="silok">Hamısını sil</button>`);
       $('#silok', m).onclick = async () => { const fs = $('#fsil', m) && $('#fsil', m).checked;
-        if (!await tesdiq(`${sl.length} hesab${fs ? ' və onların şirkətləri' : ''} həmişəlik silinsin?`)) return;
+        if (!await tesdiq(`${sl.length} hesab həmişəlik silinsin${fs ? ', onların şirkətləri bağlansın' : ''}?`)) return;
         $('#silok', m).disabled = true; let ok = 0, fc = 0; const xeta = [];
         for (const r of sl) { try { fc += await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })) || 0; ok++; } catch (er) { xeta.push(`${r.email}: ${(er && er.message) || er}`); } }
-        closeModal(); toast(`${ok} hesab silindi${fc ? ` · ${fc} şirkət` : ''}`, 5000);
+        closeModal(); toast(`${ok} hesab silindi${fc ? ` · ${fc} şirkət bağlandı` : ''}`, 5000);
         if (xeta.length) await sorus('Silinmədi:\n' + xeta.join('\n'), { ok: 'Bağla', legv: 'Bağla', danger: false });
         pageAdminIst(); };
     };
@@ -12291,13 +12301,13 @@ async function pageAdminIst() {
       const r = rows.find(x => x.user_id === b.dataset.isil), fl = r.firmalar || [];
       const m = modal('İstifadəçini sil', `<p style="margin-top:0">Hesab silinəcək: <b>${esc(r.email)}</b>${r.ad ? ` (${esc(r.ad)})` : ''}. Bu şəxs bir daha bu e-poçt və şifrə ilə daxil ola bilməyəcək — eyni e-poçtla yenidən qeydiyyatdan keçə bilər.</p>
         ${fl.length ? `<div style="font-size:13.5px;margin-bottom:8px">Bağlı olduğu şirkətlər: ${fl.map(f => `<b>${esc(f.ad)}</b> (${rolA[f.rol] || f.rol})`).join(', ')}</div>
-          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxsin olan şirkətləri də <b>bütün məlumatları ilə</b> sil (başqa üzvü olan şirkətlərə toxunulmur)</span></label>` : ''}
-        <div class="banner b-red-bg" style="margin-top:12px;font-size:13px">Bu əməliyyat geri qaytarılmır.</div>`,
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxsin olan şirkətləri də bağla (başqa üzvü olan şirkətlərə toxunulmur; 30 gün ərzində bərpa etmək olar)</span></label>` : ''}
+        <div class="banner b-red-bg" style="margin-top:12px;font-size:13px">Hesabın silinməsi geri qaytarılmır.</div>`,
         `<button class="btn" data-close>Ləğv et</button><button class="btn danger" id="silok">Hesabı sil</button>`);
       $('#silok', m).onclick = async () => { const fs = $('#fsil', m) && $('#fsil', m).checked;
-        if (!await tesdiq(`${r.email} ${fs ? 'və onun şirkətləri ' : ''}həmişəlik silinsin?`)) return;
+        if (!await tesdiq(`${r.email} həmişəlik silinsin${fs ? ', onun şirkətləri bağlansın' : ''}?`)) return;
         $('#silok', m).disabled = true;
-        try { const n = await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })); closeModal(); toast(`${r.email} silindi${n ? ` · ${n} şirkət silindi` : ''}`); pageAdminIst(); }
+        try { const n = await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })); closeModal(); toast(`${r.email} silindi${n ? ` · ${n} şirkət bağlandı` : ''}`); pageAdminIst(); }
         catch (er) { $('#silok', m).disabled = false; await sorus(`Silinmədi: ${r.email}\n${(er && er.message) || er}`, { ok: 'Bağla', legv: 'Bağla', danger: false }); } };
     });
   };
@@ -12309,7 +12319,11 @@ async function pageAdmin(params) {
     <div class="seg" id="nov">${[['hamisi', 'Hamısı'], ['satis', 'Satış'], ['muhasibat', 'Mühasibat']].map(([k, t], i) => `<button data-n="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
     <div class="seg" id="fil">${[['hamisi', 'Hamısı'], ['aktiv', 'Aktiv'], ['bitir', 'Bitir (7 gün)'], ['bitib', 'Bitib']].map(([k, t], i) => `<button data-f="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>`);
   admTabBagla();
-  const [rows, sis, ode] = await Promise.all([q(sb.rpc('admin_magazalar')), sistemOxu(), q(sb.from('abune_odenisleri').select('*').order('tarix', { ascending: false }))]);
+  const [rows, sis, ode, dv] = await Promise.all([q(sb.rpc('admin_magazalar')), sistemOxu(), q(sb.from('abune_odenisleri').select('*').order('tarix', { ascending: false })),
+    q(sb.rpc('admin_destek_veziyyet')).catch(() => [])]);
+  const dvM = new Map((dv || []).map(x => [x.id, x]));
+  rows.forEach(r => { const x = dvM.get(r.id) || {}; r.icaze = !!(x.destek_icaze_bitir && new Date(x.destek_icaze_bitir) > new Date()); r.silinme = x.silinme_tarixi || null; });
+  const silinmeGun = r => fd(new Date(new Date(r.silinme).getTime() + 30 * 864e5).toISOString().slice(0, 10));
   const buAy = ayBasi(today());
   const gelirAy = ode.filter(o => o.tarix >= buAy).reduce((a, o) => a + num(o.mebleg), 0);
   const gelirCem = ode.reduce((a, o) => a + num(o.mebleg), 0);
@@ -12337,8 +12351,8 @@ async function pageAdmin(params) {
       </div>
       <div class="card" style="margin-top:16px"><h3>Abunə gəliri — son 12 ay</h3>
         <div class="bars">${son12.map(x => `<div class="col" title="${ayAdi(x.ay)}: ${man(x.c)}"><div class="pair"><div class="bar" style="height:${x.c / mx * 100}%;background:var(--c1)"></div></div><div class="lbl">${ayQisa(x.ay)}</div></div>`).join('')}</div></div>
-      <div class="tbl-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>Dükan</th><th class="hide-m">Əlaqə</th><th class="hide-m">Qeydiyyat</th><th>Abunə</th><th class="n hide-m">Ödəyib</th><th class="n hide-m">Müştəri / satış</th><th class="hide-m">Son iş</th><th class="hide-m"></th></tr></thead>
-      <tbody>${list.map(r => `<tr><td><div class="cell-main">${esc(r.ad)} <span class="badge ${r.sahe === 'muhasibat' ? 'b-blue' : 'b-gray'}">${esc(saheAd(r.sahe))}</span></div><div class="cell-sub">${esc(r.uzvler || r.sahib_ad || '')}${r.uzv_sayi > 1 ? ` · ${r.uzv_sayi} istifadəçi` : ''}${r.admin_qeyd ? ` · <i>${esc(r.admin_qeyd)}</i>` : ''}</div>
+      <div class="tbl-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>Şirkət</th><th class="hide-m">Əlaqə</th><th class="hide-m">Qeydiyyat</th><th>Abunə</th><th class="n hide-m">Ödəyib</th><th class="n hide-m">Müştəri / satış</th><th class="hide-m">Son iş</th><th class="hide-m"></th></tr></thead>
+      <tbody>${list.map(r => `<tr><td><div class="cell-main">${esc(r.ad)} <span class="badge ${r.sahe === 'muhasibat' ? 'b-blue' : 'b-gray'}">${esc(saheAd(r.sahe))}</span>${r.icaze ? ' <span class="badge b-green">Dəstəyə icazə var</span>' : ''}${r.silinme ? ` <span class="badge b-red">Bağlanıb · ${silinmeGun(r)}-dən silinə bilər</span>` : ''}</div><div class="cell-sub">${esc(r.uzvler || r.sahib_ad || '')}${r.uzv_sayi > 1 ? ` · ${r.uzv_sayi} istifadəçi` : ''}${r.admin_qeyd ? ` · <i>${esc(r.admin_qeyd)}</i>` : ''}</div>
           <div class="only-m" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn sm primary" data-ac="${r.id}">Aç →</button><button class="btn sm green" data-od="${r.id}">₼ Ödəniş</button><button class="btn sm" data-uz="${r.id}" data-ay="1">+1 ay</button><button class="btn sm" data-ed="${r.id}">Düzəlt / Sil</button></div></td>
         <td class="hide-m"><div>${esc(r.telefon || '')}${r.telefon ? ` <a href="${wa(r.telefon)}" target="_blank" title="WhatsApp">WA</a>` : ''}</div><div class="cell-sub">${esc(r.email || '')}</div></td>
         <td class="hide-m">${fd(String(r.qeydiyyat).slice(0, 10))}</td>
@@ -12384,15 +12398,23 @@ async function pageAdmin(params) {
         <div class="field"><label class="f">Vəziyyət</label><select class="in" name="st"><option value="0">Aktiv</option><option value="1" ${r.dayandirilib ? 'selected' : ''}>Dayandırılıb</option></select></div></div>
         <div class="field"><label class="f">Qeyd (yalnız siz görürsünüz)</label><input class="in" name="q" value="${esc(r.admin_qeyd || '')}" placeholder="məs. 3 ay ödəyib, kartla"></div></form>
         <h4 style="margin:12px 0 6px">Ödənişlər</h4>${ro.length ? `<table class="t"><tbody>${ro.map(o => `<tr><td>${fd(o.tarix)}</td><td class="n">${fmt(o.mebleg)} ₼</td><td>${o.aylar} ay</td><td class="muted">${esc(o.qeyd || '')}</td><td class="n"><button class="btn sm danger" data-os="${o.id}">Sil</button></td></tr>`).join('')}</tbody></table>` : '<div class="muted">Hələ ödəniş yoxdur</div>'}
-        ${num(r.satis_sayi) === 0 ? `<div class="banner b-amber-bg" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px">Bu dükan boşdur — tanıtım üçün nümunə məlumatla doldurmaq olar.<button class="btn sm" id="demo">Demo məlumatla doldur</button></div>` : ''}`,
-        `<button class="btn danger" id="fsilbtn" style="margin-right:auto">Şirkəti sil</button><button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, true);
-      $('#fsilbtn', md).onclick = async () => {
+        ${num(r.satis_sayi) === 0 ? `<div class="banner b-amber-bg" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px">Bu mağaza boşdur — tanıtım üçün nümunə məlumatla doldurmaq olar.<button class="btn sm" id="demo">Demo məlumatla doldur</button></div>` : ''}`,
+        `${r.silinme ? `<button class="btn" id="fberpa" style="margin-right:auto">Bərpa et</button>${new Date(r.silinme).getTime() + 30 * 864e5 <= Date.now() ? '<button class="btn danger" id="fsilbtn">Birdəfəlik sil</button>' : ''}`
+          : '<button class="btn danger" id="fsilbtn" style="margin-right:auto">Şirkəti bağla</button>'}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, true);
+      if ($('#fberpa', md)) $('#fberpa', md).onclick = async () => {
+        try { await q(sb.rpc('admin_firma_berpa', { m: r.id })); closeModal(); toast(`${r.ad} bərpa edildi`); pageAdmin(new URLSearchParams()); } catch (er) { fail(er); } };
+      if ($('#fsilbtn', md)) $('#fsilbtn', md).onclick = async () => {
+        if (!r.silinme) {
+          if (!await tesdiq(`"${r.ad}" şirkəti bağlanacaq və 30 gündən sonra birdəfəlik silinə biləcək. Bu müddətdə bərpa etmək olar.`)) return;
+          try { await q(sb.rpc('admin_firma_sil', { m: r.id })); closeModal(); toast(`${r.ad} bağlandı`); pageAdmin(new URLSearchParams()); } catch (er) { fail(er); }
+          return;
+        }
         const yaz = await sorus(`"${r.ad}" şirkəti BÜTÜN məlumatları ilə (satışlar, qaimələr, ödənişlər, istifadəçi bağlantıları) həmişəlik silinəcək. Təsdiq üçün şirkətin adını yazın:`, { input: '', ok: 'Sil', danger: true, legv: 'Ləğv et' });
         if (yaz == null) return; if (yaz.trim() !== r.ad.trim()) return toast('Ad düz yazılmayıb — silinmədi');
         try { await q(sb.rpc('admin_firma_sil', { m: r.id })); closeModal(); toast(`${r.ad} silindi`); pageAdmin(new URLSearchParams()); } catch (er) { fail(er); } };
       $$('[data-os]', md).forEach(x => x.onclick = async () => { if (!await tesdiq('Bu ödəniş qeydi silinsin? (bitmə tarixi dəyişmir)')) return;
         try { await q(sb.from('abune_odenisleri').delete().eq('id', +x.dataset.os)); closeModal(); pageAdmin(); } catch (er) { fail(er); } });
-      if ($('#demo', md)) $('#demo', md).onclick = async () => { if (!await tesdiq(`"${r.ad}" dükanı 10 məhsul, 30 müştəri, ~45 satış, ödəniş və xərclərlə doldurulsun?`)) return;
+      if ($('#demo', md)) $('#demo', md).onclick = async () => { if (!await tesdiq(`"${r.ad}" mağazası 10 məhsul, 30 müştəri, ~45 satış, ödəniş və xərclərlə doldurulsun?`)) return;
         try { toast(await q(sb.rpc('admin_demo_doldur', { m: r.id }))); closeModal(); pageAdmin(); } catch (er) { fail(er); } };
       $('#ok', md).onclick = async () => {
         const f = $('#af', md); if (!f.reportValidity()) return;
