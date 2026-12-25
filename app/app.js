@@ -3328,10 +3328,11 @@ async function pageBank(params) {
   // bank kateqoriyalarını uçot qaydalarına uyğunlaşdır (bir dəfə; import və dəyişiklikdən sonra yenidən)
   if (canWrite() && !S.cache.bkY) { S.cache.bkY = 1; bankKatYenile().then(n => { if (n && location.hash.startsWith('#/' + (dep ? 'depozit' : 'bank'))) route(); }).catch(() => {}); }
   // kassa: nağd pulun bütün hərəkəti uçotdan (221) — aylıq satış, banka mədaxil, POS, nağd ödənişlər
-  const tekKassa = bh.filter(h => /^Kassa/.test(h.bank || '')).length === 1, YK = tekKassa && !dep ? await defterQur(ayinSonu(ayBasi(today()))).catch(() => null) : null;
+  const KS0 = bh.filter(h => /^Kassa/.test(h.bank || '')).sort((a, b) => a.id - b.id), esasK = KS0.length ? KS0[0].id : null, YK = esasK && !dep ? await defterQur(ayinSonu(ayBasi(today()))).catch(() => null) : null;
   const hereket = h => {
-    if (YK && /^Kassa/.test(h.bank || '')) { let s = 0; const l = YK.filter(e => (e.dt === '221') !== (e.kt === '221')).map(e => ({ t: e.t, nov: e.dt === '221' ? 'Mədaxil' : 'Məxaric', m: e.m, kat: e.mn, kontr: '', tey: e.mz }));
-      l.forEach(x => { s = r2(s + (x.nov === 'Mədaxil' ? x.m : -x.m)); x.q = s; }); return { l, qaliq: s, ilkinYox: true }; }
+    // əsas kassa: uçotdakı 221 (bütün kassalar), digər kassaların öz qalığı çıxılır — Xəbərdarlıqlardakı qalıqla eyni
+    if (YK && h.id === esasK) { let s = 0; const l = YK.filter(e => (e.dt === '221') !== (e.kt === '221')).map(e => ({ t: e.t, nov: e.dt === '221' ? 'Mədaxil' : 'Məxaric', m: e.m, kat: e.mn, kontr: '', tey: e.mz }));
+      l.forEach(x => { s = r2(s + (x.nov === 'Mədaxil' ? x.m : -x.m)); x.q = s; }); KS0.slice(1).forEach(z => { s = r2(s - hereket(z).qaliq); }); return { l, qaliq: s, ilkinYox: true }; }
     const l = [...be.filter(x => x.hesab_id === h.id).map(x => ({ t: x.tarix, nov: x.nov, m: num(x.mebleg), kat: x.kateqoriya, kontr: [x.kontragent, x.voen].filter(Boolean).join(' · '), tey: x.teyinat, em: x })),
       ...qo.filter(x => x.hesab_id === h.id).map(x => ({ t: x.tarix, nov: x.istiqamet === 'gelen' ? 'Məxaric' : 'Mədaxil', m: num(x.mebleg), kat: x.istiqamet === 'gelen' ? 'Təchizatçıya ödəniş' : 'Alıcıdan daxilolma',
         kontr: [x.kontragent, x.voen].filter(Boolean).join(' · '), tey: `Qaimə ${qaimeNo(x)}${num(x.edv) ? ` (ƏDV ${fmt(x.edv, 2)})` : ''}` }))]
@@ -3753,11 +3754,15 @@ async function bankCixarisForm(bh, sec) {
 }
 // FACTS-dakı qalıq (Bank və kassa səhifəsindəki kimi): ilkin qalıq + bank əməliyyatları + hesabı göstərilmiş qaimə ödənişləri
 async function hesabQaligi(id) {
-  // tək kassa hesabı: Bank və kassa səhifəsi kimi — nağd pulun bütün hərəkəti uçotdan (221);
-  // aylıq satış kassaya ayın son günü yazılır, ona görə qalıq cari ayın sonuna götürülür (yoxsa ay ərzində banka verilən nağd satışdan əvvəl düşür və qalıq mənfi çıxır)
-  const bh = await bankHesablari().catch(() => []), kh = bh.find(z => z.id === id);
-  if (kh && /^Kassa/.test(kh.bank || '') && bh.filter(z => /^Kassa/.test(z.bank || '')).length === 1) {
-    const Y = await defterQur(ayinSonu(ayBasi(today()))); return r2(Y.reduce((t, e) => (e.dt === '221') === (e.kt === '221') ? t : t + (e.dt === '221' ? e.m : -e.m), 0)); }
+  // kassa hesabları: hamısı uçotda 221-dir. Əsas kassa (ilk yaradılan) nağd pulun bütün hərəkətini uçotdan (221) götürür, digər kassalar yalnız öz əməliyyatlarını;
+  // əsas kassanın qalığı = 221 − digər kassaların qalığı. Aylıq satış kassaya ayın son günü yazılır, ona görə qalıq cari ayın sonuna götürülür.
+  const bh = await bankHesablari().catch(() => []), kh = bh.find(z => z.id === id), KS = bh.filter(z => /^Kassa/.test(z.bank || '')).sort((a, b) => a.id - b.id);
+  if (kh && KS.length && KS[0].id === id) {
+    const Y = await defterQur(ayinSonu(ayBasi(today()))); let q0 = r2(Y.reduce((t, e) => (e.dt === '221') === (e.kt === '221') ? t : t + (e.dt === '221' ? e.m : -e.m), 0));
+    for (const z of KS.slice(1)) q0 = r2(q0 - await hesabQaligiOz(z.id)); return q0; }
+  return hesabQaligiOz(id);
+}
+async function hesabQaligiOz(id) {
   const [bq, qo, h] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('nov,mebleg').eq('hesab_id', id).order('id')), all(() => sb.from('v_qaime_odenisleri').select('istiqamet,mebleg').eq('hesab_id', id).order('id')).catch(() => []),
     q(sb.from('bank_hesablari').select('ilkin_qaliq').eq('id', id).maybeSingle()).catch(() => null)]);
   return r2(num((h || {}).ilkin_qaliq) + bq.reduce((t, z) => t + (z.nov === 'Mədaxil' ? 1 : -1) * num(z.mebleg), 0) + qo.reduce((t, z) => t + (z.istiqamet === 'geden' ? 1 : -1) * num(z.mebleg), 0));
