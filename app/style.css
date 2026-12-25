@@ -2011,3 +2011,9 @@ html[data-tema] body:has(.shell) .topbar.tb-duyme .tools{flex:0 1 auto!important
 html[data-tema] body:has(.shell) .topbar.tb-duyme .tools::before{display:none}
 }
 .hes-kart b{display:block}
+#page .card>div[style*="justify-content:space-between"]>*{min-width:0}
+html[data-tema] body:has(.shell) .main .dovr-sec{min-width:0}
+html[data-tema] body:has(.shell) .topbar .tools{min-width:0;max-width:100%}
+html[data-tema] body:has(.shell) .topbar .tools .seg{min-width:0;flex-shrink:1}
+.lg-user b,.lg-user small{white-space:nowrap}
+@media screen and (max-width:1180px){.lg-user>div{display:none}}
