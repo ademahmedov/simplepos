@@ -82,7 +82,9 @@ function toast(msg, ms) {
 }
 // bazadan gələn köhnə mətnlərdə "müəssisə" → "şirkət"
 const SIRKET_SOZ = { 'müəssisənin': 'şirkətin', 'müəssisədə': 'şirkətdə', 'müəssisə': 'şirkət' };
-const sirketMetn = t => String(t).replace(/([Mm])üəssisə(nin|də)?/g, (w, b, k) => { const r = SIRKET_SOZ['müəssisə' + (k || '')]; return b === 'M' ? r[0].toUpperCase() + r.slice(1) : r; });
+const MAGAZA_SOZ = { '': 'mağaza', da: 'mağazada', a: 'mağazaya', 'ın': 'mağazanın', 'ı': 'mağazanı' };
+const sirketMetn = t => String(t).replace(/([Mm])üəssisə(nin|də)?/g, (w, b, k) => { const r = SIRKET_SOZ['müəssisə' + (k || '')]; return b === 'M' ? r[0].toUpperCase() + r.slice(1) : r; })
+  .replace(/([Dd])ükan(da|ın|a|ı)?(?![A-Za-zəöüğışç])/g, (w, b, k) => { const r = MAGAZA_SOZ[k || '']; return b === 'D' ? r[0].toUpperCase() + r.slice(1) : r; });
 function fail(e) { console.error(e); const t = sirketMetn((e && (e.message || e.error_description)) || String(e)); toast(/row-level security|permission denied|violates row/i.test(t) ? 'Bu əməliyyat üçün icazəniz yoxdur' : 'Xəta: ' + t, 5000); }
 
 async function q(builder) {
@@ -441,7 +443,7 @@ function loginView(msg, rejim, bilgi) {
       $('#yenidukan').style.display = nv === 'yeni' ? '' : 'none'; $('#kodlu').style.display = nv === 'kod' ? '' : 'none';
       $('#muhinfo').style.display = nv === 'muh' && !MUH_YALNIZ ? '' : 'none'; $('#telsah').style.display = nv === 'kod' ? 'none' : '';
       $('#sinaqinfo').style.display = nv === 'yeni' ? '' : 'none';
-      if (nv === 'yeni') f.mg.placeholder = 'məs. ' + ({ mebel: 'Ulduz Mebel', elektronika: 'Kamran Elektronika', telefon: 'Nur Telefon', geyim: 'Moda Geyim', tikinti: 'Usta Tikinti', xalca: 'Şirvan Xalça', zinet: 'Qızıl Dünyası', market: 'Bərəkət Market' }[f.sahe.value] || 'Dükanın adı');
+      if (nv === 'yeni') f.mg.placeholder = 'məs. ' + ({ mebel: 'Ulduz Mebel', elektronika: 'Kamran Elektronika', telefon: 'Nur Telefon', geyim: 'Moda Geyim', tikinti: 'Usta Tikinti', xalca: 'Şirvan Xalça', zinet: 'Qızıl Dünyası', market: 'Bərəkət Market' }[f.sahe.value] || 'Mağazanın adı');
       setTimeout(() => (nv === 'yeni' ? f.mg : nv === 'kod' ? f.kod : f.ad).focus(), 30);
     };
     $$('[data-mq]', f).forEach(b => b.onclick = () => b.dataset.mq === 'muhasib' ? addim('muh') : addim('yeni', b.dataset.mq));
@@ -726,7 +728,7 @@ function shell(active, title, sub, tools, body) {
   app.innerHTML = `<div class="shell">
    <aside class="side"><div class="logo">${LOGO}<div><span>${esc(CFG.FIRMA_ADI)}</span>${BREND ? '' : `<small>${S.magaza ? esc(S.magaza.ad) : S.admin ? 'Admin' : ''}</small>`}</div></div>
     ${BREND && S.magaza && !S.adminBaxir ? `<button class="lg-sirket" id="lgsir" type="button"><span class="lg-ini">${esc(basHerf(S.magaza.ad))}</span><div><b>${esc(S.magaza.ad)}</b><small>Aktiv şirkət</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
-    ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && muhFirma()) ? `<div class="firma-sec"><select id="fsec" title="Firmanı dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
+    ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && muhFirma()) ? `<div class="firma-sec"><select id="fsec" title="Şirkəti dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
     <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) && !(BREND && S.magaza) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza && !BREND ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Mağaza'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
     <div class="who"><b>${esc(S.ad)}</b>${esc((S.user.email || '').replace(ISCI_DOMEN, ''))}<br><span style="font-size:11.5px;opacity:.8">${S.admin && !S.magaza ? 'Super admin' : S.magaza && S.magaza.sahib_id === S.user.id ? 'Şirkət sahibi' : VEZIFE_AD[S.rol] || ''}</span><br><button id="out">Çıxış</button></div></aside>
    <div class="mobile-bar"><button id="geri" class="mb-geri" ${active === 'menyu' || (S.rol === 'kuryer' && active === 'yigim') ? 'style="visibility:hidden"' : ''}>‹ Geri</button><b ${mbSec ? 'id="mbfirma" style="cursor:pointer"' : ''}>${LOGO}${esc(firmaAdi())}${mbSec ? ' ▾' : ''}</b><button id="out2">Çıxış</button></div>
@@ -7755,7 +7757,7 @@ async function vergidenBanner(yer) {
 // Mal kataloqu: vergi kabinetindəki qaimələrin içindəki mallar (ildə bir dəfə kifayətdir)
 async function vergidenMallar(var_, tidVar) {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
-  if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
+  if (!voen) return toast('Ayarlarda şirkətin VÖEN-i yazılmayıb', 5000);
   if (!var_) var_ = await all(() => sb.from('mal_kataloq').select('ad').order('id')).catch(() => []);
   const il = today().slice(0, 4), V_ = new Set((var_ || []).map(x => azLow(x.ad)));
   const m = modal('Mal kataloqu: vergidəki qaimələrdən', `<form id="vmf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${il}-01-01" required></div>
@@ -7952,7 +7954,7 @@ const GB_KOD = { '20': 'gömrük rüsumu', '32': 'ƏDV', '85': 'xidmət haqqın�
 // Gömrükdən gətir: köməkçi e.customs.gov.az-dan dövrdəki bəyannamələrin PDF-lərini gətirir
 async function gomrukdenAl() {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
-  if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
+  if (!voen) return toast('Ayarlarda şirkətin VÖEN-i yazılmayıb', 5000);
   const m = modal('Gömrükdən gətir: bəyannamələr', `<form id="ggf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 5)}01-01" required></div>
       <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
     <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}</select></div>
@@ -8039,7 +8041,7 @@ async function gomrukIdxal(tid) {
 const vgGozl = () => { try { return localStorage.getItem('vgGozl') === '1'; } catch (_) { return false; } };
 async function vergidenAl(sonra, ist0) {
   const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
-  if (!voen) return toast('Ayarlarda firmanın VÖEN-i yazılmayıb', 5000);
+  if (!voen) return toast('Ayarlarda şirkətin VÖEN-i yazılmayıb', 5000);
   const m = modal('Vergidən al: qaimələr', `<form id="vgf"><div class="seg" id="vgist" style="margin-bottom:12px"><button type="button" data-i="gelen" class="on">Gələn qaimələr</button><button type="button" data-i="gonderilen">Göndərilən qaimələr</button></div><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${today().slice(0, 8)}01" required></div>
       <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
     <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
@@ -10751,7 +10753,7 @@ async function etiketPencere(secilmis) {
     <div class="row2"><div class="field"><label class="f">Etiket ölçüsü</label><select class="in" id="eo">${Object.entries(ETIKET_OLCU).map(([k, v]) => `<option value="${k}" ${k === olcu ? 'selected' : ''}>${v.ad}</option>`).join('')}</select></div>
       <div class="field"><label class="f">Etiketdə</label><div style="display:flex;gap:14px;padding-top:8px;flex-wrap:wrap">
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="eq" checked> qiymət</label>
-        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ef" checked> dükanın adı</label></div></div></div>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ef" checked> mağazanın adı</label></div></div></div>
     ${novler.length > 1 ? `<div class="row2"><div class="field"><label class="f">Hansı qiymət çap olunsun</label><select class="in" id="eqn">${novler.map(n => `<option value="${n}">${esc(QA[n - 1])}</option>`).join('')}</select></div>
       <div class="field"><label class="f">&nbsp;</label><label style="display:flex;gap:6px;align-items:center;padding-top:8px"><input type="checkbox" id="ekh"> əsas qiyməti də göstər (üstündən xətt)</label></div></div>` : ''}
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
@@ -11906,7 +11908,7 @@ function mkXidmet(x) { if (!x || !num(x.haqq) || !x.basla) return null;
   return { ay, hes, od, borc: r2(hes - od) }; }
 async function pageMKart(params) {
   const id_ = mkIdareci();
-  shell('mkart', 'Müştəri kartları', 'Xidmət göstərdiyiniz müəssisələrin vəziyyəti, işləri və qalıqları',
+  shell('mkart', 'Müştəri kartları', 'Xidmət göstərdiyiniz şirkətlərin vəziyyəti, işləri və qalıqları',
     id_ ? `<button class="btn" id="mkhuq">${ico('users')}Hüquqlar</button><button class="btn primary" id="mkyeni">${ico('plus')}Müştəri əlavə et</button>` : '');
   $('#page').innerHTML = '<div class="card empty">Yüklənir…</div>';
   let K, A;
@@ -11958,7 +11960,7 @@ async function pageMKart(params) {
     </section>
     <div class="ced-ust no-print mk-ust"><div class="seg" id="mkf">${[['', 'Hamısı'], ['gec', 'Gecikmə'], ['hefte', 'Bu həftə'], ['is', 'İşlər'], ['xid', 'Xidmət borcu']].map(([k, t]) => `<button data-f="${k}" class="${k === f0 ? 'on' : ''}">${t}</button>`).join('')}</div>
       <input class="in search" id="mkax" placeholder="Axtar: ad və ya VÖEN" style="max-width:320px"></div>
-    ${goster.length ? `<div class="mk-grid">${goster.map(kart).join('')}</div>` : `<div class="card empty">${L.length ? 'Bu süzgəcə uyğun müştəri yoxdur.' : `Hələ müştəri yoxdur.${id_ ? ' "Müştəri əlavə et" ilə xidmət göstərdiyiniz müəssisələri bu şirkətə bağlayın.' : ''}`}</div>`}
+    ${goster.length ? `<div class="mk-grid">${goster.map(kart).join('')}</div>` : `<div class="card empty">${L.length ? 'Bu süzgəcə uyğun müştəri yoxdur.' : `Hələ müştəri yoxdur.${id_ ? ' "Müştəri əlavə et" ilə xidmət göstərdiyiniz şirkətləri bu şirkətə bağlayın.' : ''}`}</div>`}
     `;
   $$('#mkf button').forEach(b => b.onclick = () => { location.hash = '#/mkart' + (b.dataset.f ? '?f=' + b.dataset.f : ''); });
   $('#mkax').oninput = () => { const l = $('#mkax').value.trim().toLocaleLowerCase('az'); $$('.mk-kart').forEach(k => k.style.display = !l || k.dataset.ax.includes(l) ? '' : 'none'); };
@@ -11991,12 +11993,12 @@ function mkDetal(x, A, tab) {
     qeyd: `<textarea class="in" id="mkq" rows="9" placeholder="Əlaqə şəxsi, telefon, xüsusi şərtlər, giriş məlumatları harada saxlanılır və s." ${w ? '' : 'disabled'}>${esc(qeyd)}</textarea>${w ? '<div style="margin-top:10px"><button class="btn primary" id="mkqs">Yadda saxla</button></div>' : ''}`,
   };
   const m = modal(`${esc(qisaAd(x.adG))}`, `<div class="seg" id="mkt" style="margin-bottom:14px">${tabs.map(([k, t]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>${icerik[tab]}`,
-    `${mkIdareci() ? '<button class="btn danger" id="mkayir" style="margin-right:auto">Müştərini ayır</button>' : '<span style="margin-right:auto"></span>'}<button class="btn" data-close>Bağla</button>${x.rol ? `<button class="btn primary" id="mkkec">Şirkətə keç →</button>` : '<button class="btn" disabled title="Bu müəssisəyə girişiniz yoxdur — şirkət sahibi Hüquqlar bölməsindən verə bilər">Girişiniz yoxdur</button>'}`, true);
+    `${mkIdareci() ? '<button class="btn danger" id="mkayir" style="margin-right:auto">Müştərini ayır</button>' : '<span style="margin-right:auto"></span>'}<button class="btn" data-close>Bağla</button>${x.rol ? `<button class="btn primary" id="mkkec">Şirkətə keç →</button>` : '<button class="btn" disabled title="Bu şirkətə girişiniz yoxdur — şirkət sahibi Hüquqlar bölməsindən verə bilər">Girişiniz yoxdur</button>'}`, true);
   m.classList && m.classList.add('mk-modal');
   const yenile = async t => { A = await ayarlar(); closeModal(); mkDetal(x, A, t); };
   $$('#mkt button', m).forEach(b => b.onclick = () => { closeModal(); mkDetal(x, A, b.dataset.t); });
   if ($('#mkkec', m)) $('#mkkec', m).onclick = async () => { try { sessionStorage.setItem('kons_geri', JSON.stringify({ id: S.magaza.id, ad: S.magaza.ad })); } catch (_) {} closeModal(); await firmaSec(x.id); };
-  if ($('#mkayir', m)) $('#mkayir', m).onclick = async () => { if (!await tesdiq(`${x.adG} müştəri kartlarından çıxarılsın? Müəssisənin özü və məlumatları silinmir, yalnız bağlılıq ləğv olunur.`)) return;
+  if ($('#mkayir', m)) $('#mkayir', m).onclick = async () => { if (!await tesdiq(`${x.adG} müştəri kartlarından çıxarılsın? Şirkətin özü və məlumatları silinmir, yalnız bağlılıq ləğv olunur.`)) return;
     try { await q(sb.rpc('kons_ayir', { m: x.id })); closeModal(); toast('Ayrıldı'); route(); } catch (er) { fail(er); } };
   const isYaz = async L_ => { await mkAyarYaz('kt:' + x.id, JSON.stringify(L_)); temizle(); };
   if ($('#mkisf', m)) $('#mkisf', m).onsubmit = async ev => { ev.preventDefault(); const f = ev.target; try { await isYaz([...isler, { id: Date.now(), m: f.m.value.trim(), t: f.t.value || null, ok: 0 }]); await yenile('is'); } catch (er) { fail(er); } };
@@ -12013,15 +12015,15 @@ function mkDetal(x, A, tab) {
 async function mkElave(L) {
   const kons = S.magaza.id, bagli = new Set(L.map(x => x.id));
   const uz = (await q(sb.rpc('uzvluklerim')).catch(() => [])).filter(f => f.id !== kons && !bagli.has(f.id));
-  const m = modal('Müştəri əlavə et', `<div class="seg" id="mket" style="margin-bottom:14px"><button data-t="v" class="on">Mövcud müəssisə</button><button data-t="y">Yeni müəssisə yarat</button></div>
-    <div id="mkv">${uz.length ? `<p class="muted" style="font-size:13px;margin-top:0">Daxil olduğunuz müəssisələrdən seçin:</p><div class="mk-sec">${uz.map(f => `<label><input type="checkbox" value="${f.id}"> <b>${esc(f.ad)}</b></label>`).join('')}</div>` : '<p class="muted">Bağlanmamış başqa müəssisəniz yoxdur. "Yeni müəssisə yarat" ilə əlavə edin.</p>'}</div>
-    <div id="mky" hidden><div class="field"><label class="f">Müəssisənin adı</label><input class="in" id="mkyad" placeholder="məs. Nümunə Ticarət MMC"></div><p class="muted" style="font-size:12.5px">Müəssisə ayrıca şirkət kimi yaradılır və bu konsaltinq şirkətinə bağlanır. Qalan məlumatları (VÖEN, vergi rejimi, bank) onun Ayarlarından doldurursunuz.</p></div>`,
+  const m = modal('Müştəri əlavə et', `<div class="seg" id="mket" style="margin-bottom:14px"><button data-t="v" class="on">Mövcud şirkət</button><button data-t="y">Yeni şirkət yarat</button></div>
+    <div id="mkv">${uz.length ? `<p class="muted" style="font-size:13px;margin-top:0">Daxil olduğunuz şirkətlərdən seçin:</p><div class="mk-sec">${uz.map(f => `<label><input type="checkbox" value="${f.id}"> <b>${esc(f.ad)}</b></label>`).join('')}</div>` : '<p class="muted">Bağlanmamış başqa şirkətiniz yoxdur. "Yeni şirkət yarat" ilə əlavə edin.</p>'}</div>
+    <div id="mky" hidden><div class="field"><label class="f">Şirkətin adı</label><input class="in" id="mkyad" placeholder="məs. Nümunə Ticarət MMC"></div><p class="muted" style="font-size:12.5px">Şirkət ayrıca yaradılır və bu konsaltinq şirkətinə bağlanır. Qalan məlumatları (VÖEN, vergi rejimi, bank) onun Ayarlarından doldurursunuz.</p></div>`,
     `<button class="btn" data-close>Bağla</button><button class="btn primary" id="mkeok">Əlavə et</button>`);
   let rej = 'v';
   $$('#mket button', m).forEach(b => b.onclick = () => { rej = b.dataset.t; $$('#mket button', m).forEach(z => z.classList.toggle('on', z === b)); $('#mkv', m).hidden = rej !== 'v'; $('#mky', m).hidden = rej !== 'y'; });
   $('#mkeok', m).onclick = async () => { const btn = $('#mkeok', m); btn.disabled = true;
     try {
-      if (rej === 'v') { const ids = $$('#mkv input:checked', m).map(c => +c.value); if (!ids.length) { btn.disabled = false; return toast('Müəssisə seçin'); }
+      if (rej === 'v') { const ids = $$('#mkv input:checked', m).map(c => +c.value); if (!ids.length) { btn.disabled = false; return toast('Şirkət seçin'); }
         for (const i of ids) await q(sb.rpc('kons_bagla', { m: i })); toast(`${ids.length} müştəri əlavə edildi`); }
       else { const ad = $('#mkyad', m).value.trim(); if (!ad) { btn.disabled = false; return toast('Adı yazın'); }
         const yid = await q(sb.rpc('firma_yarat', { ad, telefon: null, sahe: 'muhasibat' }));
@@ -12032,7 +12034,7 @@ async function mkElave(L) {
 async function mkHuquq(L) {
   const U = (await q(sb.rpc('kons_uzvler'))).filter(u => u.user_id !== S.user.id);
   const cari = (u, mid) => { const r = (u.h || {})[mid]; if ((u.sahib || []).includes(mid)) return 'sahib'; return r === 'admin' ? 'admin' : r === 'muhasib' || r === 'operator' ? 'duzelis' : r === 'sahibkar' ? 'baxis' : 'yox'; };
-  const m = modal('Hüquqlar — işçilərin müştərilərdəki girişi', U.length && L.length ? `<p class="muted" style="font-size:13px;margin-top:0">Hər işçi bütün müştəri kartlarını görür. Burada müştəri müəssisəsinə girişini təyin edirsiniz: <b>Düzəliş</b> — işləyə bilər (Mühasib), <b>Baxış</b> — yalnız baxa bilər, <b>Yox</b> — giriş yoxdur. Dəyişiklik dərhal qüvvəyə minir.</p>
+  const m = modal('Hüquqlar — işçilərin müştərilərdəki girişi', U.length && L.length ? `<p class="muted" style="font-size:13px;margin-top:0">Hər işçi bütün müştəri kartlarını görür. Burada müştəri şirkətinə girişini təyin edirsiniz: <b>Düzəliş</b> — işləyə bilər (Mühasib), <b>Baxış</b> — yalnız baxa bilər, <b>Yox</b> — giriş yoxdur. Dəyişiklik dərhal qüvvəyə minir.</p>
     <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Müştəri</th>${U.map(u => `<th>${esc(u.ad || u.email)}</th>`).join('')}</tr></thead><tbody>
     ${L.map(x => `<tr><td><b>${esc(qisaAd(x.adG))}</b></td>${U.map(u => { const c = cari(u, x.id); return `<td>${c === 'sahib' || c === 'admin' ? `<span class="badge b-blue">${c === 'sahib' ? 'Sahib' : 'Admin'}</span>` : `<select class="in sm" data-hm="${x.id}" data-hu="${u.user_id}">${[['yox', 'Yox'], ['baxis', 'Baxış'], ['duzelis', 'Düzəliş']].map(([k, t]) => `<option value="${k}" ${k === c ? 'selected' : ''}>${t}</option>`).join('')}</select>`}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`
     : `<p class="muted">${!U.length ? 'Konsaltinq şirkətinizdə başqa işçi yoxdur. İşçiləri İstifadəçilər bölməsindən əlavə edin.' : 'Hələ müştəri yoxdur.'}</p>`, `<button class="btn" data-close>Bağla</button>`, true);
@@ -12043,7 +12045,7 @@ async function mkHuquq(L) {
 async function pageAyarlar(params) {
   params = params || new URLSearchParams();
   const w = canWrite() && icaze('ayarlar'), yaz = icaze('istifadeciler'), muh = muhFirma();
-  const BOL = [['umumi', muh ? 'Abunə və şirkət' : 'Abunə və dükan'], ['rekv', 'Rekvizitlər'], ...(muh ? [['vergi', 'Vergi və ödənişlər']] : [['satis', 'Satış ayarları']]), ...(yaz ? [['bild', 'Telegram']] : []), ...(asanIcaze() ? [['asan', 'ASAN İmza']] : []), ['ehtiyat', 'Ehtiyat nüsxə']];
+  const BOL = [['umumi', muh ? 'Abunə və şirkət' : 'Abunə və mağaza'], ['rekv', 'Rekvizitlər'], ...(muh ? [['vergi', 'Vergi və ödənişlər']] : [['satis', 'Satış ayarları']]), ...(yaz ? [['bild', 'Telegram']] : []), ...(asanIcaze() ? [['asan', 'ASAN İmza']] : []), ['ehtiyat', 'Ehtiyat nüsxə']];
   if (params.get('t') === 'ist') { location.hash = '#/heyet'; return; }
   const t = BOL.some(x => x[0] === params.get('t')) ? params.get('t') : 'umumi';
   shell('ayarlar', 'Ayarlar', '', '');
@@ -12070,7 +12072,7 @@ async function pageAyarlar(params) {
         <div style="display:flex;gap:8px;flex-wrap:wrap">${dAcik ? '<button class="btn" data-ds="0">İcazəni geri al</button>' : '<button class="btn primary" data-ds="24">24 saatlıq icazə ver</button><button class="btn" data-ds="72">3 günlük icazə ver</button>'}</div>
         ${(D.girisler || []).length ? `<table class="t" style="margin-top:12px;width:auto"><thead><tr><th>Giriş vaxtı</th><th>Dəstək əməkdaşı</th></tr></thead><tbody>${D.girisler.map(g => `<tr><td>${dz(g.zaman)}</td><td>${esc(g.email || '')}</td></tr>`).join('')}</tbody></table>` : ''}</div>` : ''}
       <div class="card" style="margin-top:16px"><h3>${muh ? 'Şirkət' : 'Mağaza'}</h3>
-        <form id="mgf" class="row3" style="margin:0"><div class="field"><label class="f">${muh ? 'Şirkətin adı' : 'Dükanın adı'}</label><input class="in" name="ad" value="${esc(S.magaza.ad)}" ${yaz ? '' : 'disabled'} required></div>
+        <form id="mgf" class="row3" style="margin:0"><div class="field"><label class="f">${muh ? 'Şirkətin adı' : 'Mağazanın adı'}</label><input class="in" name="ad" value="${esc(S.magaza.ad)}" ${yaz ? '' : 'disabled'} required></div>
           <div class="field" ${BREND ? 'style="display:none"' : ''}><label class="f">Sahə</label><select class="in" name="sahe" ${yaz ? '' : 'disabled'}>${saheOpt(S.magaza.sahe || 'mebel')}</select></div>
           <div class="field"><label class="f">Telefon</label><input class="in" name="tel" value="${esc(S.magaza.telefon || '')}" ${yaz ? '' : 'disabled'}></div>
           ${yaz ? '<div><button class="btn primary">Yadda saxla</button></div>' : ''}</form></div>
@@ -12832,7 +12834,7 @@ function rasxodIdxal() {
     saheler: [{ k: 'tarix', ad: 'Tarix', lazim: true, tip: 'tarix', ox: ['tarix', 'gün', 'date'] }, { k: 'mebleg', ad: 'Məbləğ', lazim: true, tip: 'eded', ox: ['məbləğ', 'mebleg', 'pul', 'amount', 'summa'] },
       { k: 'aciqlama', ad: 'Açıqlama', ox: ['açıqlama', 'aciqlama', 'təyinat', 'qeyd'] }, { k: 'kim', ad: 'Kim verib', ox: ['kim', 'verən', 'kimverib'] },
       { k: 'kateqoriya', ad: 'Kateqoriya', ox: ['kateqoriya', 'növ', 'qrup'] }],
-    numune: [['01.11.2026', 250, 'Dükan kirayəsi', 'Adəm', 'Kirayə'], ['03.11.2026', 40, 'Benzin', 'Bəxtiyar', 'Yanacaq']],
+    numune: [['01.11.2026', 250, 'Mağaza kirayəsi', 'Adəm', 'Kirayə'], ['03.11.2026', 40, 'Benzin', 'Bəxtiyar', 'Yanacaq']],
     yaz: async (rows, ir) => {
       const kat = k => KATS.find(x => azLow(x) === azLow(k)) || 'Digər';
       const v = rows.map(r => ({ tarix: r.tarix, mebleg: r.mebleg, aciqlama: r.aciqlama, kim: r.kim, kateqoriya: kat(r.kateqoriya) }));
