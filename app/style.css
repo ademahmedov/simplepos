@@ -1877,3 +1877,22 @@ html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools::before{display:
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-sec{flex-wrap:wrap!important;height:auto}
 html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools>.in.search{width:100%!important}
 }
+
+/* peşəkar görünüş: düz rənglər, sakit kölgələr, eyni künc radiusu, xülasə kartları vahid */
+@media screen{
+html:not([data-tema="klassik"]) body:has(.shell) .btn.primary{background:#4f46e5!important;border-color:#4f46e5!important;box-shadow:none!important;filter:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .btn.primary:hover{background:#4338ca!important;border-color:#4338ca!important}
+html:not([data-tema="klassik"]) body:has(.shell) .btn.green{background:#059669!important;border-color:#059669!important;box-shadow:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .card,html:not([data-tema="klassik"]) body:has(.shell) .tbl-wrap{border-radius:12px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .banner{border-radius:10px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .dovr,html:not([data-tema="klassik"]) body:has(.shell) .hes-link{border-radius:12px!important;box-shadow:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .grid.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;gap:14px!important;margin-bottom:18px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .card.kpi{padding:16px 18px!important;margin:0}
+html:not([data-tema="klassik"]) body:has(.shell) .card.kpi::before{display:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .kpi .lbl{text-transform:none!important;letter-spacing:0!important;font-size:12.5px!important;font-weight:500!important}
+html:not([data-tema="klassik"]) body:has(.shell) .kpi .val{font-size:22px!important;font-weight:700!important;margin-top:6px;letter-spacing:-.01em}
+html:not([data-tema="klassik"]) body:has(.shell) .kpi .cmp{font-size:12px!important;margin-top:4px}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-ust{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tools .dovr-ust>select.in{height:36px!important;min-height:36px!important;box-sizing:border-box;padding:0 10px!important;font-size:13.5px!important;border-radius:9px!important;width:auto!important}
+}
+@media screen and (max-width:640px){html:not([data-tema="klassik"]) body:has(.shell) .grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}}

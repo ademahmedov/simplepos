@@ -7134,9 +7134,11 @@ function dovrPanel(params, yol) {
   const [a0, b0] = dovrHesabla('buil'); const a = params.get('a') || a0, b = params.get('b') || b0;
   return { a, b, html: `<div class="dovr" id="dvp">${dovrHtml(a, b)}
     ${DOVRLER.map(([k, t]) => `<button class="btn sm" data-dv="${k}">${t}</button>`).join('')}</div>`,
+    ust: `<span class="dovr-ust" id="dvp">${dovrHtml(a, b)}<select class="in" data-dvs title="Hazır dövr"><option value="">—</option>${DOVRLER.map(([k, t]) => { const [x, y] = dovrHesabla(k); return `<option value="${k}"${x === a && y === b ? ' selected' : ''}>${t}</option>`; }).join('')}</select></span>`,
     bagla: () => { const go = (x, y) => { const p = new URLSearchParams(params); p.set('a', x); p.set('b', y); location.hash = `${yol}?${p}`; };
       dovrBagla($('#dvp'), (x, y) => x && y && go(x, y));
-      $$('[data-dv]').forEach(x => x.onclick = () => go(...dovrHesabla(x.dataset.dv))); } };
+      $$('[data-dv]').forEach(x => x.onclick = () => go(...dovrHesabla(x.dataset.dv)));
+      $$('[data-dvs]').forEach(x => x.onchange = () => x.value && go(...dovrHesabla(x.value))); } };
 }
 
 /* ---------- Bu gün ---------- */
@@ -7147,7 +7149,7 @@ async function pageQaime(params) {
   await odSinx();
   const istP = params.get('ist'), istK = istP || 'gelen', ist = istK === 'hamisi' ? '' : istK, w = canWrite(), gor = params.get('v') === 'tam' ? 'tam' : '';
   const D = dovrPanel(params, '#/qaime');
-  shell('qaime', 'Qaimələr', '', `<div class="seg" id="qgor">${[['', 'Sadə'], ['tam', 'e-taxes görünüşü']].map(([k, t]) => `<button data-v="${k}" class="${gor === k ? 'on' : ''}" title="${k ? 'Yüklənmiş Excel-in bütün sütunları' : 'Əsas sütunlar'}">${t}</button>`).join('')}</div><div class="seg" id="qist">${[['gelen', 'Gələn'], ['geden', 'Göndərilən'], ['hamisi', 'Hamısı'], ['qaralama', 'Qaralamalar']].map(([k, t]) => `<button data-i="${k}" class="${istK === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+  shell('qaime', 'Qaimələr', '', `<div class="seg" id="qgor">${[['', 'Sadə'], ['tam', 'e-taxes görünüşü']].map(([k, t]) => `<button data-v="${k}" class="${gor === k ? 'on' : ''}" title="${k ? 'Yüklənmiş Excel-in bütün sütunları' : 'Əsas sütunlar'}">${t}</button>`).join('')}</div><div class="seg" id="qist">${[['gelen', 'Gələn'], ['geden', 'Göndərilən'], ['hamisi', 'Hamısı'], ['qaralama', 'Qaralamalar']].map(([k, t]) => `<button data-i="${k}" class="${istK === k ? 'on' : ''}">${t}</button>`).join('')}</div>${D.ust}
     ${w ? `<button class="btn primary" id="qvg">${ico('down')}Vergidən al</button><button class="btn" id="qy1">${ico('up')}Import: gələn</button><button class="btn" id="qy2">${ico('up')}Import: göndərilən</button><button class="btn" id="qyeni" title="Portalda qeydiyyatda olan qaimə-fakturanı yekun məbləğlərlə əl ilə daxil etmək">${ico('plus')}Əl ilə əlavə et</button><button class="btn" id="qode">₼ Ödəniş et</button>` : ''}`);
   $$('#qist button').forEach(b => b.onclick = () => { if (b.dataset.i === 'qaralama') { location.hash = '#/yaz'; return; } const p = new URLSearchParams(params); p.set('ist', b.dataset.i); location.hash = '#/qaime?' + p; });
   $$('#qgor button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); if (b.dataset.v) p.set('v', b.dataset.v); else p.delete('v'); location.hash = '#/qaime?' + p; });
@@ -7174,7 +7176,7 @@ async function pageQaime(params) {
   const kl = (h, on, lbl, n, v, alt) => `<a class="card kpi" href="#/qaime?${h}" style="text-decoration:none;color:inherit${on ? ';outline:2px solid var(--brand)' : ''}"><div class="lbl">${lbl}</div><div class="val">${n}</div><div class="cmp">${v}${alt ? `<br>${alt}` : ''}</div></a>`;
   const pq = o => { const p = new URLSearchParams(params); ['ist', 'ts', 'o'].forEach(k => p.delete(k)); Object.entries(o).forEach(([k, v]) => p.set(k, v)); return p; };
   const kartlar = `<div class="grid kpis" style="margin-bottom:12px">${kl(pq({ ist: 'gelen' }), ist === 'gelen' && !ts && !vz, 'Gələn (alış)', kG.length, man(sum(kG, 'cem')), 'ƏDV ' + man(sum(kG, 'edv')))}${kl(pq({ ist: 'geden' }), ist === 'geden' && !vz, 'Göndərilən (satış)', kD.length, man(sum(kD, 'cem')), 'ƏDV ' + man(sum(kD, 'edv')))}${kl(pq({ ist: 'gelen', ts: 'gozl' }), ts === 'gozl', 'Təsdiq gözləyən', kZ.length, man(sum(kZ, 'cem')))}${kl(pq({ ist: 'hamisi', o: 'acik' }), vz === 'acik', 'Ödənilməyib', kA.length, 'qalıq ' + man(kA.reduce((t, r) => t + num(r.qaliq), 0)))}</div>`;
-  $('#page').innerHTML = `${sdHtml}${D.html}${kartlar}<div class="hes-link"><span class="muted">Hesabatlar:</span>${[['dinamika', 'Aylıq dinamika'], ['kxulase', 'Kontragent xülasəsi'], ['quzles', 'Qaimələr üzrə üzləşmə'], ['yaslanma', 'Borcların yaşlanması']].map(([k, t]) => `<a class="chip" href="#/hesab?r=${k}">${t}</a>`).join('')}</div>
+  $('#page').innerHTML = `${sdHtml}${kartlar}<div class="hes-link"><span class="muted">Hesabatlar:</span>${[['dinamika', 'Aylıq dinamika'], ['kxulase', 'Kontragent xülasəsi'], ['quzles', 'Qaimələr üzrə üzləşmə'], ['yaslanma', 'Borcların yaşlanması']].map(([k, t]) => `<a class="chip" href="#/hesab?r=${k}">${t}</a>`).join('')}</div>
     ${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>İstiqamət</th><th>Tarix</th><th>Seriya / №</th><th>VÖEN</th><th>Kontragent</th><th class="n">Əsas</th><th class="n">ƏDV</th><th class="n">Cəm</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th><th class="hide-m">e-taxes</th></tr></thead>
       <tbody>${(gor === 'tam' ? [] : rows).map(r => `<tr ${LEGV_RE.test(r.status || '') ? `class="legv" title="${esc(r.status)}"` : `class="click" data-q="${r.id}"`}><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-blue' : 'b-amber'}">${r.istiqamet === 'gelen' ? 'Gələn' : 'Göndərilən'}</span>${r.qaytarma ? ' <span class="badge b-red">Qaytarma</span>' : ''}${r.yazilib ? ' <span class="badge">Saytda yazılıb</span>' : ''}</td><td class="nw">${fd(r.tarix)}</td><td class="nw">${esc(qaimeNo(r))}</td><td class="muted nw">${esc(r.voen || '')}</td><td class="kname" title="${esc(qisaAd(r.kontragent))}">${esc(qisaAd(r.kontragent))}</td>
         <td class="n" data-v="${fmt(num(r.esas) + num(r.edvsiz), 2)}">${fmt(num(r.esas) + num(r.edvsiz), 2)}${num(r.edvsiz) ? `<div class="cell-sub">o cümlədən ƏDV-dən azad: ${fmt(r.edvsiz, 2)}</div>` : ''}</td><td class="n">${fmt(r.edv, 2)}</td><td class="n"><b>${fmt(r.cem, 2)}</b></td><td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${num(r.qaliq) > 0.005 ? 'neg' : ''}">${fmt(r.qaliq, 2)}</b></td><td class="nw">${vzBadge(r)}</td><td class="hide-m muted nw">${esc(r.status || '')}</td></tr>`).join('')}</tbody>
@@ -7209,12 +7211,12 @@ async function pageQaime(params) {
 /* ---------- Alış aktları ---------- */
 async function pageAkt(params) {
   const w = canWrite(), D = dovrPanel(params, '#/akt');
-  shell('akt', 'Alış aktları', '', w ? `<button class="btn" id="aidx">${ico('up')}Import</button><button class="btn primary" id="ayeni">${ico('plus')}Yeni akt</button>` : '');
+  shell('akt', 'Alış aktları', '', D.ust + (w ? `<button class="btn" id="aidx">${ico('up')}Import</button><button class="btn primary" id="ayeni">${ico('plus')}Yeni akt</button>` : ''));
   const rows = await all(() => sb.from('alis_aktlari').select('*').gte('tarix', D.a).lte('tarix', D.b).order('tarix', { ascending: false }));
   if ($('#ayeni')) { $('#ayeni').onclick = () => aktForm(null); $('#aidx').onclick = aktIdxal; }
   const sum = k => rows.reduce((a, r) => a + num(r[k]), 0);
   $('.topbar .sub').textContent = `${rows.length} akt · cəmi ${man(sum('mebleg'))} · ödənilməmiş ${man(sum('mebleg') - sum('odenilib'))}`;
-  $('#page').innerHTML = `${D.html}
+  $('#page').innerHTML = `
     ${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Seriya / №</th><th>Satıcı</th><th>FİN</th><th>Mal / xidmət</th><th class="n">Məbləğ</th><th class="n">Ödənilib</th><th class="n">Qalıq</th><th>Vəziyyət</th></tr></thead>
       <tbody>${rows.map(r => { const q_ = r2(num(r.mebleg) - num(r.odenilib)); return `<tr class="${w ? 'click' : ''}" data-a="${r.id}"><td>${fd(r.tarix)}</td><td>${esc([r.seriya, r.nomre].filter(Boolean).join(' '))}</td><td>${esc(r.satici)}</td><td class="muted">${esc(r.fin || '')}</td><td>${esc(r.mal || '')}</td>
         <td class="n"><b>${fmt(r.mebleg, 2)}</b></td><td class="n">${fmt(r.odenilib, 2)}</td><td class="n"><b class="${q_ > 0 ? 'neg' : ''}">${fmt(q_, 2)}</b></td><td>${q_ <= 0.005 ? '<span class="badge b-green">Ödənilib</span>' : num(r.odenilib) > 0 ? '<span class="badge b-amber">Qismən</span>' : '<span class="badge b-gray">Açıq</span>'}</td></tr>`; }).join('')}</tbody>
@@ -7549,7 +7551,7 @@ function odenisIdxal() {
 async function pageOdenis(params) {
   await odSinx();
   const tab = params.get('t') || 'qaime', w = canWrite(), D = dovrPanel(params, '#/odenis');
-  shell(tab === 'gozl' ? 'gozl' : 'odenis', 'Ödənişlər', '', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${w ? `<button class="btn primary" id="evyuk">${ico('up')}Import</button>` : ''}`);
+  shell(tab === 'gozl' ? 'gozl' : 'odenis', 'Ödənişlər', '', `<div class="seg" id="ot">${[['qaime', 'Qaimə ödənişləri'], ['gozl', 'Gözləmədə' + (S.gozlSay ? ` (${S.gozlSay})` : '')], ['bag', 'Bağlanmamış ödənişlər']].map(([k, t]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${t}</button>`).join('')}</div>${tab !== 'gozl' ? D.ust : ''}${w ? `<button class="btn primary" id="evyuk">${ico('up')}Import</button>` : ''}`);
   if ($('#evyuk')) $('#evyuk').onclick = () => odenisIdxal();
   $$('#ot button').forEach(b => b.onclick = () => { const p = new URLSearchParams(params); p.set('t', b.dataset.t); location.hash = '#/odenis?' + p; });
   const bh = await bankHesablari(), hAd = id => { const h = bh.find(x => x.id === id); return h ? h.bank : '—'; };
@@ -7649,11 +7651,11 @@ async function pageOdenis(params) {
     const rows = rows0.filter(r => !texniki(r)), gizliT = rows0.length - rows.length;
     const sum = (l, k) => l.reduce((a, r) => a + num(r[k]), 0);
     $('.topbar .sub').textContent = `${rows.length} ödəniş · ödənilən ${man(sum(rows.filter(r => r.istiqamet === 'gelen'), 'mebleg'))} · alınan ${man(sum(rows.filter(r => r.istiqamet === 'geden'), 'mebleg'))}`;
-    $('#page').innerHTML = `${D.html}${gizliT ? `<p class="muted" style="font-size:12.5px;margin:0 0 8px">${gizliT} texniki qəpik düzəlişi (${fmt(sum(rows0.filter(texniki), 'mebleg'), 2)} ₼) siyahıda göstərilmir.</p>` : ''}${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Qaimə</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th></tr></thead>
+    $('#page').innerHTML = `${gizliT ? `<p class="muted" style="font-size:12.5px;margin:0 0 8px">${gizliT} texniki qəpik düzəlişi (${fmt(sum(rows0.filter(texniki), 'mebleg'), 2)} ₼) siyahıda göstərilmir.</p>` : ''}${rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Qaimə</th><th class="n">Məbləğ</th><th class="n">o cümlədən ƏDV</th><th>Hesab</th><th>Qeyd</th></tr></thead>
       <tbody>${rows.map(r => `<tr><td>${fd(r.tarix)}</td><td><span class="badge ${r.istiqamet === 'gelen' ? 'b-red' : 'b-green'}">${r.istiqamet === 'gelen' ? 'Ödənilib' : 'Alınıb'}</span></td><td>${esc(qisaAd(r.kontragent))}</td><td class="muted">${esc(r.voen || '')}</td><td>${esc(qaimeNo(r))}</td>
         <td class="n"><b>${fmt(r.mebleg, 2)}</b></td><td class="n">${fmt(r.edv, 2)}</td><td>${esc(hAd(r.hesab_id))}</td><td>${esc(r.qeyd || '')}</td></tr>`).join('')}</tbody>
       <tfoot><tr><td>${rows.length}</td><td></td><td></td><td></td><td></td><td class="n">${fmt(sum(rows, 'mebleg'), 2)}</td><td class="n">${fmt(sum(rows, 'edv'), 2)}</td><td></td><td></td></tr></tfoot></table></div>` : '<div class="card empty">Bu dövrdə ödəniş yoxdur</div>'}`;
-    { const og = rows.filter(r => r.istiqamet === 'gelen'), oa = rows.filter(r => r.istiqamet === 'geden'); $('#page').insertAdjacentHTML('afterbegin', kpiSet([['Ödəniş', rows.length], ['Təchizatçılara ödənilib', man(sum(og, 'mebleg')), 'ƏDV ' + man(sum(og, 'edv'))], ['Alıcılardan alınıb', man(sum(oa, 'mebleg')), 'ƏDV ' + man(sum(oa, 'edv'))], ['Cəmi ƏDV', man(sum(rows, 'edv'))]])); }
+    { const og = rows.filter(r => r.istiqamet === 'gelen'), oa = rows.filter(r => r.istiqamet === 'geden'); $('#page').insertAdjacentHTML('afterbegin', kpiSet([['Ödənişlərin sayı', rows.length], ['Gələn qaimələr üzrə ödənilib', man(sum(og, 'mebleg')), 'ƏDV ' + man(sum(og, 'edv'))], ['Göndərilən qaimələr üzrə daxil olub', man(sum(oa, 'mebleg')), 'ƏDV ' + man(sum(oa, 'edv'))], ['Cəmi ƏDV', man(sum(rows, 'edv'))]])); }
     D.bagla(); return;
   }
   // bağlanmamış: qaiməyə bağlanmayan təchizatçı/alıcı bank əməliyyatları
@@ -7666,7 +7668,7 @@ async function pageOdenis(params) {
   const l = l0.filter(x => !(x.nov === 'Məxaric' && x.tarix.slice(0, 4) === String(il_) && tutusur(x.voen)));
   const artiq = [...K.M.values()].filter(o => o.E > 0.05), gizli = l0.length - l.length;
   $('.topbar .sub').textContent = `${l.length} bağlanmamış əməliyyat`;
-  $('#page').innerHTML = `${D.html}${artiq.length ? `<div class="banner b-amber-bg" style="margin-bottom:10px"><b>Avans: ${artiq.length} kontragentə ${fmt(artiq.reduce((t, o) => t + o.E, 0), 2)} ₼</b> — ödənilib, qarşılığında açıq qaimə yoxdur. Qaimə gələndə avtomatik bağlanacaq.</div>` : ''}
+  $('#page').innerHTML = `${artiq.length ? `<div class="banner b-amber-bg" style="margin-bottom:10px"><b>Avans: ${artiq.length} kontragentə ${fmt(artiq.reduce((t, o) => t + o.E, 0), 2)} ₼</b> — ödənilib, qarşılığında açıq qaimə yoxdur. Qaimə gələndə avtomatik bağlanacaq.</div>` : ''}
     ${gizli ? `<p class="muted" style="font-size:12.5px">${gizli} bank əməliyyatı göstərilmir: həmin kontragentlərə bankdan ödənilən məbləğ qaimə ödənişləri ilə tam tutuşur.</p>` : ''}
     ${l.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Tarix</th><th>Növ</th><th>Kontragent</th><th>VÖEN</th><th>Təyinat</th><th class="n">Məbləğ</th><th>Hesab</th></tr></thead>
       <tbody>${l.map(x => { const ac = qm.filter(y => y.voen === x.voen && num(y.qaliq) > 0.005 && y.istiqamet === (x.nov === 'Məxaric' ? 'gelen' : 'geden'));
@@ -13376,7 +13378,7 @@ function pdfDovrMetni() {
   const D = L.length ? [] : $$('input[type=date]', T).filter(x => x.value), M = L.length ? [] : $$('input[type=month]', T).filter(x => x.value);
   if (D.length >= 2) L.push(`Dövr: ${fd(D[0].value)} – ${fd(D[1].value)}`); else if (D.length === 1) L.push(`Tarix: ${fd(D[0].value)}`);
   M.forEach(x => { const [y, m] = x.value.split('-'); L.push(`Ay: ${ayAdi(`${y}-${m}-01`)}`); });
-  $$('select', T).forEach(x => { const o = x.options[x.selectedIndex]; const t = o && o.text.trim(); if (t && !/^—|seçilməyib|hamısı$/i.test(t)) L.push(t); });
+  $$('select:not([data-dvs])', T).forEach(x => { const o = x.options[x.selectedIndex]; const t = o && o.text.trim(); if (t && !/^—|seçilməyib|hamısı$/i.test(t)) L.push(t); });
   const seg = $$('.seg button.on', document).map(b => b.innerText.replace(/\s+\d+$/, '').trim()).filter(t => t && !/^(hamısı|sadə|ətraflı|geniş)$/i.test(t)); if (seg.length) L.push(seg.join(' · '));
   return L;
 }
