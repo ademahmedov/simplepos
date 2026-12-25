@@ -859,7 +859,7 @@ function route() {
   const [path, qs] = h.split('?');
   const params = new URLSearchParams(qs || '');
   const [p, id] = path.split('/');
-  const run = { mkart: () => pageMKart(params), heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(params), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, vteqvim: () => pageVteqvim(params), esasv: () => pageEsasv(params), anbarm: () => pageAnbarM(params), kassam: () => pageKassaM(params), avans: () => pageAvans(params), gdx: () => pageGdx(params), subhe: () => pageSubhe(params), muhuc: () => pageMuhuc(params), gozl: () => { location.replace('#/odenis?t=gozl'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
+  const run = { mkart: () => pageMKart(params), heyet: () => pageHeyet(), yaz: () => pageYaz(params, id), malk: () => pageMalK(params), cedvel: () => pageCedvel(params), panel: pagePanel, satislar: () => pageSatislar(params), musteriler: () => pageMusteriler(params), musteri: () => pageMusteri(id), menyu: () => pageMenyu(), sat: () => pageSat(params), mpanel: () => { location.replace('#/bugun'); }, vteqvim: () => pageVteqvim(params), esasv: () => pageEsasv(params), anbarm: () => pageAnbarM(params), kassam: () => pageKassaM(params), avans: () => pageAvans(params), gdx: () => pageGdx(params), subhe: () => pageSubhe(params), emlak: () => pageEmlak(params), muhuc: () => pageMuhuc(params), gozl: () => { location.replace('#/odenis?t=gozl'); }, gelen: () => { location.replace('#/qaime?ist=gelen'); }, geden: () => { location.replace('#/qaime?ist=geden'); },
     bugun: () => pageBugun(), qaime: () => pageQaime(params), akt: () => pageAkt(params), odenis: () => pageOdenis(params), edv: () => pageEdv(params), edvbeyan: () => pageEdvBeyan(params), omv: () => pageOmv(params), muqlar: () => pageMuqlar(params), depozit: () => pageDepozit(params), hesab: () => pageMHesabat(params), xeber: () => pageXeber(),
     gomruk: () => pageGomruk(params), ir: () => { const p = new URLSearchParams(params); p.set('t', 'isci'); return pageEmek(p, 'ir'); }, bank: () => pageBank(params), evez: () => pageEvez(params), shv: () => pageShv(params), bagla: () => pageBagla(params), arxiv: () => pageArxiv(params), mektub: () => pageMektub(params), evezyox: () => pageEvezYox(params), rubsos: () => pageRubSos(params), vkomek: () => pageVkomek(params), emek: () => pageEmek(params), msatis: () => pageSahibkarMdss(params), beyan: () => pageBeyan(params), budce: () => pageEmekOdenis(params), mz: () => pageMZ(params), kontragent: () => pageKontragent(params), firmalar: () => pageFirmalar(), yigim: () => pageYigim(params), saticilar: () => pageSaticilar(params), mehsullar: () => pageMehsullar(params), cek: () => pageCek(id), etiket: () => pageEtiket(),
     rasxodlar: () => pageRasxodlar(params), isciler: () => pageIsciler(params), odenisler: () => pageOdenisler(params), cixaris: () => pageCixaris(id, params),
@@ -2372,11 +2372,11 @@ async function pageSat(params) {
 const muhFirma = () => !!(S.magaza && S.magaza.sahe === 'muhasibat');
 const NAV_M = [['mkart', 'Müştəri kartları', 'bina'], ['cedvel', 'Əvəzləşmə', 'doc'], ['bugun', 'Panel', 'panel'], ['qaime', 'Qaimələr', 'doc'], ['akt', 'Alış aktları', 'clip'],
   ['odenis', 'Ödənişlər', 'exp'], ['gozl', 'Gözləyən ödənişlər', 'hist'], ['bank', 'Bank və kassa', 'kassaI'], ['kassam', 'Kassa', 'kassaI'], ['kontragent', 'Kontragentlər', 'users'],
-  ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['shv', 'Şəxsi hesab vərəqəsi', 'doc'], ['arxiv', 'Sənəd arxivi', 'down'], ['mektub', 'Elektron kargüzarlıq', 'doc'], ['evezyox', 'Əvəzləşmə yoxlaması', 'doc'], ['bagla', 'Bağlanmamış ödənişlər', 'exp'], ['rubsos', 'Rüblük sosial hesabat', 'worker'], ['emek', 'Əmək haqqı', 'worker'], ['ir', 'Əməkdaşlar', 'users'], ['avans', 'Avans hesabatları', 'clip'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
+  ['gomruk', 'Gömrük', 'box'], ['beyan', 'İllik bəyannamə', 'doc'], ['msatis', 'Aylıq satış', 'chart'], ['budce', 'Büdcə ödənişləri', 'wallet'], ['edv', 'ƏDV hesabatı', 'chart'], ['edvbeyan', 'ƏDV bəyannaməsi', 'doc'], ['omv', 'ÖMV bəyannaməsi', 'doc'], ['emlak', 'Əmlak və torpaq vergisi', 'doc'], ['depozit', 'ƏDV depozit', 'wallet'], ['shv', 'Şəxsi hesab vərəqəsi', 'doc'], ['arxiv', 'Sənəd arxivi', 'down'], ['mektub', 'Elektron kargüzarlıq', 'doc'], ['evezyox', 'Əvəzləşmə yoxlaması', 'doc'], ['bagla', 'Bağlanmamış ödənişlər', 'exp'], ['rubsos', 'Rüblük sosial hesabat', 'worker'], ['emek', 'Əmək haqqı', 'worker'], ['ir', 'Əməkdaşlar', 'users'], ['avans', 'Avans hesabatları', 'clip'], ['hesab', 'Hesabatlar', 'trend'], ['xeber', 'Xəbərdarlıqlar', 'hist'],
   ['jurnal', 'Jurnal', 'hist'], ['heyet', 'İstifadəçilər', 'users'], ['ayarlar', 'Ayarlar', 'gear'], ['evez', 'ƏDV əvəzləşməsi', 'doc'], ['vkomek', 'FACTS Köməkçi', 'down'], ['mz', 'Mənfəət / Zərər', 'trend'], ['yaz', 'Qaimə yaz', 'plus'], ['malk', 'Mal kataloqu', 'box'], ['muqlar', 'Müqavilələr', 'doc'], ['vteqvim', 'Vergi təqvimi', 'hist'], ['esasv', 'Əsas vəsaitlər', 'box'], ['anbarm', 'Mal ehtiyatları', 'box'], ['gdx', 'Gələcək dövrün xərcləri', 'hist'], ['subhe', 'Şübhəli borclar', 'users'], ['muhuc', 'Mühasibat uçotu', 'trend']];
 const NAVBOLME_M = [['Əsas', ['mkart', 'bugun', 'xeber', 'vteqvim', 'cedvel', 'kontragent', 'bank', 'kassam']], ['Sənədlər', ['qaime', 'yaz', 'muqlar', 'malk', 'akt', 'gomruk', 'arxiv']],
-  ['Vergi və ödənişlər', ['vkomek', 'odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'evez', 'depozit', 'shv', 'evezyox', 'mektub', 'bagla']], ['İnsan resursları', ['ir', 'emek', 'avans', 'rubsos']], ['Aktivlər', ['esasv', 'anbarm', 'gdx', 'subhe']], ['Hesabatlar', ['msatis', 'muhuc', 'hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
-const MUH_SEHIFE = ['kassam', 'avans', 'gdx', 'subhe', 'evezyox', 'mektub', 'arxiv', 'vkomek', 'mkart', 'muhuc', 'esasv', 'anbarm', 'vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'shv', 'bagla', 'rubsos', 'emek', 'ir', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
+  ['Vergi və ödənişlər', ['vkomek', 'odenis', 'gozl', 'budce', 'edv', 'edvbeyan', 'omv', 'emlak', 'evez', 'depozit', 'shv', 'evezyox', 'mektub', 'bagla']], ['İnsan resursları', ['ir', 'emek', 'avans', 'rubsos']], ['Aktivlər', ['esasv', 'anbarm', 'gdx', 'subhe']], ['Hesabatlar', ['msatis', 'muhuc', 'hesab', 'mz', 'beyan']], ['Sistem', ['heyet', 'ayarlar', 'jurnal']]];
+const MUH_SEHIFE = ['kassam', 'avans', 'gdx', 'subhe', 'emlak', 'evezyox', 'mektub', 'arxiv', 'vkomek', 'mkart', 'muhuc', 'esasv', 'anbarm', 'vteqvim', 'gozl', 'muqlar', 'omv', 'edvbeyan', 'beyan', 'msatis', 'budce', 'yaz', 'malk', 'cedvel', 'bugun', 'qaime', 'akt', 'odenis', 'bank', 'kontragent', 'gomruk', 'edv', 'depozit', 'shv', 'bagla', 'rubsos', 'emek', 'ir', 'hesab', 'xeber', 'evez', 'mz', 'mpanel', 'gelen', 'geden'];
 const r2 = v => Math.round((num(v) + Number.EPSILON) * 100) / 100;
 /* sıra sayının şəkilçisi (ahəng qanunu): 1-ci, 3-cü, 6-cı, 9-cu, 2026-cı */
 const sirS = n => { n = Math.abs(Math.trunc(+n || 0)); const T = { 1: 'ci', 2: 'ci', 3: 'cü', 4: 'cü', 5: 'ci', 6: 'cı', 7: 'ci', 8: 'ci', 9: 'cu' }, O = { 1: 'cu', 2: 'ci', 3: 'cu', 4: 'cı', 5: 'ci', 6: 'cı', 7: 'ci', 8: 'ci', 9: 'cı' };
@@ -5028,6 +5028,7 @@ async function pageMZ(params) {
       <table class="t" data-flt="0" style="max-width:680px"><tbody>
         <tr><td>Uçot üzrə mənfəət (zərər)</td><td class="n">${fmt(MV.menfeet, 2)}</td></tr>
         <tr><td>+ Gəlirdən çıxılmayan xərclər</td><td class="n">${w ? inp('mvcix', mvYazi(A, il).cix, '0') : fmt(MV.cix, 2)}</td></tr>
+        ${MV.af ? `<tr><td>${MV.af > 0 ? '+' : '−'} Uçot və vergi amortizasiyasının fərqi</td><td class="n">${fmt(Math.abs(MV.af), 2)}</td></tr>` : ''}
         <tr><td>− Azadolmalar və güzəştlər</td><td class="n">${w ? inp('mvguz', mvYazi(A, il).guz, '0') : fmt(MV.guz, 2)}</td></tr>
         ${MV.mikro ? `<tr><td>− Mikro sahibkarlıq subyektinin güzəşti (75%)</td><td class="n">${fmt(MV.mikro, 2)}</td></tr>` : ''}
         ${il === MV.il1 ? `<tr><td>Uçotdan əvvəlki illərin keçirilən zərəri</td><td class="n">${w ? inp('mvkec', mvYazi(A, il).kec, '0') : fmt(num(mvYazi(A, il).kec), 2)}</td></tr>` : ''}
@@ -8740,19 +8741,21 @@ function evIl(v, il) {
   return R;
 }
 async function pageEsasv(params) {
-  params = params || new URLSearchParams(); const il = +(params.get('il') || today().slice(0, 4)), w = canWrite();
+  await ayarlar(); params = params || new URLSearchParams(); const il = +(params.get('il') || today().slice(0, 4)), w = canWrite();
   shell('esasv', 'Əsas vəsaitlər', 'Əsas vəsaitlər və qeyri-maddi aktivlər üzrə vergi amortizasiyası (VM 114)',
     `<select class="in" id="evil" style="width:auto">${[0, 1, 2, 3, 4].map(k => +today().slice(0, 4) - k).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select>
+     <select class="in" id="evus" style="width:auto" ${w ? '' : 'disabled'}><option value="">Uçotda vergi normaları ilə</option><option value="ucot" ${(S.cache.ayar || {}).amort_usul === 'ucot' ? 'selected' : ''}>Uçotda faydalı istifadə müddəti ilə</option></select>
      ${w ? `<button class="btn primary" id="evyeni">${ico('plus')}Yeni əsas vəsait</button>` : ''}`);
   $('#evil').onchange = e => { location.hash = '#/esasv?il=' + e.target.value; };
-  const L = (await EVDB.hamisi()).sort((a, b) => (a.tarix || '') < (b.tarix || '') ? -1 : 1), A = await ayarlar(), fs = fsMi(A);
+  const L = (await EVDB.hamisi()).sort((a, b) => (a.tarix || '') < (b.tarix || '') ? -1 : 1), A = await ayarlar(), fs = fsMi(A), uc = A.amort_usul === 'ucot';
+  $('#evus').value = A.amort_usul || ''; $('#evus').onchange = async e => { try { await ayarYaz(A, 'amort_usul', e.target.value); S.cache = {}; toast('Amortizasiya üsulu dəyişdi'); refresh(); } catch (er) { fail(er); } };
   const R = L.map(v => ({ v, h: evIl(v, il) })).filter(x => +String(x.v.tarix || '').slice(0, 4) <= il && !(x.v.cixis && +x.v.cixis.slice(0, 4) < il));
   const T = k => r2(R.reduce((t, x) => t + x.h[k], 0)), f = n => Math.abs(n) < 0.005 ? '—' : fmt(n, 2);
   const QR = EV_QRUP.map(([g, ad, n, kod]) => { const l = R.filter(x => (x.v.qrup || 'diger') === g); return { g, ad, n, kod: fs ? kod : kod.replace('1231', '227'), say: l.length, amort: r2(l.reduce((t, x) => t + x.h.amort, 0)), son: r2(l.reduce((t, x) => t + x.h.son, 0)) }; }).filter(x => x.say);
-  $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>İnv. №</th><th>Ad</th><th>Qrup</th><th>İstismara verilib</th><th class="n">İlkin dəyər</th><th class="n">İlin əvvəlinə qalıq</th><th class="n">İldə daxil olub</th><th class="n">Norma %</th><th class="n">Amortizasiya ${il}</th><th class="n">Çıxıb</th><th class="n">İlin sonuna qalıq</th></tr></thead>
+  $('#page').innerHTML = L.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>İnv. №</th><th>Ad</th><th>Qrup</th><th>İstismara verilib</th><th class="n">İlkin dəyər</th><th class="n">İlin əvvəlinə qalıq</th><th class="n">İldə daxil olub</th><th class="n">Norma %</th><th class="n">Amortizasiya ${il}</th>${uc ? `<th class="n">Uçot amortizasiyası ${il}</th>` : ''}<th class="n">Çıxıb</th><th class="n">İlin sonuna qalıq</th></tr></thead>
       <tbody>${R.map((x, i) => `<tr class="click" data-ev="${i}"><td class="muted">${esc(x.v.inv || '')}</td><td>${esc(x.v.ad)}${x.v.cixis ? `<div class="cell-sub">Çıxıb: ${fd(x.v.cixis)}${x.v.satis ? ` · satış ${fmt(x.v.satis, 2)} ₼` : ''}</div>` : ''}</td><td class="muted">${esc(evQrup(x.v.qrup)[1])}</td><td class="nw">${fd(x.v.tarix)}</td>
-        <td class="n">${fmt(x.v.deyer, 2)}</td><td class="n">${f(x.h.evvel)}</td><td class="n">${f(x.h.artim)}</td><td class="n">${x.h.norma ? fmt(x.h.norma, 2) : '—'}</td><td class="n"><b>${f(x.h.amort)}</b></td><td class="n">${f(x.h.cixan)}</td><td class="n">${f(x.h.son)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td></td><td>Cəmi (${R.length})</td><td></td><td></td><td class="n">${fmt(R.reduce((t, x) => t + num(x.v.deyer), 0), 2)}</td><td class="n">${fmt(T('evvel'), 2)}</td><td class="n">${fmt(T('artim'), 2)}</td><td></td><td class="n">${fmt(T('amort'), 2)}</td><td class="n">${fmt(T('cixan'), 2)}</td><td class="n">${fmt(T('son'), 2)}</td></tr></tfoot></table></div>
+        <td class="n">${fmt(x.v.deyer, 2)}</td><td class="n">${f(x.h.evvel)}</td><td class="n">${f(x.h.artim)}</td><td class="n">${x.h.norma ? fmt(x.h.norma, 2) : '—'}</td><td class="n"><b>${f(x.h.amort)}</b></td>${uc ? `<td class="n">${f(num(x.v.fim) ? evUcotIl(x.v, il) : x.h.amort)}</td>` : ''}<td class="n">${f(x.h.cixan)}</td><td class="n">${f(x.h.son)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td>Cəmi (${R.length})</td><td></td><td></td><td class="n">${fmt(R.reduce((t, x) => t + num(x.v.deyer), 0), 2)}</td><td class="n">${fmt(T('evvel'), 2)}</td><td class="n">${fmt(T('artim'), 2)}</td><td></td><td class="n">${fmt(T('amort'), 2)}</td>${uc ? `<td class="n">${fmt(R.reduce((t, x) => t + (num(x.v.fim) ? evUcotIl(x.v, il) : x.h.amort), 0), 2)}</td>` : ''}<td class="n">${fmt(T('cixan'), 2)}</td><td class="n">${fmt(T('son'), 2)}</td></tr></tfoot></table></div>
     <h3 style="margin:22px 0 8px">Qruplar üzrə — ${sir(il)} il ${fs ? 'gəlir' : 'mənfəət'} vergisi bəyannaməsi üçün</h3>
     <div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Bəyannamə sətri</th><th>Qrup</th><th class="n">Maks. norma %</th><th class="n">Say</th><th class="n">Amortizasiya</th><th class="n">İlin sonuna qalıq</th></tr></thead>
       <tbody>${QR.map(x => `<tr><td class="nw"><b>${x.kod}</b></td><td>${esc(x.ad)}</td><td class="n">${x.n ? x.n : 'müddətə görə'}</td><td class="n">${x.say}</td><td class="n">${fmt(x.amort, 2)}</td><td class="n">${fmt(x.son, 2)}</td></tr>`).join('')}</tbody></table></div>
@@ -8769,6 +8772,8 @@ function esasvForm(v) {
     <div class="row3"><div class="field"><label class="f">İstismara verilmə tarixi</label><input class="in" type="date" name="tarix" value="${esc(x.tarix || '')}" required></div>
       <div class="field"><label class="f">İlkin dəyər (ƏDV-siz), ₼</label><input class="in" type="number" step="0.01" min="0" name="deyer" value="${esc(x.deyer || '')}" required></div>
       <div class="field"><label class="f" id="evnl">Norma, % (boş — maksimal)</label><input class="in" type="number" step="0.01" min="0" name="norma" value="${esc(x.norma || '')}"><input class="in" type="number" step="1" min="1" name="muddet" value="${esc(x.muddet || '')}" placeholder="İstifadə müddəti, il" style="display:none"></div></div>
+    <div class="row2"><div class="field"><label class="f">Faydalı istifadə müddəti (uçot), ay</label><input class="in" type="number" step="1" min="1" name="fim" value="${esc(x.fim || '')}"></div>
+      <div class="field"><label class="f">Ləğvetmə dəyəri, ₼</label><input class="in" type="number" step="0.01" min="0" name="lq" value="${esc(x.lq || '')}"></div></div>
     <details ${x.yig ? 'open' : ''} style="margin:4px 0 10px"><summary style="cursor:pointer;font-size:13.5px">Proqramdan əvvəl hesablanmış amortizasiya (köhnə vəsaitlər üçün)</summary>
       <div class="row2" style="margin-top:8px"><div class="field"><label class="f">Yığılmış amortizasiya, ₼</label><input class="in" type="number" step="0.01" min="0" name="yig" value="${esc(x.yig || '')}"></div>
         <div class="field"><label class="f">Hansı ilin sonuna qədər</label><input class="in" type="number" step="1" name="yig_il" value="${esc(x.yig_il || '')}" placeholder="məs. ${+today().slice(0, 4) - 1}"></div></div></details>
@@ -8782,7 +8787,7 @@ function esasvForm(v) {
     const Q = evQrup(f.qrup.value); if (num(f.norma.value) > Q[2] && Q[2]) return toast(`Bu qrup üçün maksimal norma ${Q[2]}%-dir`);
     if (f.qrup.value === 'qmam' && !num(f.muddet.value)) return toast('İstifadə müddətini yazın');
     if (f.cixis.value && f.cixis.value < f.tarix.value) return toast('Çıxma tarixi istismara verilmə tarixindən əvvəl ola bilməz');
-    const row = {}; ['ad', 'inv', 'qrup', 'tarix', 'deyer', 'norma', 'muddet', 'yig', 'yig_il', 'cixis', 'satis', 'qeyd'].forEach(k => { const val = f[k].value.trim(); if (val) row[k] = val; });
+    const row = {}; ['ad', 'inv', 'qrup', 'tarix', 'deyer', 'norma', 'muddet', 'fim', 'lq', 'yig', 'yig_il', 'cixis', 'satis', 'qeyd'].forEach(k => { const val = f[k].value.trim(); if (val) row[k] = val; });
     try { await EVDB.yaz(v ? v.id : Date.now(), row); closeModal(); toast('Yadda saxlanıldı'); route(); } catch (e) { fail(e); } };
   if ($('#evsil', m)) $('#evsil', m).onclick = async () => { if (!await tesdiq('Bu əsas vəsait silinsin? Satılıbsa və ya silinibsə, silmək əvəzinə "Çıxma tarixi"ni yazın.')) return; try { await EVDB.sil(v.id); closeModal(); route(); } catch (e) { fail(e); } };
 }
@@ -9295,6 +9300,79 @@ function sbForm(x, o) {
   $('#sbok', m).onclick = async () => { if (!f.reportValidity()) return; const mb = r2(num(f.m.value.replace(/\s/g, '').replace(',', '.'))); if (!(mb > 0)) return toast('Məbləği yazın'); if (await bagliDovr(f.t.value, x && x.t)) return;
     try { await SBDB.yaz(x ? x.id : 's' + Date.now().toString(36), { t: f.t.value, nov: f.nov.value, voen: x ? x.voen : o.v, kontragent: x ? x.kontragent : o.ad, m: mb }); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } };
 }
+/* ---------- Uçot amortizasiyası (MMUS: faydalı istifadə müddəti ilə, düz xətt üsulu) ----------
+   Ayarlar: amort_usul = '' (vergi normaları, VM 114) | 'ucot'. Əsas vəsaitdə: fim — faydalı istifadə müddəti (ay), lq — ləğvetmə dəyəri.
+   Amortizasiya istismara verildiyi ayın sonrakı ayından hər ayın sonunda hesablanır. Vergi amortizasiyası ilə fərq mənfəət vergisi bazasında düzəldilir. */
+function evUcotAylar(v, son) {
+  const fim = Math.round(num(v.fim)), deyer = num(v.deyer), lq = num(v.lq), L = []; if (!(fim > 0) || !v.tarix) return L;
+  let yig = num(v.yig), qal = r2(deyer - lq - yig), n = fim;
+  let f = ayArt(String(v.tarix).slice(0, 7), 1);
+  if (yig && num(v.yig_il)) { const st = ayArt(String(v.tarix).slice(0, 7), 1), bas = `${num(v.yig_il) + 1}-01`; let k = 0, z = st; while (z < bas && k < 1200) { z = ayArt(z, 1); k++; } n = Math.max(1, fim - k); f = bas > st ? bas : st; }
+  const ayliq = n > 0 ? qal / n : 0, cix = v.cixis ? String(v.cixis).slice(0, 7) : '9999-99';
+  for (let i = 0; i < n && qal > 0.004; i++, f = ayArt(f, 1)) { const t = ayinSonu(f + '-01'); if (t > son || f > cix) break; const a = i === n - 1 ? qal : Math.min(qal, r2(ayliq)); qal = r2(qal - a); L.push([t, a]); }
+  return L;
+}
+const evUcotIl = (v, il) => r2(evUcotAylar(v, `${il}-12-31`).filter(([t]) => +t.slice(0, 4) === il).reduce((s_, [, a]) => s_ + a, 0));
+/* ---------- Əmlak və torpaq vergisi ----------
+   Əmlak vergisi (hüquqi şəxs): əsas vəsaitlərin orta illik qalıq dəyərinin 1%-i — (ilin əvvəlinə + ilin sonuna qalıq dəyəri) / 2; cari ödənişlər hər rübün 2-ci ayının 15-dək, ötən ilin vergisinin 20%-i;
+   bəyannamə növbəti ilin 31 martınadək. Mikro sahibkar azaddır (ilin əvvəlinə qalıq dəyəri 1 000 000 ₼-dan çox deyilsə).
+   Torpaq vergisi: 100 m² üçün dərəcə (ilk 10 000 m² / artıq hissə), kənd təsərrüfatı torpağı — 1 şərti bal 0,06 ₼. Torpaq sahələri ayarlarda (tp:<id>). */
+const TPDB = jDB('tp');
+const TP_YER = [['baki', 'Bakı şəhəri, qəsəbə və kəndləri'], ['gence', 'Gəncə, Sumqayıt, Xırdalan, Abşeron qəsəbələri'], ['seher', 'Digər şəhərlər, rayon mərkəzləri'], ['qesebe', 'Rayon tabeli qəsəbə və kəndlər']];
+const TP_DER = { senaye: { baki: [10, 20], gence: [8, 16], seher: [4, 8], qesebe: [2, 4] }, yasayis: { baki: [0.6, 1.2], gence: [0.5, 1], seher: [0.3, 0.6], qesebe: [0.1, 0.2] } };
+const TP_TEY = [['senaye', 'Sənaye, tikinti, nəqliyyat, rabitə, ticarət, məişət xidməti və digər xüsusi təyinatlı'], ['yasayis', 'Yaşayış fondu, həyətyanı və bağ sahələri'], ['kt', 'Kənd təsərrüfatı təyinatlı']];
+function tpVergi(x) { if (x.tey === 'kt') return r2(num(x.ha) * num(x.bal) * 0.06); const D = (TP_DER[x.tey] || TP_DER.senaye)[x.yer] || [0, 0], m = num(x.sahe);
+  return r2(Math.min(m, 10000) / 100 * D[0] + Math.max(0, m - 10000) / 100 * D[1]); }
+function tpHamisi(A) { return Object.keys(A || {}).filter(k => k.startsWith('tp:')).map(k => { try { return { ...JSON.parse(A[k]), id: k.slice(3) }; } catch (_) { return null; } }).filter(Boolean); }
+function emlakIl(EV, A, il) {
+  const R = EV.map(v => ({ v, h: evIl(v, il) })).filter(x => +String(x.v.tarix || '').slice(0, 4) <= il && !(x.v.cixis && +x.v.cixis.slice(0, 4) < il))
+    .map(x => ({ ...x, bas: r2(x.h.evvel), son: r2(x.h.son) })).map(x => ({ ...x, orta: r2((x.bas + x.son) / 2) }));
+  const bas = r2(R.reduce((t, x) => t + x.bas, 0)), orta = r2(R.reduce((t, x) => t + x.orta, 0)), mikro = mvMikro(A, il) && bas <= 1000000;
+  return { R, bas, son: r2(R.reduce((t, x) => t + x.son, 0)), orta, mikro, vergi: mikro || fsMi(A) ? 0 : r2(orta * 0.01) };
+}
+function emlakYazilis(EV, A, il1, il2, y) {
+  for (let il = il1; il <= il2; il++) {
+    if (A.vt_emlak === '1' && !fsMi(A)) { const E = emlakIl(EV, A, il); if (E.vergi > 0) y(`${il}-12-31`, '721', '521', E.vergi, `Əmlak vergisi hesablanıb — ${il}`, 'Əmlak vergisi'); }
+    if (A.vt_torpaq === '1') { const tv = r2(tpHamisi(A).filter(x => (!x.a || +x.a.slice(0, 4) <= il) && (!x.b || +x.b.slice(0, 4) >= il)).reduce((t, x) => t + tpVergi(x), 0)); if (tv > 0) y(`${il}-12-31`, '721', '521', tv, `Torpaq vergisi hesablanıb — ${il}`, 'Torpaq vergisi'); } }
+}
+async function pageEmlak(params) {
+  const il = +(params.get('il') || today().slice(0, 4)), w = canWrite(), A = await ayarlar();
+  shell('emlak', 'Əmlak və torpaq vergisi', String(il), `<select class="in" id="emil" style="width:auto">${[0, 1, 2, 3].map(k => +today().slice(0, 4) - k).map(y_ => `<option ${y_ === il ? 'selected' : ''}>${y_}</option>`).join('')}</select>${w ? `<button class="btn" id="tpy">${ico('plus')}Torpaq sahəsi</button>` : ''}`);
+  $('#emil').onchange = e => { location.hash = '#/emlak?il=' + e.target.value; };
+  const E = emlakIl(await EVDB.hamisi().catch(() => []), A, il), TP = tpHamisi(A), fs = fsMi(A);
+  const tpL = TP.filter(x => (!x.a || +x.a.slice(0, 4) <= il) && (!x.b || +x.b.slice(0, 4) >= il)).map(x => ({ ...x, v: tpVergi(x) })), tpC = r2(tpL.reduce((t, x) => t + x.v, 0));
+  const yer = k => (TP_YER.find(z => z[0] === k) || [, ''])[1], tey = k => (TP_TEY.find(z => z[0] === k) || [, ''])[1];
+  $('#page').innerHTML = `${fs ? '' : `<div class="card" style="padding:16px 18px"><h3 style="margin:0 0 10px">Əmlak vergisi · ${il}</h3>
+    ${E.R.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Əsas vəsait</th><th class="n">İlin əvvəlinə qalıq dəyəri</th><th class="n">İlin sonuna qalıq dəyəri</th><th class="n">Orta illik qalıq dəyəri</th></tr></thead>
+      <tbody>${E.R.map(x => `<tr><td>${esc(x.v.ad)}</td><td class="n">${fmt(x.bas, 2)}</td><td class="n">${fmt(x.son, 2)}</td><td class="n">${fmt(x.orta, 2)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Cəmi</td><td class="n">${fmt(E.bas, 2)}</td><td class="n">${fmt(E.son, 2)}</td><td class="n">${fmt(E.orta, 2)}</td></tr></tfoot></table></div>` : '<div class="muted">Əsas vəsait yoxdur</div>'}
+    <table class="t" data-flt="0" style="max-width:560px;margin-top:12px"><tbody>${E.mikro ? '<tr><td>Mikro sahibkarlıq subyekti — əmlak vergisindən azad</td><td class="n">0,00</td></tr>' : ''}
+      <tr><td><b>Əmlak vergisi (1%)</b></td><td class="n"><b>${fmt(E.vergi, 2)}</b></td></tr><tr><td>${il + 1}-ci il üçün rüblük cari ödəniş (20%)</td><td class="n">${fmt(r2(E.vergi * 0.2), 2)}</td></tr>
+      <tr><td>Bəyannamənin təqdim edilməsi</td><td class="n">31.03.${il + 1}</td></tr></tbody></table></div>`}
+    <div class="card" style="padding:16px 18px;margin-top:16px"><h3 style="margin:0 0 10px">Torpaq vergisi · ${il}</h3>
+    ${tpL.length ? `<div class="tbl-wrap"><table class="t" id="tpt"><thead><tr><th>Torpaq sahəsi</th><th>Təyinat</th><th>Yer</th><th class="n">Sahə</th><th class="n">Vergi</th></tr></thead>
+      <tbody>${tpL.map(x => `<tr data-tp="${esc(x.id)}" style="cursor:pointer"><td>${esc(x.ad || '')}</td><td>${esc(tey(x.tey))}</td><td>${x.tey === 'kt' ? `${fmt(num(x.bal), 0)} bal` : esc(yer(x.yer))}</td><td class="n">${x.tey === 'kt' ? `${fmt(num(x.ha), 2)} ha` : `${fmt(num(x.sahe), 2)} m²`}</td><td class="n">${fmt(x.v, 2)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td colspan="4">Cəmi</td><td class="n"><b>${fmt(tpC, 2)}</b></td></tr></tfoot></table></div>
+      <table class="t" data-flt="0" style="max-width:560px;margin-top:12px"><tbody><tr><td>15.08.${il}-dək ödəniş</td><td class="n">${fmt(r2(tpC / 2), 2)}</td></tr><tr><td>15.11.${il}-dək ödəniş</td><td class="n">${fmt(r2(tpC - r2(tpC / 2)), 2)}</td></tr></tbody></table>` : '<div class="muted">Torpaq sahəsi əlavə edilməyib</div>'}</div>`;
+  if (w) $('#tpy').onclick = () => tpForm(null);
+  $$('#tpt tbody tr').forEach(tr => tr.onclick = () => tpForm(TP.find(x => x.id === tr.dataset.tp)));
+}
+function tpForm(x) {
+  const w = canWrite(), o = x || { tey: 'senaye', yer: 'baki' };
+  const m = modal(x ? x.ad || 'Torpaq sahəsi' : 'Torpaq sahəsi', `<form id="tpf"><div class="field"><label class="f">Ad / ünvan</label><input class="in" name="ad" value="${esc(o.ad || '')}" required></div>
+    <div class="field"><label class="f">Təyinat</label><select class="in" name="tey">${TP_TEY.map(([k, t]) => `<option value="${k}" ${o.tey === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div id="tpq"><div class="row2"><div class="field"><label class="f">Yer</label><select class="in" name="yer">${TP_YER.map(([k, t]) => `<option value="${k}" ${o.yer === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label class="f">Sahə, m²</label><input class="in" name="sahe" value="${esc(String(o.sahe || ''))}" inputmode="decimal"></div></div></div>
+    <div id="tpk" class="row2"><div class="field"><label class="f">Sahə, hektar</label><input class="in" name="ha" value="${esc(String(o.ha || ''))}" inputmode="decimal"></div><div class="field"><label class="f">Şərti bal</label><input class="in" name="bal" value="${esc(String(o.bal || ''))}" inputmode="decimal"></div></div>
+    <div class="row2"><div class="field"><label class="f">Mülkiyyətə keçib</label><input class="in" type="date" name="a" value="${esc(o.a || '')}"></div><div class="field"><label class="f">Mülkiyyətdən çıxıb</label><input class="in" type="date" name="b" value="${esc(o.b || '')}"></div></div></form>`,
+    `${x && w ? '<button class="btn danger" id="tpsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="tpok">Yadda saxla</button>' : ''}`);
+  const f = $('#tpf', m), gor = () => { const kt = f.tey.value === 'kt'; $('#tpq', m).style.display = kt ? 'none' : ''; $('#tpk', m).style.display = kt ? '' : 'none'; }; gor(); f.tey.onchange = gor;
+  if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
+  if ($('#tpsil', m)) $('#tpsil', m).onclick = async () => { if (!await tesdiq('Torpaq sahəsi silinsin? Satılıbsa, "Mülkiyyətdən çıxıb" tarixini yazın.')) return; try { await TPDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  $('#tpok', m).onclick = async () => { if (!f.reportValidity()) return; const n_ = v => num(String(v).replace(/\s/g, '').replace(',', '.')), kt = f.tey.value === 'kt';
+    if (kt ? !(n_(f.ha.value) > 0 && n_(f.bal.value) > 0) : !(n_(f.sahe.value) > 0)) return toast('Sahəni yazın');
+    const v = { ad: f.ad.value.trim(), tey: f.tey.value, ...(kt ? { ha: n_(f.ha.value), bal: n_(f.bal.value) } : { yer: f.yer.value, sahe: n_(f.sahe.value) }), ...(f.a.value ? { a: f.a.value } : {}), ...(f.b.value ? { b: f.b.value } : {}) };
+    try { await TPDB.yaz(x ? x.id : 't' + Date.now().toString(36), v); closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } };
+}
 /* ---------- Mühasibat uçotu: hesablar planı, avtomatik müxabirləşmələr, dövriyyə-saldo, balans, mənfəət və zərər ----------
    Yazılışlar ayrıca saxlanmır — proqramdakı sənədlərdən (qaimələr, ödənişlər, bank, əmək haqqı, gömrük, aylıq satış,
    maya dəyəri, əsas vəsaitlər) hər dəfə yenidən qurulur; yalnız əl ilə yazılışlar ayrıca saxlanır (ayarlar: mx:<id>).
@@ -9566,21 +9644,21 @@ function ilMenfeetler(Y) { const M = new Map();
   return M; }
 const mvYazi = (A, il) => { try { return JSON.parse(A['mv_' + il] || '{}'); } catch (_) { return {}; } };
 const mvMikro = (A, il) => { try { return JSON.parse(A['beyan_' + il] || '{}').mikro === '1'; } catch (_) { return false; } };
-function mvHesabY(PY, A, il, il1) {
+function mvHesabY(PY, A, il, il1, AF) {
   const Z = [], kec = num(mvYazi(A, il1).kec); if (kec > 0) Z.push({ il: il1 - 1, m: kec });
   let R = null;
   for (let y_ = Math.min(il1 || il, il); y_ <= il; y_++) { const O = mvYazi(A, y_), menfeet = r2(PY.get(y_) || 0), cix = r2(num(O.cix)), guz = r2(num(O.guz));
-    const baza0 = r2(menfeet + cix - guz), mikro = baza0 > 0 && mvMikro(A, y_) ? r2(baza0 * 0.75) : 0;
+    const af = r2((AF && AF.get(y_)) || 0), baza0 = r2(menfeet + cix - guz + af), mikro = baza0 > 0 && mvMikro(A, y_) ? r2(baza0 * 0.75) : 0;
     let qal = r2(baza0 - mikro), zerer = 0;
     if (baza0 < 0) { Z.push({ il: y_, m: -baza0 }); qal = 0; }
     else Z.filter(z => z.m > 0.004 && z.il >= y_ - 5).forEach(z => { const a_ = Math.min(z.m, qal); z.m = r2(z.m - a_); qal = r2(qal - a_); zerer = r2(zerer + a_); });
-    R = { il: y_, menfeet, cix, guz, mikro, zerer, baza: Math.max(0, qal), vergi: r2(Math.max(0, qal) * MV_DERECE), qalanZerer: r2(Z.filter(z => z.il >= y_ - 4).reduce((t, z) => t + z.m, 0)) }; }
+    R = { il: y_, menfeet, cix, guz, af, mikro, zerer, baza: Math.max(0, qal), vergi: r2(Math.max(0, qal) * MV_DERECE), qalanZerer: r2(Z.filter(z => z.il >= y_ - 4).reduce((t, z) => t + z.m, 0)) }; }
   return R;
 }
 async function mvHesab(il) {
   const A = await ayarlar(); if (fsMi(A) || sadeMi(A)) return null;
   const Y = await defterQur(`${il}-12-31`), PY = ilMenfeetler(Y), BAS = /^\d{4}-\d{2}-\d{2}$/.test(A.ucot_basla || '') ? +A.ucot_basla.slice(0, 4) : Math.min(...PY.keys(), il);
-  return { ...mvHesabY(PY, A, il, BAS), il1: BAS };
+  return { ...mvHesabY(PY, A, il, BAS, Y.amortFerq), il1: BAS };
 }
 // mühasibat yazılışları: məlumat dəyişməyibsə (dv eyni) əvvəlki nəticə qaytarılır
 async function defterQur(b) {
@@ -9795,14 +9873,22 @@ async function defterQur0(b) {
       const g = num(A['mdss_gelir_' + k]), gN = EDVli ? r2(g * 100 / 118) : g;
       y(t, '221', '601', gN + az, `Pərakəndə satış (kassa) — ${ayAdi(x.f)}`, 'Aylıq satış'); y(t, '221', '521.1', r2(g - gN), `Pərakəndə satış üzrə ƏDV — ${ayAdi(x.f)}`, 'Aylıq satış');
       y(t, '701', '205', num(x.maya), `Satılmış malın maya dəyəri — ${ayAdi(x.f)}`, 'Maya dəyəri'); }); }
-  // əsas vəsaitlər
+  // əsas vəsaitlər (AMF — uçot və vergi amortizasiyasının illər üzrə fərqi, mənfəət vergisi bazası üçün)
+  const AMF = new Map(); Y.amortFerq = AMF;
   EV.forEach(v => { const qm_ = v.qrup === 'qma' || v.qrup === 'qmam', dk = qm_ ? '101' : '111', ak = qm_ ? '102' : '112', y1 = +String(v.tarix).slice(0, 4);
     if (num(v.yig) || y1 < il1) { y(v.tarix, dk, '343', num(v.deyer), `${v.ad} — ilkin qalıq`, 'Əsas vəsaitlər'); y(v.tarix, '343', ak, num(v.yig), `${v.ad} — yığılmış amortizasiya (ilkin)`, 'Əsas vəsaitlər'); }
     else y(v.tarix, dk, '205', num(v.deyer), `${v.ad} — istismara verilib`, 'Əsas vəsaitlər');
     let yig = num(v.yig);
+    if (A.amort_usul === 'ucot' && num(v.fim) > 0) {   // uçot amortizasiyası: faydalı istifadə müddəti ilə, aylıq
+      evUcotAylar(v, b).forEach(([t, a_]) => { y(t, '721.3', ak, a_, `${v.ad} — amortizasiya, ${ayAdi(ayBasi(t))}`, 'Əsas vəsaitlər'); yig = r2(yig + a_); const z = +t.slice(0, 4); AMF.set(z, r2((AMF.get(z) || 0) + a_)); });
+      for (let il = Math.max(y1, num(v.yig_il) ? num(v.yig_il) + 1 : y1); il <= il2; il++) { if (v.cixis && +v.cixis.slice(0, 4) < il) break; AMF.set(il, r2((AMF.get(il) || 0) - evIl(v, il).amort)); }
+      if (v.cixis && v.cixis <= b) { y(v.cixis, ak, dk, yig, `${v.ad} — silinmə (amortizasiya)`, 'Əsas vəsaitlər'); y(v.cixis, '731', dk, r2(num(v.deyer) - yig), `${v.ad} — çıxan vəsaitin qalıq dəyəri`, 'Əsas vəsaitlər'); }
+      return; }
     for (let il = Math.max(y1, num(v.yig_il) ? num(v.yig_il) + 1 : y1); il <= il2; il++) { const h = evIl(v, il);
       y(`${il}-12-31`, '721.3', ak, h.amort, `${v.ad} — amortizasiya ${il}`, 'Əsas vəsaitlər'); yig += h.amort;
       if (v.cixis && +v.cixis.slice(0, 4) === il) { y(v.cixis, ak, dk, yig, `${v.ad} — silinmə (amortizasiya)`, 'Əsas vəsaitlər'); y(v.cixis, '731', dk, h.cixan, `${v.ad} — çıxan vəsaitin qalıq dəyəri`, 'Əsas vəsaitlər'); break; } } });
+  // əmlak və torpaq vergisi (ödəyicidirsə — Vergi təqvimi profili)
+  emlakYazilis(EV, A, il1, il2, y);
   // kassa orderləri
   koYazilis(await KO_P, y);
   // avans hesabatları
@@ -9829,7 +9915,7 @@ async function defterQur0(b) {
       Y.forEach(e => { if (+e.t.slice(0, 4) !== il || e.mn === BAGLANIS) return; [[e.dt, 1], [e.kt, -1]].forEach(([k, s_]) => { if (/^[67]/.test(hpAna(k))) H.set(k, r2((H.get(k) || 0) + s_ * e.m)); }); });
       let P = 0; [...H.entries()].sort((p_, q_) => p_[0].localeCompare(q_[0], 'en', { numeric: true })).forEach(([k, v]) => { if (Math.abs(v) < 0.005) return; P = r2(P - v);
         if (v < 0) yk(t, k, '801', -v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); else yk(t, '801', k, v, `${hpAd(k)} hesabının bağlanması — ${il}`, BAGLANIS); });
-      const mv = mvOk ? mvHesabY(PY, A, il, ilBas).vergi : 0;
+      const mv = mvOk ? mvHesabY(PY, A, il, ilBas, Y.amortFerq).vergi : 0;
       if (mv > 0) { yk(t, '901', '521', mv, `Mənfəət vergisi hesablanıb — ${il}`, 'Mənfəət vergisi'); yk(t, '801', '901', mv, `Mənfəət vergisi xərcinin bağlanması — ${il}`, BAGLANIS); }
       const N = r2(P - mv);
       if (N > 0) { yk(t, '801', '341', N, `Xalis mənfəət — ${il}`, BAGLANIS); yk(t2, '341', '343', N, `${il} ilin xalis mənfəəti keçmiş illərin mənfəətinə`, BAGLANIS); }
