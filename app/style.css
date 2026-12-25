@@ -1946,3 +1946,9 @@ html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a{font-size:16px!im
 html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a .ico{width:22px;height:22px}
 }
 @media screen and (max-width:340px){body:has(.shell) .kafeller{grid-template-columns:minmax(0,1fr)!important}}
+@media screen and (max-width:760px){
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav{padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a{flex:1 1 auto!important;max-width:420px;justify-content:center;align-items:center;min-height:52px;font-size:18px!important;font-weight:700!important;gap:10px!important;padding:10px 26px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a .ico{width:26px!important;height:26px!important}
+body:has(.shell) .main{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
+}
