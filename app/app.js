@@ -9889,10 +9889,10 @@ function mkYazilis(be, bh, kurF, hk, y, b) {
 }
 async function pageMezenne() {
   const w = canWrite(), [L, bh] = await Promise.all([MKDB.hamisi(), bankHesablari()]);
-  const V = [...new Set(['USD', 'EUR', ...bh.map(h => String(h.valyuta || 'AZN').toUpperCase()).filter(v => v !== 'AZN')])];
+  const V = [...new Set(['USD', 'EUR', 'TRY', 'RUB', 'GEL', 'GBP', 'CNY', 'KZT', 'AED', 'UAH', 'CHF', ...bh.map(h => String(h.valyuta || 'AZN').toUpperCase()), ...L.flatMap(x => Object.keys(x).filter(k => /^[A-Z]{3}$/.test(k)))].filter(v => v !== 'AZN'))];
   shell('mezenne', 'Valyuta məzənnələri', '', w ? `<button class="btn" id="mkamb">${ico('down')}Mərkəzi Bankdan yüklə</button><button class="btn primary" id="mky">${ico('plus')}Yeni</button>` : '');
   const R = L.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.id)).sort((p_, q_) => p_.id < q_.id ? 1 : -1);
-  $('#page').innerHTML = R.length ? `<div class="tbl-wrap" style="max-width:640px"><table class="t" id="mkt"><thead><tr><th>Tarix</th>${V.map(v => `<th class="n">${v}</th>`).join('')}</tr></thead>
+  $('#page').innerHTML = R.length ? `<div class="tbl-wrap" style="width:fit-content;max-width:100%"><table class="t" id="mkt"><thead><tr><th>Tarix</th>${V.map(v => `<th class="n">${v}</th>`).join('')}</tr></thead>
     <tbody>${R.map(x => `<tr data-mk="${x.id}" style="cursor:pointer"><td class="nw">${fd(x.id)}</td>${V.map(v => `<td class="n">${num(x[v]) ? fmt(num(x[v]), 4) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Məzənnə daxil edilməyib</div>';
   const form = x => { const m = modal(x ? fd(x.id) : 'Məzənnə', `<form id="mkf"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${x ? x.id : ayinSonu(today().slice(0, 8) + '01')}" ${x ? 'disabled' : 'required'} style="width:auto"></div>
       <div class="row3">${V.map(v => `<div class="field"><label class="f">1 ${v}, ₼</label><input class="in" name="${v}" value="${x && x[v] ? esc(String(x[v])) : ''}" inputmode="decimal" ${w ? '' : 'disabled'}></div>`).join('')}</div></form>`,
