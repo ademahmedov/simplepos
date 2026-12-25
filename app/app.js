@@ -9345,7 +9345,7 @@ async function pageEmlak(params) {
   $('#page').innerHTML = `${fs ? '' : `<div class="card" style="padding:16px 18px"><h3 style="margin:0 0 10px">Əmlak vergisi · ${il}</h3>
     ${E.R.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Əsas vəsait</th><th class="n">İlin əvvəlinə qalıq dəyəri</th><th class="n">İlin sonuna qalıq dəyəri</th><th class="n">Orta illik qalıq dəyəri</th></tr></thead>
       <tbody>${E.R.map(x => `<tr><td>${esc(x.v.ad)}</td><td class="n">${fmt(x.bas, 2)}</td><td class="n">${fmt(x.son, 2)}</td><td class="n">${fmt(x.orta, 2)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Cəmi</td><td class="n">${fmt(E.bas, 2)}</td><td class="n">${fmt(E.son, 2)}</td><td class="n">${fmt(E.orta, 2)}</td></tr></tfoot></table></div>` : '<div class="muted">Əsas vəsait yoxdur</div>'}
+      <tfoot><tr><td>Cəmi</td><td class="n">${fmt(E.bas, 2)}</td><td class="n">${fmt(E.son, 2)}</td><td class="n">${fmt(E.orta, 2)}</td></tr></tfoot></table></div>` : `<div class="muted">Əsas vəsait yoxdur${w ? ' · <a href="#/esasv">Əsas vəsait əlavə et</a>' : ''}</div>`}
     <table class="t" data-flt="0" style="max-width:560px;margin-top:12px"><tbody>${E.mikro ? '<tr><td>Mikro sahibkarlıq subyekti — əmlak vergisindən azad</td><td class="n">0,00</td></tr>' : ''}
       <tr><td><b>Əmlak vergisi (1%)</b></td><td class="n"><b>${fmt(E.vergi, 2)}</b></td></tr><tr><td>${il + 1}-ci il üçün rüblük cari ödəniş (20%)</td><td class="n">${fmt(r2(E.vergi * 0.2), 2)}</td></tr>
       <tr><td>Bəyannamənin təqdim edilməsi</td><td class="n">31.03.${il + 1}</td></tr></tbody></table></div>`}
