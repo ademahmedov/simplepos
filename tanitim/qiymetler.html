@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qiymətlər — SimplePOS və FACTS</title>
+<title>Qiymətlər — FACTS</title>
 <meta name="description" content="SimplePOS (satış) və FACTS (mühasibat) abunə paketləri. 14 gün pulsuz sınaq, limitsiz istifadəçi.">
-<meta name="theme-color" content="#3a2a1f">
+<meta name="theme-color" content="#081a3a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <script>
 /* ===== QİYMƏTLƏR — yalnız bu bloku dəyişin =====
    ay  = aylıq qiymət (AZN), il = illik qiymət (AZN)            */
@@ -43,44 +43,45 @@ window.QIYMETLER = {
 };
 </script>
 <style>
-  :root{--ink:#2b2118;--muted:#8c7a68;--line:#eadfcf;--bg:#f6f0e6;--card:#fffdf9;--brand:#3a2a1f;--oak:#a8693a;--oak2:#8e552c;--gold:#d9a46c;--green:#4f7a4a}
+  :root{--ink:#0f2340;--muted:#5f7190;--line:#e3eaf5;--bg:#f4f7fc;--card:#fff;--brand:#0f2340;--oak:#1d6fe8;--oak2:#0f4fbf;--gold:#4aa3ff;--green:#1f9d61}
   *{box-sizing:border-box}
   body{margin:0;font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
   a{color:inherit}
   .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
-  header{background:linear-gradient(160deg,#3d2c20 0%,#24190f 100%);color:#f6e9d6;position:relative;overflow:hidden}
-  header::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(95deg,rgba(255,255,255,.025) 0 2px,transparent 2px 11px),radial-gradient(ellipse at top left,rgba(217,164,108,.35),transparent 55%)}
+  header{background:linear-gradient(160deg,#0c2a5c 0%,#081a3a 100%);color:#fff;position:relative;overflow:hidden}
+  header::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 52%,rgba(120,180,255,.10) 52%,rgba(120,180,255,.02) 75%,transparent 75%),radial-gradient(ellipse at top left,rgba(74,163,255,.25),transparent 55%);pointer-events:none}
   nav{position:relative;display:flex;justify-content:space-between;align-items:center;padding:18px 0}
-  .logo{display:flex;align-items:center;gap:10px;font-family:"Noto Serif",serif;font-size:22px;font-weight:700;text-decoration:none}
-  .logo svg{width:34px;height:34px;color:var(--gold)}
+  .logo{display:flex;align-items:center;gap:10px;font:800 24px/1 Inter,system-ui,sans-serif;letter-spacing:.5px;text-decoration:none;color:#fff}
+  .logo svg{width:36px;height:36px}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border-radius:11px;font-weight:600;text-decoration:none;border:1px solid transparent;font-size:15px;cursor:pointer}
-  .btn.g{border-color:rgba(246,233,214,.4);color:#f6e9d6}
-  .btn.d{background:var(--brand);color:#fff}
-  .btn.o{background:transparent;border-color:var(--brand);color:var(--brand)}
+  .btn.g{border-color:rgba(255,255,255,.25);color:#c5d6f0}
+  .btn.b{background:var(--oak);color:#fff}
+  .btn.d{background:var(--oak);color:#fff}
+  .btn.o{background:transparent;border-color:#c9d6ea;color:var(--oak2)}
   .bas{position:relative;text-align:center;padding:28px 0 64px}
-  .bas h1{font-family:"Noto Serif",serif;font-size:40px;margin:0 0 22px;color:#fff}
-  .keci{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(246,233,214,.25);border-radius:12px;padding:4px}
-  .keci button{all:unset;cursor:pointer;padding:9px 20px;border-radius:9px;font-weight:600;font-size:14.5px;color:#e5d3bd;min-width:96px;text-align:center}
-  .keci button.on{background:#f6e9d6;color:var(--brand)}
-  .keci .end{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:var(--green);background:#e8efe1;border-radius:20px;padding:1px 7px}
-  .fakt{margin-top:16px;font-size:13.5px;color:#c9ab8a}
+  .bas h1{font:800 40px/1.15 Inter,system-ui,sans-serif;letter-spacing:-.8px;margin:0 0 22px;color:#fff}
+  .keci{display:inline-flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:4px}
+  .keci button{all:unset;cursor:pointer;padding:9px 20px;border-radius:9px;font-weight:600;font-size:14.5px;color:#c5d6f0;min-width:96px;text-align:center}
+  .keci button.on{background:#fff;color:var(--oak2)}
+  .keci .end{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:#137a4a;background:#dcf5e8;border-radius:20px;padding:1px 7px}
+  .fakt{margin-top:16px;font-size:13.5px;color:#9fb6d8}
   .qrup{max-width:1120px;margin:-30px auto 0;padding:0 22px;position:relative}
-  .qb{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(58,42,31,.10)}
-  .sah{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f3e9da;border-radius:14px;padding:5px;margin-bottom:22px}
-  .sah button{all:unset;cursor:pointer;text-align:center;padding:12px 10px;border-radius:10px;font-weight:600;font-size:15px;color:#6e5b49}
-  .sah button b{font-family:"Noto Serif",serif;font-size:17px;margin-right:6px;color:inherit}
-  .sah button.on{background:var(--brand);color:#fff;box-shadow:0 3px 10px rgba(58,42,31,.25)}
+  .qb{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(15,35,64,.10)}
+  .sah{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eaf0f9;border-radius:14px;padding:5px;margin-bottom:22px}
+  .sah button{all:unset;cursor:pointer;text-align:center;padding:12px 10px;border-radius:10px;font-weight:600;font-size:15px;color:#5f7190}
+  .sah button b{font:800 17px Inter,system-ui,sans-serif;margin-right:6px;color:inherit}
+  .sah button.on{background:#0c2a5c;color:#fff;box-shadow:0 3px 10px rgba(15,35,64,.25)}
   .qb .mq{margin-top:22px}
   section{padding:46px 0 10px}
-  h2{display:flex;align-items:baseline;gap:12px;font-family:"Noto Serif",serif;font-size:28px;margin:0 0 18px;color:var(--brand)}
+  h2{display:flex;align-items:baseline;gap:12px;font:800 28px Inter,system-ui,sans-serif;margin:0 0 18px;color:var(--brand)}
   h2 small{font-family:Inter,sans-serif;font-size:14px;font-weight:600;color:var(--muted);letter-spacing:.3px;text-transform:uppercase}
   .pk{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding-top:10px}
-  .p{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(58,42,31,.06),0 6px 18px rgba(58,42,31,.06);position:relative}
+  .p{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(15,35,64,.05),0 6px 18px rgba(15,35,64,.06);position:relative}
   .p.s{border:2px solid var(--oak);padding:21px}
   .p .tag{position:absolute;top:-11px;left:22px;background:var(--oak);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:3px 10px;border-radius:20px}
   .p h3{margin:0;font-size:18px}
   .p .h{color:var(--muted);font-weight:600;font-size:14px;margin-top:2px}
-  .p .m{font-family:"Noto Serif",serif;font-size:38px;font-weight:700;color:var(--brand);margin:14px 0 0;white-space:nowrap}
+  .p .m{font:800 38px Inter,system-ui,sans-serif;letter-spacing:-1px;color:var(--brand);margin:14px 0 0;white-space:nowrap}
   .p .m span{font-family:Inter,sans-serif;font-size:14px;font-weight:600;color:var(--muted)}
   .p .x{font-size:13px;color:var(--muted);height:20px}
   .p ul{list-style:none;padding:0;margin:14px 0 20px;flex:1}
@@ -95,7 +96,7 @@ window.QIYMETLER = {
   .mq li::before{content:"✓";color:var(--green);font-weight:700;margin-right:8px}
   .son{text-align:center;padding:40px 0 56px}
   .son .btn{margin:0 6px 8px}
-  footer{background:var(--brand);color:#d8c4ad;padding:26px 0;font-size:14px}
+  footer{background:#081a3a;color:#9fb6d8;padding:26px 0;font-size:14px}
   footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
   @media (max-width:860px){ .pk{grid-template-columns:1fr} .mq ul{columns:1} .sah button b{display:block;margin:0} .bas h1{font-size:30px} .pk{gap:22px} }
 </style>
@@ -103,8 +104,8 @@ window.QIYMETLER = {
 <body>
 <header>
   <div class="wrap">
-    <nav><a class="logo" href="./"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21v17h30V21"/><path d="M6 13l4-7h28l4 7v2a5 5 0 0 1-9 3 5 5 0 0 1-9 0 5 5 0 0 1-9 0 5 5 0 0 1-9-3z"/><path d="M20 38v-9h8v9"/></svg>SimplePOS</a>
-      <a class="btn g" href="../app/">Daxil ol</a></nav>
+    <nav><a class="logo" href="../app/"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="fxg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6db4ff"/><stop offset="1" stop-color="#1d6fe8"/></linearGradient><linearGradient id="fxg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d8bff"/><stop offset="1" stop-color="#0f4fbf"/></linearGradient></defs><path d="M15.5 6H45l-4.2 9.5H11.3z" fill="url(#fxg1)"/><path d="M11 20h22.5l-4.2 9.5H6.8z" fill="url(#fxg1)" opacity=".92"/><path d="M15.5 6h9.2L13.2 42H4z" fill="url(#fxg2)"/></svg>FACTS</a>
+      <div style="display:flex;gap:8px"><a class="btn g" href="../app/">Daxil ol</a><a class="btn b" href="../app/#qeyd">Qeydiyyat</a></div></nav>
     <div class="bas">
       <h1>Abunə paketləri</h1>
       <div class="keci" role="tablist">
@@ -132,7 +133,7 @@ window.QIYMETLER = {
 
 <footer>
   <div class="wrap">
-    <div><b style="color:#f6e9d6">SimplePOS</b> · <b style="color:#f6e9d6">FACTS</b></div>
+    <div><b style="color:#fff">FACTS</b> · SimplePOS</div>
     <div id="elaqe"></div>
   </div>
 </footer>
