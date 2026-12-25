@@ -12690,7 +12690,6 @@ async function pageAdmin(params) {
             <td class="n" style="white-space:nowrap">${r.telefon ? `<a class="btn sm" href="${wa(r.telefon)}" target="_blank">WhatsApp</a> ` : ''}<button class="btn sm" data-uz="${r.id}" data-ay="1">+1 ay</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Yaxın günlərdə bitən abunə yoxdur</div>'}</div>
       </div>
       <div class="card" style="margin-top:16px;padding:12px 14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <input class="in" id="axtar" placeholder="Axtar: şirkət, ad, telefon, e-poçt" value="${esc(axt)}" style="flex:1;min-width:220px">
         <div class="seg" id="nov">${[['hamisi', 'Hamısı'], ['satis', 'Satış'], ['muhasibat', 'Mühasibat']].map(([k, t]) => `<button data-n="${k}" class="${k === nov ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="seg" id="fil">${[['hamisi', 'Hamısı'], ['aktiv', 'Aktiv'], ['sinaq', 'Sınaq'], ['bitir', 'Bitir (7 gün)'], ['bitib', 'Bitib'], ['baglanib', 'Bağlanıb']].map(([k, t]) => `<button data-f="${k}" class="${k === fil ? 'on' : ''}">${t}</button>`).join('')}</div>
       </div>
@@ -12705,7 +12704,6 @@ async function pageAdmin(params) {
         <td class="hide-m">${r.son_aktivlik ? fd(String(r.son_aktivlik).slice(0, 10)) : '—'}</td>
         <td class="n hide-m" style="white-space:nowrap"><button class="btn sm primary" data-ac="${r.id}">Aç →</button> <button class="btn sm green" data-od="${r.id}">₼ Ödəniş</button> <button class="btn sm" data-uz="${r.id}" data-ay="1">+1 ay</button> <button class="btn sm" data-ed="${r.id}">…</button></td></tr>`).join('')
         || '<tr><td colspan="8" class="empty">Şirkət tapılmadı</td></tr>'}</tbody></table></div>`;
-    const ax = $('#axtar'); ax.oninput = () => { axt = ax.value; const p = ax.selectionStart; draw(); const n = $('#axtar'); n.focus(); n.setSelectionRange(p, p); };
     $$('#fil button').forEach(b => b.onclick = () => { fil = b.dataset.f; draw(); });
     $$('#nov button').forEach(b => b.onclick = () => { nov = b.dataset.n; draw(); });
     $$('[data-ac]').forEach(b => b.onclick = async () => {
