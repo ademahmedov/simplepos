@@ -1933,3 +1933,16 @@ html[data-tema="suse"] body:has(.shell) .bottom-nav{--tb-bar:rgba(27,17,69,.96);
 html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a{background:transparent!important;box-shadow:none!important;color:#4f46e5!important;padding:6px 22px!important;font-size:14px!important;border-radius:10px!important}
 html[data-tema="gece"] body:has(.shell) .bottom-nav a,html[data-tema="suse"] body:has(.shell) .bottom-nav a{color:#c7cbff!important}
 }
+
+/* telefon menyusu: iri yazı, iki sütun, ikon solda */
+@media screen and (max-width:760px){
+body:has(.shell) .kafeller{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+body:has(.shell) .kafel{flex-direction:row!important;justify-content:flex-start!important;text-align:left!important;gap:10px!important;min-height:58px!important;padding:10px 12px!important;font-size:15px!important;font-weight:600;line-height:1.25;border-radius:12px!important}
+body:has(.shell) .kafel .ico{width:22px!important;height:22px!important;flex:none}
+body:has(.shell) .kafel span{min-width:0;overflow-wrap:anywhere}
+body:has(.shell) .kafel-bas{font-size:13.5px!important;letter-spacing:.4px!important;margin:20px 2px 8px!important}
+body:has(.shell) .kafel-tez .btn{font-size:15px!important;padding:13px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a{font-size:16px!important;padding:8px 26px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a .ico{width:22px;height:22px}
+}
+@media screen and (max-width:340px){body:has(.shell) .kafeller{grid-template-columns:minmax(0,1fr)!important}}
