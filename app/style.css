@@ -1997,3 +1997,17 @@ html[data-tema] body:has(.shell) .dovr-sec .tx-az>input{width:100%!important}
 @media screen and (max-width:760px){
 html[data-tema] body:has(.shell) .main .dovr-sec:not(.topbar .dovr-sec){display:flex!important;width:100%;max-width:100%;box-sizing:border-box}
 }
+/* tarix sahəsi: daxil olanda əsl sahə görünür */
+.tx-az>input:focus{color:inherit!important;-webkit-text-fill-color:currentColor!important}
+.tx-az:focus-within>b{display:none}
+/* tablar bir sətirdə, çox olanda yana sürüşür */
+html[data-tema] body:has(.shell) .main .seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
+html[data-tema] body:has(.shell) .main .seg::-webkit-scrollbar{display:none}
+html[data-tema] body:has(.shell) .main .seg button{white-space:nowrap;flex:0 0 auto}
+html[data-tema] body:has(.shell) .main .seg button br{display:none}
+/* yalnız düymələri olan səhifələrdə düymələr başlıqla bir sətirdə, sağda */
+@media screen and (min-width:761px){
+html[data-tema] body:has(.shell) .topbar.tb-duyme .tools{flex:0 1 auto!important;margin-left:auto}
+html[data-tema] body:has(.shell) .topbar.tb-duyme .tools::before{display:none}
+}
+.hes-kart b{display:block}

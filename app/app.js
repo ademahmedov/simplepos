@@ -65,9 +65,8 @@ function fmt(v, dec) {
 }
 const man = v => fmt(v) + ' ₼';
 function fd(d) { if (!d) return ''; const [y, m, x] = String(d).slice(0, 10).split('-'); return `${x}.${m}.${y}`; }
-/* telefonda tarix və ay sahələrini cihaz öz dilində göstərir (məs. "1 Oca 2026"): üstündə Azərbaycan formatında yazı göstərilir */
+/* tarix və ay sahələrini brauzer cihazın dilində göstərir (məs. "1 Oca 2026", "12/31/2026"): üstündə Azərbaycan formatında yazı göstərilir, sahəyə daxil olanda əsl sahə görünür */
 function tarixAzQur() {
-  if (!window.matchMedia || !matchMedia('(pointer:coarse)').matches) return;
   document.querySelectorAll('input[type=date]:not([data-az]),input[type=month]:not([data-az])').forEach(i => {
     i.dataset.az = '1'; const w = document.createElement('span'); w.className = 'tx-az'; i.parentNode.insertBefore(w, i); w.appendChild(i);
     const b = document.createElement('b'); b.setAttribute('aria-hidden', 'true'); w.appendChild(b);
@@ -744,8 +743,9 @@ function brendSec() { brendQur(S.magaza ? (muhFirma() ? 'ledgera' : '') : (S.muh
 function tbDahaQur(active) {
   const tb = $('.topbar'); if (!tb) return;
   tb.classList.toggle('tb-menyu', active === 'menyu');
-  if (window.innerWidth > 760) return;
   const T = $('.tools', tb); if (!T) return;
+  tb.classList.toggle('tb-duyme', !T.querySelector('input,select,.seg,.dovr-sec'));
+  if (window.innerWidth > 760) return;
   const L = [...T.children].filter(e => e.classList.contains('btn') && !e.classList.contains('primary') && e.style.display !== 'none' && !e.matches('[onclick^="history.back"],#qgeri,a[href^="#/"]'));
   if (L.length < 3) return;
   const d = document.createElement('div'); d.className = 'tb-daha';
@@ -8710,7 +8710,7 @@ async function pageEdv(params) {
     $('#page').innerHTML = `<div class="hes-kartlar">${[['#/edvbeyan', 'ƏDV bəyannaməsi', 'Aylıq bəyannamə və əlavələri: qaimə-faktura, ödəniş və gömrük məlumatları əsasında avtomatik tərtib, PDF formatı'], ['#/evez', 'Əvəzləşdiriləcək qaimələr', 'Ay üzrə ödənilmiş gələn qaimə-fakturalar, idxal üzrə ƏDV, büdcəyə ödənilməli məbləğ, Excel formatı'],
       ['#/edv?r=dovr', 'ƏDV dövriyyəsi', 'İl üzrə aylıq bölgüdə satış və alış dövriyyəsi, hesablanmış və əvəzləşdirilən ƏDV'],
       ['#/edv?r=uzles', 'ƏDV üzləşməsi (ay-ay)', 'Hesablanmış / əvəzləşən ƏDV və ƏDV depozit hesabının hərəkəti'],
-      ['#/depozit', 'ƏDV depozit hesabı', 'Depozit hesabının çıxarışı və qalığı']].map(([h, t, a]) => `<a class="hes-kart" href="${h}"><b>${t}</b><span>${a}</span></a>`).join('')}</div>`;
+      ['#/depozit', 'ƏDV depozit hesabı', 'Depozit hesabının çıxarışı və qalığı']].map(([h, t, a]) => `<a class="hes-kart" href="${h}"><b>${t}</b></a>`).join('')}</div>`;
     return;
   }
   const il = +(params.get('il') || new Date().getFullYear()), a = `${il}-01-01`, b = `${il}-12-31`;
