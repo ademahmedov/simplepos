@@ -1955,6 +1955,5 @@ body:has(.shell) .main{padding-bottom:calc(110px + env(safe-area-inset-bottom))!
 /* telefonda alt menyu həmişə görünsün: üzən panellər (Köməkçi, bildirişlər) onun üstünə qalxır; menyu səhifəsində də düymə qalır */
 @media screen and (max-width:760px){
 body:has(.shell .bottom-nav:not([style*="none"])) #km-nisan,body:has(.shell .bottom-nav:not([style*="none"])) #m-dok,body:has(.shell .bottom-nav:not([style*="none"])) #toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
-html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav{z-index:58!important}
 html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a.active{display:flex!important}
 }
