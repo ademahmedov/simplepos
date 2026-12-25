@@ -11,7 +11,7 @@ header nav{position:relative;display:flex;justify-content:space-between;align-it
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 20px;border-radius:11px;font-weight:600;text-decoration:none;border:1px solid transparent;font-size:15px}
 .btn.g{border-color:rgba(255,255,255,.25);color:#c5d6f0}
 .btn.b{background:var(--oak);color:#fff}
-.bas{position:relative;padding:22px 0 64px}
+.bas{position:relative;padding:22px 0 64px;max-width:816px;margin:0 auto}
 .bas h1{font:800 38px/1.15 Inter,system-ui,sans-serif;letter-spacing:-.8px;margin:0 0 10px;color:#fff}
 .bas .tr{font-size:14px;color:#9fb6d8}
 .sened{max-width:860px;margin:-34px auto 0;padding:0 22px;position:relative}
