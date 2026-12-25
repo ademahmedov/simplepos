@@ -22,11 +22,13 @@ function pencere(opts = {}) {
   return w;
 }
 
+const xaric = u => { try { if (/^(https?|mailto|tel):$/.test(new URL(u).protocol)) shell.openExternal(u); } catch (_) {} };
+
 function baglantilar(w) {
-  w.webContents.on('will-navigate', (e, url) => { if (!daxili(url)) { e.preventDefault(); shell.openExternal(url); } });
+  w.webContents.on('will-navigate', (e, url) => { if (!daxili(url)) { e.preventDefault(); xaric(url); } });
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (daxili(url)) return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 800, autoHideMenuBar: true } };
-    shell.openExternal(url); return { action: 'deny' };
+    xaric(url); return { action: 'deny' };
   });
   w.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;

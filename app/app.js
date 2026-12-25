@@ -3098,7 +3098,7 @@ function gbSenedBagla(kok, L) {
 }
 async function xariciSenedler(acar, ad) {
   const G = (await all(() => sb.from('gomruk').select('id,tarix,beyanname,terefdas,gb_id').not('gb_id', 'is', null).order('tarix'))).filter(x => xAcarG(x.terefdas) === acar);
-  const m = modal(`Sənədlər — ${ad}`, '<div class="muted">Yüklənir…</div>', '<button class="btn" data-close>Bağla</button>', true);
+  const m = modal(`Sənədlər — ${esc(ad)}`, '<div class="muted">Yüklənir…</div>', '<button class="btn" data-close>Bağla</button>', true);
   const S0 = await gbSenedHtml(G.map(g => g.gb_id)), H = G.map(g => ({ g, L: S0.L.filter(z => z.gb_id === g.gb_id) }));
   const body = m.querySelector('.mb') || m, hep = S0.L;
   const hl = H.map(({ g, L }, k) => `<div style="padding:8px 0;border-bottom:1px solid var(--line)" data-gk="${k}"><b>${fd(g.tarix)} · ${esc(g.beyanname || '')}</b><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${L.map((z, i) => `<button type="button" class="btn sm" data-sn="${i}">${ico('doc')}${esc(z.ad)}</button>`).join('') || '<span class="muted">Sənəd yoxdur</span>'}</div></div>`).join('') || '<div class="muted">Bu satıcı üzrə gömrükdən gətirilmiş bəyannamə yoxdur</div>';
