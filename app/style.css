@@ -1824,3 +1824,25 @@ body:has(.shell) .topbar .tools{flex:1 1 100%;justify-content:flex-start}
 /* hesabat paketi: hər hesabat çapda ayrıca səhifədə */
 .pk-s{margin-bottom:24px}
 @media print{.pk-ust{display:block!important;text-align:center;margin-top:30vh;page-break-after:always}.pk-s{page-break-after:always}}
+
+/* vahid səhifə başlığı: bütün səhifələrdə eyni ölçü, ikon, boşluq və ayırıcı xətt */
+@media screen{
+html[data-tema] body:has(.shell) .topbar{--tb-xett:#e4e6f2;--tb-ik-bg:#eef0fe;--tb-ik-rg:#4f46e5;--tb-ik-xt:#dfe2f7;flex-wrap:wrap!important;align-items:center!important;column-gap:14px!important;row-gap:14px!important;margin:0 0 20px!important;padding:0 0 18px!important;border-bottom:1px solid var(--tb-xett)}
+html[data-tema="gece"] body:has(.shell) .topbar{--tb-xett:rgba(255,255,255,.08);--tb-ik-bg:rgba(129,140,248,.14);--tb-ik-rg:#a5b4fc;--tb-ik-xt:rgba(129,140,248,.22)}
+html[data-tema="suse"] body:has(.shell) .topbar{--tb-xett:rgba(255,255,255,.16);--tb-ik-bg:rgba(255,255,255,.12);--tb-ik-rg:#fff;--tb-ik-xt:rgba(255,255,255,.2)}
+html[data-tema="klassik"] body:has(.shell) .topbar{--tb-xett:#e3e7ee}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tb-ico{display:grid!important;place-items:center;width:42px!important;height:42px!important;flex:none!important;border-radius:11px!important;background:var(--tb-ik-bg)!important;color:var(--tb-ik-rg)!important;border:1px solid var(--tb-ik-xt);box-shadow:none!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tb-ico .ico{width:21px!important;height:21px!important}
+html[data-tema] body:has(.shell) .topbar>div:not(.tools){flex:1 1 280px!important;min-width:0}
+html[data-tema] body:has(.shell) .topbar h2{font-size:24px!important;font-weight:700!important;line-height:1.2!important;letter-spacing:-.02em!important;margin:0!important;overflow-wrap:anywhere}
+html[data-tema] body:has(.shell) .topbar .sub{font-size:13px!important;line-height:18px;min-height:18px;margin-top:3px!important;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-tema] body:has(.shell) .topbar .tools{flex:1 1 100%!important;display:flex!important;flex-wrap:wrap;gap:8px!important;align-items:center;justify-content:flex-start}
+html[data-tema] body:has(.shell) .topbar .tools:empty{display:none!important}
+html[data-tema] body:has(.shell) .topbar .tools .btn{box-shadow:none!important}
+html[data-tema] body:has(.shell) #page .card>h3{font-size:16px;font-weight:650;letter-spacing:-.01em;line-height:1.3}
+}
+@media screen and (max-width:760px){
+html[data-tema] body:has(.shell) .topbar{padding-bottom:14px!important;margin-bottom:16px!important}
+html:not([data-tema="klassik"]) body:has(.shell) .topbar .tb-ico{width:36px!important;height:36px!important;border-radius:10px!important}
+html[data-tema] body:has(.shell) .topbar h2{font-size:21px!important}
+}
