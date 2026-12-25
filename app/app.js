@@ -3606,6 +3606,10 @@ async function bankCixarisForm(bh, sec) {
 }
 // FACTS-dakı qalıq (Bank və kassa səhifəsindəki kimi): ilkin qalıq + bank əməliyyatları + hesabı göstərilmiş qaimə ödənişləri
 async function hesabQaligi(id) {
+  // tək kassa hesabı: Bank və kassa səhifəsi kimi — nağd pulun bütün hərəkəti uçotdan (221)
+  const bh = await bankHesablari().catch(() => []), kh = bh.find(z => z.id === id);
+  if (kh && /^Kassa/.test(kh.bank || '') && bh.filter(z => /^Kassa/.test(z.bank || '')).length === 1) {
+    const Y = await defterQur(today()); return r2(Y.reduce((t, e) => (e.dt === '221') === (e.kt === '221') ? t : t + (e.dt === '221' ? e.m : -e.m), 0)); }
   const [bq, qo, h] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('nov,mebleg').eq('hesab_id', id).order('id')), all(() => sb.from('v_qaime_odenisleri').select('istiqamet,mebleg').eq('hesab_id', id).order('id')).catch(() => []),
     q(sb.from('bank_hesablari').select('ilkin_qaliq').eq('id', id).maybeSingle()).catch(() => null)]);
   return r2(num((h || {}).ilkin_qaliq) + bq.reduce((t, z) => t + (z.nov === 'Mədaxil' ? 1 : -1) * num(z.mebleg), 0) + qo.reduce((t, z) => t + (z.istiqamet === 'geden' ? 1 : -1) * num(z.mebleg), 0));
@@ -10529,7 +10533,8 @@ async function xeberdarliqlar(tam) {
   vergiMuddetleri(A, aktivIsci.length).forEach(([t, son, h]) => { const g = Math.round((new Date(son + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
     if (g >= 0 && g <= 20) X.push([g <= 3 ? 'diqqet' : 'melumat', `${t} — son gün ${fd(son)}`, g ? `${g} gün qalıb` : 'bu gün', h]); });
   if (tam) { const mq = []; for (const h of bh.filter(h => !h.arxiv)) { const v = await hesabQaligi(h.id).catch(() => 0); if (v < -0.005) mq.push([h, v]); }
-    mq.forEach(([h, v]) => X.push(['xeta', `${h.bank || 'Bank'}${h.hesab_no ? ' …' + String(h.hesab_no).slice(-4) : ''} hesabının qalığı mənfidir`, man(v), '#/bank'])); }
+    const GZ = (() => { try { return JSON.parse(A.bank_gizli || '[]'); } catch (_) { return []; } })();
+    mq.forEach(([h, v]) => X.push(['xeta', `${h.bank || 'Bank'}${h.hesab_no && !/^Kassa/.test(h.bank || '') ? ' …' + String(h.hesab_no).slice(-4) : ''}${GZ.includes(h.id) ? ' (gizli)' : ''} hesabının qalığı mənfidir`, man(v), `#/${h.edv_depozit ? 'depozit' : 'bank'}?h=${h.id}${GZ.includes(h.id) ? '&g=1' : ''}`])); }
   if (tam) { const BL = await baglanmamislar().catch(() => []); if (BL.length) X.push(['diqqet', `${BL.length} bank ödənişi qaiməyə bağlanmayıb`, man(BL.reduce((t, x) => t + x.qal, 0)), '#/bagla']); }
   if (!sadeMi(A) && !bh.some(h => h.edv_depozit)) X.push(['melumat', 'ƏDV depozit hesabı qeyd olunmayıb', '', '#/depozit']);
   if (!bh.length) X.push(['melumat', 'Bank hesabı əlavə olunmayıb', '', '#/bank']);
