@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.35'
+VERSIYA = '1.9.36'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1143,6 +1143,36 @@ class Vergi:
                       'qaimeler': [q.get('serialNumber') for q in (x.get('invoices') or []) if q.get('serialNumber')]})
         return R
 
+    def edv_evez(self, a, b, ir=None):
+        """ƏDV bəyannamələrinin 'Əvəzləşdirmə üçün elektron qaimələr' əlavəsi: hər ay üçün qüvvədə olan (son təqdim olunan) bəyannamə."""
+        self.yenile(); B = {}
+        for il in range(int(a[:4]), int(b[:4]) + 1):
+            kod, hd, j = self.h.sorgu('GET', f'/api/po/declaration/public/v1/declaration/list?year={il}', None, self._bh())
+            if kod >= 400: raise Xeta(f"Bəyannamələr oxunmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+            for x in (j or {}).get('declarations') or []:
+                d = x.get('declaration') or {}; rp = d.get('reportingPeriod') or {}
+                if d.get('taxCode') != '_0300' or d.get('declarationStatus') != 'CONFIRMED' or not rp.get('month'): continue
+                ay = '%04d-%02d-01' % (rp['year'], rp['month'])
+                if ay < a[:7] + '-01' or ay > b: continue
+                if ay not in B or str(d.get('submissionDate') or '') > str(B[ay].get('submissionDate') or ''): B[ay] = d
+        S = []; BL = []
+        for i, ay in enumerate(sorted(B), 1):
+            d = B[ay]; reg = d['registrationNumber']
+            if ir: ir(f'Bəyannamələr oxunur {i}/{len(B)}')
+            BL.append({'ay': ay, 'reg': reg, 'tip': d.get('declarationType'), 'tarix': str(d.get('submissionDate') or '')[:10]})
+            off = 0
+            while True:
+                kod, hd, j = self.h.sorgu('GET', f'/api/po/declaration/public/v1/calc/VAT_APPENDIX_1_REPORT_PERIOD_INVOICE?reg_number={reg}&offset={off}&maxCount=500', None, self._bh())
+                if kod >= 400: raise Xeta(f"{ay[:7]} bəyannaməsi oxunmadı — {mesaj_cixar(j, 'HTTP ' + str(kod))}")
+                try: L = json.loads((j or {}).get('calcPartJson') or '[]')
+                except Exception: L = []
+                for r in L:
+                    S.append({'ay': ay, 'seriya': r.get('documentSerial'), 'nomre': r.get('documentNumber'), 'tarix': r.get('documentDate'), 'voen': r.get('tin'),
+                              'mebleg': r.get('amount'), 'edv': r.get('vat'), 'evez': r.get('paidVat'), 'evez_mebleg': r.get('paidAmount'), 'ind': r.get('indicator')})
+                if not (j or {}).get('hasMore') or not L: break
+                off = (j or {}).get('maxOrder') or (off + len(L))
+        return {'beyannameler': BL, 'setirler': S}
+
     def mektublar(self, a, b):
         """Elektron kargüzarlıq: daxil olan məktublar (vergi orqanı və vergi ödəyicilərindən). Yalnız siyahı — oxunmuş kimi işarələnmir."""
         self.yenile(); M = []
@@ -1408,7 +1438,7 @@ class Icraci:
                 if t['nov'] in ('bank_maas', 'bank_maas_imza', 'bank_maas_sil', 'bank_maas_st'): self._bank_maas(t, p, tel, uid); continue   # veb-kabinet: Asan İmza (PIN1 giriş, PIN2 imza — sahibkarda)
                 if t['nov'].startswith('bank_'): self._bank(t, p); continue   # B2B tapşırıqları Asan İmza istəmir
                 if t['nov'] == 'gomruk_gb': self._gomruk(t, p, tel, uid); continue
-                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'edv_cixaris', 'qaime_mallari', 'qaime_paket', 'shv', 'mektublar', 'mektub'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
+                if t['nov'] not in ('gelen_qaimeler', 'edv_depozit', 'edv_cixaris', 'qaime_mallari', 'qaime_paket', 'shv', 'mektublar', 'mektub', 'edv_evez'): raise Xeta(f"Bu köməkçi versiyası '{t['nov']}' tapşırığını bilmir — köməkçini yeniləyin")
                 v = self._sessiya(t, tel, uid)
                 if t['nov'] == 'gelen_qaimeler': self._gelen(t, p, v)
                 elif t['nov'] == 'qaime_mallari': self._mallar(t, p, v)
@@ -1416,6 +1446,7 @@ class Icraci:
                 elif t['nov'] == 'edv_cixaris': self._edv_cixaris(t, p, v)
                 elif t['nov'] == 'shv': self._shv(t, p, v)
                 elif t['nov'] == 'mektublar': self._mektublar(t, p, v)
+                elif t['nov'] == 'edv_evez': self._edv_evez(t, p, v)
                 elif t['nov'] == 'mektub': self._mektub(t, p, v)
                 else: self._depozit(t, p, v)
             except Xeta as e:
@@ -1951,6 +1982,11 @@ class Icraci:
         except Xeta: qal = None
         self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'setirler': L, 'qaliq': qal, 'a': a, 'b': b},
                              'mesaj': f'ƏDV depozit çıxarışı oxundu — {len(L)} əməliyyat'})
+
+    def _edv_evez(self, t, p, v):
+        a, b = p.get('a'), p.get('b')
+        N = v.edv_evez(a, b, ir=lambda m: self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': m}))
+        self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'a': a, 'b': b, **N}, 'mesaj': f"{len(N['beyannameler'])} bəyannamə, {len(N['setirler'])} qaimə sətri"})
 
     def _mektublar(self, t, p, v):
         a, b = p.get('a') or time.strftime('%Y-01-01'), p.get('b') or time.strftime('%Y-%m-%d')
