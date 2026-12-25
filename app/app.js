@@ -3022,7 +3022,7 @@ async function qaimeYaz(ist, rows, ir = () => {}, dovr = null) {
 /* ---------- İdxal / İxrac ---------- */
 async function pageGomruk(params) {
   const nov = params.get('n') === 'ixrac' ? 'ixrac' : 'idxal', w = canWrite(), D = dovrPanel(params, '#/gomruk');
-  shell('gomruk', 'Gömrük bəyannamələri', '', `${w ? `<button class="btn" id="ggomr">${ico('down')}Gömrükdən gətir</button><button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
+  shell('gomruk', 'Gömrük bəyannamələri', '', `<div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>${D.ust}${w ? `<button class="btn" id="ggomr">${ico('down')}Gömrükdən gətir</button><button class="btn primary" id="gyeni">${ico('plus')}Yeni bəyannamə</button>` : ''}`);
   if ($('#ggomr')) $('#ggomr').onclick = () => gomrukdenAl();
   if ($('#gyox')) $('#gyox').onclick = () => gomrukYenidenOxu();
   if (w) gbMayaYenile().catch(() => {});
@@ -3049,9 +3049,6 @@ async function pageGomruk(params) {
   if (w && rows.some(x => x.gb_id) && !$('#gyox')) $('#ggomr').insertAdjacentHTML('beforebegin', `<button class="btn" id="gyox" title="Gömrükdən gətirilmiş bəyannamələrin PDF-lərini yenidən oxu və rəqəmləri yenilə">${ico('hist')}Yenidən oxu</button>`), $('#gyox').onclick = () => gomrukYenidenOxu();
   const gs = gozl && gozl.length; if (gs) $('#page').insertAdjacentHTML('afterbegin', `<div class="banner" style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><span style="flex:1">Gömrükdən <b>${gs}</b> bəyannamə gətirilib, FACTS-a hələ yazılmayıb</span><button class="btn sm primary" id="ggozl">Bax və yaz</button></div>`);
   if ($('#ggozl')) $('#ggozl').onclick = () => gomrukIdxal();
-  // süzgəc sətri (növ və ay aralığı) — səhifənin içində, solda; yuxarıdakı düymələr yerində qalır
-  $('#page').insertAdjacentHTML('afterbegin', `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><div class="seg" id="gn">${[['idxal', 'İdxal'], ['ixrac', 'İxrac']].map(([k, t]) => `<button data-n="${k}" class="${nov === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <div style="flex:1;min-width:0">${D.html}</div></div>`);
   $$('#gn button').forEach(b => b.onclick = () => yol(b.dataset.n)); D.bagla();
   $$('[data-g]').forEach(tr => tr.onclick = async () => { if (!w || tr.dataset.ac) return; const r = rows.find(r => r.id === +tr.dataset.g); tr.dataset.ac = '1';
     try { gomrukForm(nov, r, await gomrukPre(r)); } finally { delete tr.dataset.ac; } });
