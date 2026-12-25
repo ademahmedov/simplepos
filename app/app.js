@@ -12052,7 +12052,7 @@ async function pageAyarlar(params) {
   shell('ayarlar', 'Ayarlar', '', '');
   const [A, ist0, D] = await Promise.all([ayarlar(), q(sb.from('uzvler').select('*').eq('magaza_id', S.magaza.id).order('yaradildi')),
     t === 'umumi' ? q(sb.rpc('destek_melumat')).catch(() => null) : null]);
-  const dz = x => new Date(x).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const dz = x => { const d = new Date(x), p = n => String(n).padStart(2, '0'); return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   const dAcik = !!(D && D.bitir && new Date(D.bitir) > new Date());
   const ist = ist0.filter(i => !i.admin_giris || i.user_id === S.user.id);
   const rolAd = { gozleyir: '— Təsdiq gözləyir —', admin: 'Admin', muhasib: 'Mühasib', operator: 'Operator', sahibkar: 'Direktor', kuryer: 'Kuryer', bloklu: 'Bloklanıb' };
@@ -12071,7 +12071,7 @@ async function pageAyarlar(params) {
           ${el ? sat('Uzatmaq üçün', el) : ''}</tbody></table></div>
       ${D ? `<div class="card" style="margin-top:16px"><h3>Dəstəyə giriş ${dAcik ? `<span class="badge b-green">${dz(D.bitir)}-dək icazə var</span>` : '<span class="badge b-gray">bağlıdır</span>'}</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap">${dAcik ? '<button class="btn" data-ds="0">İcazəni geri al</button>' : '<button class="btn primary" data-ds="24">24 saatlıq icazə ver</button><button class="btn" data-ds="72">3 günlük icazə ver</button>'}</div>
-        ${(D.girisler || []).length ? `<table class="t" style="margin-top:12px;width:auto"><thead><tr><th>Giriş vaxtı</th><th>Dəstək əməkdaşı</th></tr></thead><tbody>${D.girisler.map(g => `<tr><td>${dz(g.zaman)}</td><td>${esc(g.email || '')}</td></tr>`).join('')}</tbody></table>` : ''}</div>` : ''}
+        ${(D.girisler || []).length ? `<h4 style="margin:14px 0 6px">Dəstək girişləri</h4><table class="t" style="width:auto"><tbody>${D.girisler.map(g => `<tr><td>${dz(g.zaman)}</td><td>${esc(g.email || '')}</td></tr>`).join('')}</tbody></table>` : ''}</div>` : ''}
       <div class="card" style="margin-top:16px"><h3>${muh ? 'Şirkət' : 'Mağaza'}</h3>
         <form id="mgf" class="row3" style="margin:0"><div class="field"><label class="f">${muh ? 'Şirkətin adı' : 'Mağazanın adı'}</label><input class="in" name="ad" value="${esc(S.magaza.ad)}" ${yaz ? '' : 'disabled'} required></div>
           <div class="field" ${BREND ? 'style="display:none"' : ''}><label class="f">Sahə</label><select class="in" name="sahe" ${yaz ? '' : 'disabled'}>${saheOpt(S.magaza.sahe || 'mebel')}</select></div>
