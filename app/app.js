@@ -14,6 +14,7 @@ const GIRIS_BREND = window.BREND === 'ledgera' ? 'ledgera' : '';
 const POS_AD = CFG.FIRMA_ADI;
 const BREND_AD = 'FACTS';   // mühasibat görünüşünün adı — dəyişmək üçün yalnız bu sətir (+ ledgera/index.html, manifest)
 let BREND = GIRIS_BREND, SUAR = '';
+const LG = true;   // proqramın çərçivəsi (menyu, yuxarı panel, şirkət seçimi) hər iki bölmədə eynidir
 function brendQur(b) {
   BREND = b ? 'ledgera' : '';
   // Görünüş hər iki bölmədə eynidir (FACTS); BREND yalnız mühasibat bölməsinin iş məntiqini seçir
@@ -712,7 +713,7 @@ const navKapali = () => { try { return JSON.parse(localStorage.getItem('lg_nav_k
 function navBolmeler(active) {
   const N = muhFirma() ? NAV_M : NAV, B = muhFirma() ? NAVBOLME_M : NAVBOLME;
   const link = k => { if (!navGorunur(k)) return ''; const n = N.find(x => x[0] === k); return n ? `<a href="#/${k}" class="${active === k ? 'active' : ''}">${ico(n[2])}${n[1]}</a>` : ''; };
-  if (BREND) { const kap = navKapali();
+  if (LG) { const kap = navKapali();
     return B.map(([b, ks]) => { const ac = ks.includes(active), bag = kap.includes(b) && !ac;
       return `<div class="lg-sec ${bag ? 'bag' : ''}" data-sec="${esc(b)}"><span>${b}</span><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div><div class="lg-sec-ic">${ks.map(link).join('')}</div>`; }).join(''); }
   return B.map(([b, ks], i) => `${i ? `<div class="sec">${b}</div>` : ''}${ks.map(link).join('')}`).join('');
@@ -721,18 +722,18 @@ function navBolmeler(active) {
 function brendSec() { brendQur(S.magaza ? (muhFirma() ? 'ledgera' : '') : (S.muhasibHesab || GIRIS_BREND ? 'ledgera' : '')); }
 function shell(active, title, sub, tools, body) {
   brendSec();
-  const mbSec = (BREND && S.magaza && !S.adminBaxir) || (S.coxFirma && !(S.magaza && muhFirma()));   // mühasibatda şirkət seçimi yuxarı paneldədir
+  const mbSec = (LG && S.magaza && !S.adminBaxir) || (S.coxFirma && !(S.magaza && muhFirma()));   // mühasibatda şirkət seçimi yuxarı paneldədir
   document.body.classList.toggle('nohes', !!S.magaza && !icaze('hesabat'));
   const navSt = ($('.side nav') || {}).scrollTop || 0;   // menyu yerində qalsın
   const navA = (S.rol === 'kuryer' ? NAV.filter(n => n[0] === 'yigim') : NAV).map(([k, t, i]) => `<a href="#/${k}" class="${active === k ? 'active' : ''}">${ico(i)}${t}</a>`).join('');
   app.innerHTML = `<div class="shell">
-   <aside class="side"><div class="logo">${LOGO}<div><span>${esc(CFG.FIRMA_ADI)}</span>${BREND ? '' : `<small>${S.magaza ? esc(S.magaza.ad) : S.admin ? 'Admin' : ''}</small>`}</div></div>
-    ${BREND && S.magaza && !S.adminBaxir ? `<button class="lg-sirket" id="lgsir" type="button"><span class="lg-ini">${esc(basHerf(S.magaza.ad))}</span><div><b>${esc(S.magaza.ad)}</b><small>Aktiv şirkət</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
-    ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && muhFirma()) ? `<div class="firma-sec"><select id="fsec" title="Şirkəti dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
-    <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) && !(BREND && S.magaza) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza && !BREND ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Mağaza'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
+   <aside class="side"><div class="logo">${LOGO}<div><span>${esc(CFG.FIRMA_ADI)}</span>${LG ? '' : `<small>${S.magaza ? esc(S.magaza.ad) : S.admin ? 'Admin' : ''}</small>`}</div></div>
+    ${LG && S.magaza && !S.adminBaxir ? `<button class="lg-sirket" id="lgsir" type="button"><span class="lg-ini">${esc(basHerf(S.magaza.ad))}</span><div><b>${esc(S.magaza.ad)}</b><small>Aktiv şirkət</small></div><svg viewBox="0 0 24 24" class="chev"><path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` : ''}
+    ${S.coxFirma && S.firmalar.length > 1 && !S.adminBaxir && !(S.magaza && (LG || muhFirma())) ? `<div class="firma-sec"><select id="fsec" title="Şirkəti dəyiş">${S.firmalar.map(x => `<option value="${x.id}" ${S.magaza && x.id === S.magaza.id ? 'selected' : ''}>${esc(x.ad)}</option>`).join('')}</select></div>` : ''}
+    <nav>${(S.coxFirma || !S.magaza) && (!S.admin || S.ozFirma) && !(LG && S.magaza) ? `<a href="#/firmalar" class="${active === 'firmalar' ? 'active' : ''}">${ico('bina')}Şirkətlər</a>` : ''}${S.rol === 'kuryer' ? navA : ''}${S.admin ? `<a href="#/admin" class="${active === 'admin' ? 'active' : ''}">${ico('panel')}Admin panel</a>${S.magaza && !LG ? `<div class="sec">${muhFirma() ? 'Şirkət' : 'Mağaza'}</div>` : ''}` : ''}${S.magaza && S.rol !== 'kuryer' ? navBolmeler(active) : ''}</nav>
     <div class="who"><b>${esc(S.ad)}</b>${esc((S.user.email || '').replace(ISCI_DOMEN, ''))}<br><span style="font-size:11.5px;opacity:.8">${S.admin && !S.magaza ? 'Super admin' : S.magaza && S.magaza.sahib_id === S.user.id ? 'Şirkət sahibi' : VEZIFE_AD[S.rol] || ''}</span><br><button id="out">Çıxış</button></div></aside>
    <div class="mobile-bar"><button id="geri" class="mb-geri" ${active === 'menyu' || (S.rol === 'kuryer' && active === 'yigim') ? 'style="visibility:hidden"' : ''}>‹ Geri</button><b ${mbSec ? 'id="mbfirma" style="cursor:pointer"' : ''}>${LOGO}${esc(firmaAdi())}${mbSec ? ' ▾' : ''}</b><button id="out2">Çıxış</button></div>
-   <main class="main">${BREND ? lgUst() : ''}${S.adminBaxir ? `<div class="admin-bar no-print"><span>Admin rejimi: <b>${esc(S.magaza.ad)}</b> şirkətinə baxırsınız — hər şeyi görə və düzəldə bilərsiniz</span><button class="btn sm" id="admgeri">← Admin panelə qayıt</button></div>` : ''}${S.magaza && muhFirma() && S.rol !== 'kuryer' ? mUstPanel(active) : ''}${abuneBanner()}<div class="topbar">${(() => { const n_ = [...(typeof NAV !== 'undefined' ? NAV : []), ...(typeof NAV_M !== 'undefined' ? NAV_M : [])].find(n => n[0] === active); return n_ && ICON[n_[2]] ? `<span class="tb-ico no-print" aria-hidden="true">${ico(n_[2])}</span>` : ''; })()}<div><h2>${title}</h2><div class="sub">${sub || ''}</div></div><div class="tools">${tools || ''}</div></div>
+   <main class="main">${LG ? lgUst() : ''}${S.adminBaxir ? `<div class="admin-bar no-print"><span>Admin rejimi: <b>${esc(S.magaza.ad)}</b> şirkətinə baxırsınız — hər şeyi görə və düzəldə bilərsiniz</span><button class="btn sm" id="admgeri">← Admin panelə qayıt</button></div>` : ''}${S.magaza && muhFirma() && S.rol !== 'kuryer' ? mUstPanel(active) : ''}${abuneBanner()}<div class="topbar">${(() => { const n_ = [...(typeof NAV !== 'undefined' ? NAV : []), ...(typeof NAV_M !== 'undefined' ? NAV_M : [])].find(n => n[0] === active); return n_ && ICON[n_[2]] ? `<span class="tb-ico no-print" aria-hidden="true">${ico(n_[2])}</span>` : ''; })()}<div><h2>${title}</h2><div class="sub">${sub || ''}</div></div><div class="tools">${tools || ''}</div></div>
    <div id="page">${body || '<div class="empty"><div class="spinner" style="margin:auto"></div></div>'}</div></main>
    <nav class="bottom-nav" ${S.magaza && S.rol !== 'kuryer' ? '' : 'style="display:none"'}><a href="#/menyu" class="${active === 'menyu' ? 'active' : ''}">${ico('grid')}Menyu</a></nav>
   </div>`;
@@ -742,11 +743,11 @@ function shell(active, title, sub, tools, body) {
       w_.appendChild(b); b.onclick = () => { const d = lgMenyu(b, temaSecHtml()); if (d) { d.style.minWidth = '300px'; temaBagla(d); const r = b.getBoundingClientRect(); d.style.top = Math.max(8, r.top - d.offsetHeight - 6 + window.scrollY) + 'px'; } }; } }
   $('#geri').onclick = geri;
   if ($('#admgeri')) $('#admgeri').onclick = adminPaneleQayit;
-  document.body.classList.toggle('muh', !!BREND || muhFirma());
+  document.body.classList.toggle('muh', LG || !!BREND || muhFirma());
   mUstBagla();
   if ($('#fsec')) $('#fsec').onchange = e => firmaSec(+e.target.value);
-  if ($('#mbfirma') && !BREND) $('#mbfirma').onclick = () => { location.hash = '#/firmalar'; };
-  if (BREND) lgBagla();
+  if ($('#mbfirma') && !LG) $('#mbfirma').onclick = () => { location.hash = '#/firmalar'; };
+  if (LG) lgBagla();
   const nv = $('.side nav');
   if (nv) { nv.scrollTop = navSt; const ac = $('a.active', nv);
     if (ac) { const r = ac.getBoundingClientRect(), q = nv.getBoundingClientRect(); if (r.top < q.top || r.bottom > q.bottom) ac.scrollIntoView({ block: 'nearest' }); } }
