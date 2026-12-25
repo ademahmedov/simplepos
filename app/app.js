@@ -3758,7 +3758,7 @@ async function pageMektub(params) {
       if (/\.pdf$/i.test(z.ad)) { const u = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })); window.open(u, '_blank'); } else faylEndir(new Blob([u8]), z.ad); }); });
 }
 async function pageEvezYox(params) {
-  const il = +today().slice(0, 4), a = params.get('a') || `${il - 2}-01-01`, b = params.get('b') || today(), f = params.get('f') || '', w = canWrite();
+  const il = +today().slice(0, 4), a = params.get('a') || `${il - 2}-01-01`, b = params.get('b') || today(), f = params.has('f') ? params.get('f') : 'qalan', w = canWrite();
   shell('evezyox', 'Əvəzləşmə yoxlaması', '', dovrHtml(a, b) + (w ? `<button class="btn primary" id="eyal">${ico('down')}Bəyannamələri al</button>` : '') + `<button class="btn" id="eyx">${ico('down')}Excel</button>`);
   dovrBagla($('.topbar .tools'), (x, y) => { location.hash = '#/evezyox?' + new URLSearchParams({ a: x || a, b: y || b, f }); });
   const [TT, qm, K] = await Promise.all([q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,netice').eq('magaza_id', S.magaza.id).eq('nov', 'edv_evez').order('id', { ascending: false }).limit(2)).catch(() => []),
@@ -3777,17 +3777,18 @@ async function pageEvezYox(params) {
     const Z = (r.qaimeler || []).map(s_ => M.get(key('', s_))).filter(Boolean); Z.forEach(z => { if (m < 0.005) return; const d = r2(Math.min(m, Math.max(0, z.edv - z.dep))); if (d > 0) { z.dep = r2(z.dep + d); if (!z.dt || r.tarix > z.dt) z.dt = r.tarix; } m = r2(m - d); }); });
   // əvəzləşmə yalnız depozitə ödənilən ƏDV-yə düşür: qalıq = depozitə ödənilib − əvəzləşdirilib; son bəyannamədən sonra ödənilənlər növbəti bəyannaməni gözləyir
   const sonB = ((T && T.netice.beyannameler) || []).reduce((m, x) => x.ay > m ? x.ay : m, ''), sonBS = sonB ? ayinSonu(sonB) : '';
-  const L = [...M.values()].filter(z => z.no).sort((x, y) => x.tarix < y.tarix ? -1 : x.tarix > y.tarix ? 1 : 0).map(z => { const qal = r2(Math.max(0, z.dep - z.ev));
-    const st = z.ev >= z.edv - 0.01 ? 'tam' : qal > 0.01 ? (z.dt && z.dt > sonBS ? 'novbeti' : 'yox') : z.ev > 0.004 ? 'qismen' : 'odenmeyib'; return { ...z, qal, st }; });
-  const LF = L.filter(z => !f || z.st === f), S_ = k => r2(LF.reduce((t, z) => t + num(z[k]), 0)), say = k => L.filter(z => z.st === k).length;
+  const L = [...M.values()].filter(z => z.no).sort((x, y) => x.tarix < y.tarix ? -1 : x.tarix > y.tarix ? 1 : 0).map(z => { const qal = r2(Math.max(0, z.edv - z.ev));
+    const gq = r2(z.dep - z.ev), st = z.ev >= z.edv - 0.01 ? 'tam' : gq > 0.01 ? (z.dt && z.dt > sonBS ? 'novbeti' : 'yox') : z.ev > 0.004 ? 'qismen' : 'odenmeyib'; return { ...z, qal, st }; });
+  const LF = L.filter(z => !f || (f === 'qalan' ? z.qal > 0.01 : z.st === f)), S_ = k => r2(LF.reduce((t, z) => t + num(z[k]), 0)), say = k => L.filter(z => z.st === k).length;
   const aylar = z => z.aylar.map(([m, v]) => `${ayYazi(m)}${z.aylar.length > 1 ? ' — ' + fmt(v, 2) : ''}`).join(', ');
   const STA = { tam: ['Əvəzləşib', 'b-green'], qismen: ['Qismən', 'b-amber'], yox: ['Ödənilib, əvəzləşməyib', 'b-red'], novbeti: ['Növbəti bəyannamədə', 'b-blue'], odenmeyib: ['Depozitə ödənilməyib', 'b-gray'] };
   $('#eyx').onclick = () => xlsxEndir(`Əvəzləşmə yoxlaması - ${firmaAdi()} - ${a} - ${b}`, [{ ad: 'Qaimələr', rows: [['Tarix', 'Qaimə', 'VÖEN', 'Satıcı', 'ƏDV', 'Depozitə ödənilib', 'Əvəzləşdirilib', 'Bəyannamə ayı', 'Qalıq', 'Vəziyyət'], ...LF.map(z => [z.tarix, z.no, z.voen, z.ad, z.edv, z.dep, z.ev, aylar(z), z.qal, STA[z.st][0]])] }]);
   const pill = (v, t, n) => `<a class="btn sm ${f === v ? 'primary' : ''}" href="#/evezyox?${new URLSearchParams({ a, b, f: v })}">${t} <span class="muted" style="margin-left:4px">${n}</span></a>`;
   const v_ = n => n > 0.004 ? fmt(n, 2) : '<span class="muted">—</span>';
-  $('#page').innerHTML = ust + kpiSet([['Qaimələrin ƏDV-si', man(S_('edv')), LF.length + ' qaimə'], ['Depozitə ödənilib', man(S_('dep'))], ['Əvəzləşdirilib', man(S_('ev')), T ? (T.netice.beyannameler || []).length + ' bəyannamə üzrə' : 'bəyannamələr alınmayıb'], ['Ödənilib, əvəzləşməyib', man(r2(LF.filter(z => z.st === 'yox').reduce((t, z) => t + z.qal, 0))), 'növbəti bəyannamədə ' + man(r2(LF.filter(z => z.st === 'novbeti').reduce((t, z) => t + z.qal, 0)))]])
+  const T_ = k => r2(L.reduce((t, z) => t + num(z[k]), 0)), nQ = L.filter(z => z.qal > 0.01).length;
+  $('#page').innerHTML = ust + `<div class="muted" style="margin-bottom:8px">${fd(a)} — ${fd(b)}</div>` + kpiSet([['Daxil olan ƏDV-li qaimələr', man(T_('edv')), L.length + ' qaimə'], ['Əvəzləşib', man(T_('ev')), T ? (T.netice.beyannameler || []).length + ' bəyannamə üzrə' : 'bəyannamələr alınmayıb'], ['Qalır', man(T_('qal')), nQ + ' qaimə'], ['Qalandan depozitə ödənilib', man(r2(L.filter(z => z.qal > 0.01).reduce((t, z) => t + Math.max(0, Math.min(z.qal, z.dep - z.ev)), 0)))]])
     + `<div class="card" style="padding:0">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)">${pill('', 'Hamısı', L.length)}${pill('yox', 'Ödənilib, əvəzləşməyib', say('yox'))}${pill('novbeti', 'Növbəti bəyannamədə', say('novbeti'))}${pill('odenmeyib', 'Depozitə ödənilməyib', say('odenmeyib'))}${pill('qismen', 'Qismən', say('qismen'))}${pill('tam', 'Əvəzləşib', say('tam'))}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)">${pill('qalan', 'Qalan qaimələr', nQ)}${pill('', 'Hamısı', L.length)}${pill('yox', 'Ödənilib, əvəzləşməyib', say('yox'))}${pill('novbeti', 'Növbəti bəyannamədə', say('novbeti'))}${pill('odenmeyib', 'Depozitə ödənilməyib', say('odenmeyib'))}${pill('qismen', 'Qismən', say('qismen'))}${pill('tam', 'Əvəzləşib', say('tam'))}
         <span style="flex:1"></span><input class="in" id="eyax" placeholder="Satıcı, VÖEN və ya qaimə" style="width:240px"></div>
       <div style="overflow:auto"><table class="t" id="eyt"><thead><tr><th>Qaimə</th><th>Satıcı</th><th class="n">ƏDV</th><th class="n">Depozitə ödənilib</th><th class="n">Əvəzləşdirilib</th><th class="n">Qalıq</th><th>Vəziyyət</th></tr></thead><tbody>
       ${LF.map(z => `<tr data-ax="${esc(azLow(z.ad + ' ' + z.voen + ' ' + z.no))}"><td style="white-space:nowrap">${esc(z.no)}<div class="cell-sub">${fd(z.tarix)}</div></td><td>${esc(qisaAd(z.ad) || z.voen)}${z.ad ? `<div class="cell-sub">${z.voen}</div>` : ''}</td>
