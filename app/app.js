@@ -438,7 +438,9 @@ function loginView(msg, rejim, bilgi) {
     ${rejim === 'yeni' ? '' : tabs}${bilgi ? `<div class="banner b-amber-bg" style="margin:0 0 14px;font-size:13px">${esc(bilgi)}</div>` : ''}${form}
     <div class="err">${esc(msg || '')}</div></form></div>`;
   const f = $('#lf');
-  $$('[data-rj]', app).forEach(x => x.onclick = e => { e.preventDefault(); loginView('', x.dataset.rj); if (x.closest('.fx-nav') || x.closest('.fx-cta')) setTimeout(() => { const c = $('#lf'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); });
+  $$('[data-rj]', app).forEach(x => x.onclick = e => { e.preventDefault(); const kec = () => { const c = $('#lf'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+    if (x.dataset.rj === rejim && x.closest('.fx-nav')) return kec();
+    loginView('', x.dataset.rj); if (x.closest('.fx-nav') || x.closest('.fx-cta')) setTimeout(() => { const c = $('#lf'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); });
   const err = t => { $('.err', f).textContent = t; $('.err', f).style.color = ''; };
   const ok = t => { $('.err', f).textContent = t; $('.err', f).style.color = 'var(--green)'; };
   const btn = () => $('button.primary', f);
@@ -603,7 +605,7 @@ function fxSehife(o) {
   return `<div class="fx">
   <header class="fx-nav"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div>
     <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-yuk', 'Yüklə'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}<a class="fx-nav-gir" href="../tanitim/qiymetler.html" style="text-decoration:none;color:#c5d6f0">Qiymətlər</a></nav>
-    <div class="fx-nav-d"><button type="button" class="fx-nav-gir" data-fxk="lf">Daxil ol</button><button type="button" class="btn primary sm" data-rj="qeyd">Qeydiyyat</button></div></header>
+    <div class="fx-nav-d"><button type="button" class="fx-nav-gir" data-rj="giris">Daxil ol</button><button type="button" class="btn primary sm" data-rj="qeyd">Qeydiyyat</button></div></header>
   <section class="fx-hero">${FX_ART}
     <div class="fx-sol"><h1>Bütün biznesiniz,<br><span>bir platformada</span></h1>
       <p class="fx-tag">Mühasibatlıq <i>•</i> Satış <i>•</i> Vergi <i>•</i> İdarəetmə</p>
