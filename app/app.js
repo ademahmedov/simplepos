@@ -2566,8 +2566,10 @@ function dovrHtml(a, b, bosYazi) {
 }
 function dovrBagla(kok, cb) {
   const m = $('[data-dm]', kok), da = $('[data-da]', kok), db = $('[data-db]', kok), x = $('[data-dx]', kok); if (!m) return;
-  m.onchange = () => { if (!/^\d{4}-\d{2}$/.test(m.value)) return; da.value = m.value + '-01'; db.value = ayinSonu(m.value + '-01'); cb(da.value, db.value); };
-  const d = () => { if (da.value && db.value) { if (da.value > db.value) [da.value, db.value] = [db.value, da.value]; m.value = ''; cb(da.value, db.value); } };
+  // ay / tarix təmizlənəndə səhifə ilkin (standart) dövrünə qayıdır
+  const sifirla = () => { const [h, q_] = location.hash.split('?'), p = new URLSearchParams(q_ || ''); ['a', 'b', 'ay', 'p'].forEach(k => p.delete(k)); const y = h + (p.toString() ? '?' + p : ''); if (y === location.hash) route(); else location.hash = y; };
+  m.onchange = () => { if (!m.value) return sifirla(); if (!/^\d{4}-\d{2}$/.test(m.value)) return; da.value = m.value + '-01'; db.value = ayinSonu(m.value + '-01'); cb(da.value, db.value); };
+  const d = () => { if (!da.value && !db.value) return sifirla(); if (da.value && db.value) { if (da.value > db.value) [da.value, db.value] = [db.value, da.value]; m.value = ''; cb(da.value, db.value); } };
   da.onchange = d; db.onchange = d; if (x) x.onclick = () => cb('', '');
 }
 /* ---------- Qaimələr ---------- */
