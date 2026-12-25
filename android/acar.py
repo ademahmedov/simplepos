@@ -1,4 +1,4 @@
-"""Daimi imza açarı: ANDROID_SEED gizli mətnindən hər dəfə eyni açar və sertifikat qurulur.
+"""Daimi imza açarı: ANDROID_SEED gizli mətnindən hər dəfə eyni açar və sertifikat qurulur (v1).
 İstifadə: ANDROID_SEED=... python acar.py <çıxış.p12> <parol>
 Mətn özü heç yerdə saxlanmır; eyni mətn həmişə eyni açarı verir."""
 import hashlib, hmac, os, sys, datetime
