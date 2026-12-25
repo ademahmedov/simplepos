@@ -634,9 +634,11 @@ function fxBagla() {
   $$('[data-fxk]', app).forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.fxk); if (t) t.scrollIntoView({ behavior: 'smooth', block: b.dataset.fxk === 'lf' ? 'center' : 'start' }); });
 }
 async function start() {
+  if (!navigator.onLine && offStart()) return;
   if (!S.sistem || !Object.keys(S.sistem).length) await sistemOxu();
-  const { data } = await sb.auth.getSession();
+  const { data } = await sb.auth.getSession().catch(() => ({ data: null }));
   const ses = data && data.session;
+  if (!ses && offStart()) return;
   if (!ses) return loginView('', /^#(qeyd|muhasib)$/.test(location.hash) ? 'qeyd' : 'giris');
   { const son = sonAkt(), gir = Date.parse(ses.user.last_sign_in_at || '') || 0;
     if (son && gir < son && Date.now() - son >= cixisDeq() * 60000) { try { await sb.auth.signOut(); } catch (_) {}
@@ -668,7 +670,8 @@ async function start() {
       S.aktiv = !S.magaza.dayandirilib && S.qalan >= 0;
       try { sb.rest.headers['x-magaza'] = String(S.magaza.id); } catch (_) {}   // hər sorğu öz şirkətini bildirir (başqa cihazda seçilən şirkət buna təsir etməsin)
     } else { S.rol = null; S.magaza = null; S.aktiv = false; S.ad = (pr && pr.ad) || S.user.email; }
-  } catch (e) { return loginView('Baza ilə əlaqə alınmadı: ' + e.message); }
+  } catch (e) { if (sebekeXeta(e) && offStart()) return; return loginView('Baza ilə əlaqə alınmadı: ' + e.message); }
+  S.offline = false; offBootYaz(); offNisan(); novbeGonder();
   brendSec();
   document.title = firmaAdi() + ' · ' + CFG.FIRMA_ADI;
   // ünvanı hashchange-siz dəyiş, səhifə yalnız bir dəfə çəkilsin (iki dəfə çəkiləndə xəta çıxırdı)
@@ -891,6 +894,12 @@ function route() {
   if (S.magaza && muhFirma() && p !== 'gozl') mTabQeyd(p, location.hash || '#/cedvel');
   if (S.magaza && !muhFirma() && MUH_SEHIFE.includes(p)) { location.hash = '#/panel'; return; }
   if (p === 'admin' && !S.admin) { location.hash = '#/panel'; return; }
+  if ((S.offline || !navigator.onLine) && !['sat', 'cek'].includes(p)) {
+    if (S.offline && navigator.onLine) { start(); return; }
+    shell(p, 'İnternet yoxdur', '', '');
+    $('#page').innerHTML = `<div class="card empty">İnternet bağlantısı yoxdur. İnternetsiz yalnız satış işləyir.${S.magaza && !muhFirma() && canWrite() ? '<div style="margin-top:14px"><a class="btn primary" href="#/sat">Satışa keç</a></div>' : ''}</div>`;
+    return;
+  }
   Promise.resolve(run()).catch(fail);
 }
 let TARIX_N = 0;
@@ -2109,21 +2118,144 @@ function posSebetler() {
 }
 function posSaxla() { try { localStorage.setItem(S.pos.k, JSON.stringify(S.pos.arr)); } catch (_) {} }
 async function perakendeMusteri() {
+  const k = S.magaza && S.magaza.id; if (S.prId && S.prId[0] === k) return S.prId[1];
   const r = await q(sb.from('musteriler').select('id,ad').eq('ad', PERAKENDE).limit(1));
-  if (r.length) return r[0].id;
-  const n = await q(sb.from('musteriler').insert({ ad: PERAKENDE, qeyd: 'Kassadan nağd/POS satışlar üçün' }).select().single());
-  return n.id;
+  const id = r.length ? r[0].id : (await q(sb.from('musteriler').insert({ ad: PERAKENDE, qeyd: 'Kassadan nağd/POS satışlar üçün' }).select().single())).id;
+  S.prId = [k, id]; return id;
 }
+
+/* ---------- internetsiz satış: satış əvvəlcə cihazda (IndexedDB) saxlanır, internet olanda serverə göndərilir.
+   Hər satışın öz yerli_id-si var — eyni satış iki dəfə yazılmır. Mühasibat hissəsi yalnız internetlə işləyir. ---------- */
+let NG = null, OFF_DB = null, NF_OXUNDU = false;
+function offDb() {
+  if (!OFF_DB) OFF_DB = new Promise((ok, no) => { const r = indexedDB.open('facts_off', 1);
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('novbe')) d.createObjectStore('novbe', { keyPath: 'id' }); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => { OFF_DB = null; no(r.error); }; });
+  return OFF_DB;
+}
+async function offIs(st, mode, f) {
+  const d = await offDb();
+  return new Promise((ok, no) => { const t = d.transaction(st, mode), r = f(t.objectStore(st)); let v;
+    if (r) r.onsuccess = () => { v = r.result; }; t.oncomplete = () => ok(v); t.onerror = t.onabort = () => no(t.error); });
+}
+const offAl = k => offIs('kv', 'readonly', s => s.get(k)).catch(() => undefined);
+const offYaz = (k, v) => offIs('kv', 'readwrite', s => s.put(v, k)).catch(() => {});
+const novbe = () => offIs('novbe', 'readonly', s => s.getAll()).then(l => l || []).catch(() => []);
+const novbeYaz = x => offIs('novbe', 'readwrite', s => s.put(x));
+const novbeSil = id => offIs('novbe', 'readwrite', s => s.delete(id));
+const sebekeXeta = e => !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed|fetch failed|err_internet|err_network|timed? ?out/i.test(String((e && (e.message || e.details)) || e));
+const yeniId = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+
+/* son uğurlu girişin vəziyyəti — internet olmayanda proqram buradan açılır */
+function offBootYaz() {
+  if (!S.magaza || muhFirma() || !S.user) { try { localStorage.removeItem('off_boot'); } catch (_) {} return; }
+  const u = S.user;
+  try { localStorage.setItem('off_boot', JSON.stringify({ user: { id: u.id, email: u.email, user_metadata: u.user_metadata, last_sign_in_at: u.last_sign_in_at },
+    admin: S.admin, profil: S.profil, muhasibHesab: S.muhasibHesab, ozFirma: S.ozFirma, firmalar: S.firmalar, adminBaxir: S.adminBaxir,
+    rol: S.rol, icazeler: S.icazeler, ad: S.ad, magaza: S.magaza, sistem: S.sistem })); } catch (_) {}
+}
+function offStart() {
+  let B = null; try { B = JSON.parse(localStorage.getItem('off_boot') || 'null'); } catch (_) {}
+  if (!B || !B.magaza || !B.user || B.magaza.sahe === 'muhasibat') return false;
+  // hesabdan çıxılıbsa (giriş açarı silinib) — internetsiz açılmır
+  let tk = null; try { const k = Object.keys(localStorage).find(x => /^sb-.+-auth-token$/.test(x)); const v = k && JSON.parse(localStorage.getItem(k)); tk = v && (v.user || (v.currentSession && v.currentSession.user)); } catch (_) {}
+  if (!tk || tk.id !== B.user.id) return false;
+  const son = sonAkt(); if (son && Date.now() - son >= cixisDeq() * 60000) return false;
+  Object.assign(S, { user: B.user, admin: !!B.admin, profil: B.profil, muhasibHesab: !!B.muhasibHesab, coxFirma: true, ozFirma: B.ozFirma, firmalar: B.firmalar || [], adminBaxir: !!B.adminBaxir,
+    rol: B.rol, icazeler: B.icazeler, ad: B.ad, magaza: B.magaza, sistem: B.sistem || S.sistem || {}, cache: {}, offline: true });
+  S.qalan = gunFerqi(S.magaza.abune_bitir); S.aktiv = !S.magaza.dayandirilib && S.qalan >= 0;
+  try { sb.rest.headers['x-magaza'] = String(S.magaza.id); } catch (_) {}
+  AKT_SON = 0; aktivlik();
+  brendSec(); document.title = firmaAdi() + ' · ' + CFG.FIRMA_ADI;
+  if (!/^#\/(sat|cek)\b/.test(location.hash)) history.replaceState(null, '', '#/sat');
+  route(); offNisan();
+  return true;
+}
+
+/* Windows proqramında göndərilməmiş satışlar həm də kompüterdə fayla yazılır (Sənədlər\FACTS) */
+async function novbeFayl() {
+  const D = window.FACTSDesktop; if (!D || !D.novbeYaz) return;
+  try { await D.novbeYaz(JSON.stringify((await novbe()).filter(x => !x.sid))); } catch (_) {}
+}
+async function novbeFayldan() {
+  const D = window.FACTSDesktop; if (NF_OXUNDU || !D || !D.novbeOxu) return; NF_OXUNDU = true;
+  try { const l = JSON.parse((await D.novbeOxu()) || '[]'); if (!Array.isArray(l) || !l.length) return;
+    const v = new Set((await novbe()).map(x => x.id));
+    for (const x of l) if (x && typeof x.id === 'string' && x.satis && Array.isArray(x.mallar) && !v.has(x.id)) await novbeYaz(x).catch(() => {}); } catch (_) {}
+}
+
+async function satisGonder(x, ilk) {
+  const tap = async () => (await q(sb.from('satislar').select('id,satis_no,odenis_usulu').eq('yerli_id', x.id).limit(1)))[0];
+  let ns = ilk ? null : await tap();
+  if (!ns) {
+    const r = { ...x.satis, yerli_id: x.id }; if (!r.musteri_id) r.musteri_id = await perakendeMusteri();
+    try { ns = await q(sb.from('satislar').insert(r).select('id,satis_no,odenis_usulu').single()); }
+    catch (e) { if (!(e && e.code === '23505') || !(ns = await tap())) throw e; }
+  }
+  if (x.mallar.length && (ilk || !(await q(sb.from('satis_mallari').select('id').eq('satis_id', ns.id).limit(1))).length))
+    await q(sb.from('satis_mallari').insert(x.mallar.map(m => ({ ...m, satis_id: ns.id }))));
+  return ns;
+}
+function novbeGonder() {
+  if (NG || !navigator.onLine || !S.user || !S.magaza || muhFirma()) return NG || Promise.resolve();
+  NG = (async () => {
+    await novbeFayldan();
+    const H = await novbe(), k = S.magaza.id, L = H.filter(x => x.magaza_id === k && !x.sid).sort((a, b) => a.vaxt - b.vaxt);
+    if (L.length) offNisan();
+    let n = 0;
+    for (const x of L) {
+      try { const ns = await satisGonder(x); x.sid = ns.id; x.bitdi = Date.now(); delete x.xeta; await novbeYaz(x); n++; }
+      catch (e) { if (sebekeXeta(e)) break; x.xeta = String((e && e.message) || e).slice(0, 300); await novbeYaz(x).catch(() => {}); }
+    }
+    for (const x of H) if (x.sid && Date.now() - (x.bitdi || 0) > 7 * 864e5) await novbeSil(x.id).catch(() => {});
+    if (L.length) novbeFayl();
+    if (n) { S.cache = {}; toast(`${n} satış serverə göndərildi`); }
+  })().catch(() => {}).finally(() => { NG = null; offNisan(); });
+  return NG;
+}
+async function offNisan() {
+  if (!S.user || !S.magaza || muhFirma()) { const e = document.getElementById('off-nisan'); if (e) e.remove(); return; }
+  const L = (await novbe()).filter(x => x.magaza_id === S.magaza.id && !x.sid), n = L.length, on = navigator.onLine;
+  const t = !on ? 'İnternet yoxdur' + (n ? ` · ${n} satış göndərilməyib` : '') : n ? (NG ? `${n} satış göndərilir…` : `${n} satış göndərilməyib${L.some(x => x.xeta) ? ' · xəta' : ''}`) : '';
+  let el = document.getElementById('off-nisan');
+  if (!t) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('button'); el.type = 'button'; el.id = 'off-nisan'; document.body.appendChild(el);
+    el.onclick = async () => { const l = (await novbe()).filter(x => S.magaza && x.magaza_id === S.magaza.id && !x.sid && x.xeta);
+      if (l.length) toast('Göndərilmədi: ' + sirketMetn(l[0].xeta), 6000); novbeGonder(); }; }
+  el.className = on ? 'gozle' : 'yox'; el.textContent = t;
+}
+window.addEventListener('online', () => { offNisan(); if (S.offline && !location.hash.startsWith('#/sat')) start(); else novbeGonder(); });
+window.addEventListener('offline', () => offNisan());
+setInterval(() => { if (navigator.onLine && S.user) novbeGonder(); }, 60000);
+
 
 async function pageSat(params) {
   if (!canWrite()) { shell('sat', 'Satış', '', ''); $('#page').innerHTML = '<div class="card empty">Satış yazmaq üçün mühasib hüququ və aktiv abunə lazımdır.</div>'; return; }
   shell('sat', 'Satış', '', '');
   document.querySelector('.main').classList.add('pos-main');
-  const [mehs, mus] = await Promise.all([
-    all(() => sb.from('v_mehsullar').select('id,ad,kod,kateqoriya,qiymet,qiymet2,qiymet3,qiymet4,maya,anbar_izle,anbar').eq('aktiv', true).order('ad')),
-    S.cache.mus || (S.cache.mus = await all(() => sb.from('v_musteriler').select('id,ad,telefon,unvan,qaliq').order('id'))),
-    ayarlar(),
-  ]);
+  const MK = S.magaza.id;
+  let mehs, mus;
+  if (navigator.onLine) await novbeGonder();
+  try {
+    if (!navigator.onLine) throw new Error('Failed to fetch');
+    [mehs, mus] = await Promise.all([
+      all(() => sb.from('v_mehsullar').select('id,ad,kod,kateqoriya,qiymet,qiymet2,qiymet3,qiymet4,maya,anbar_izle,anbar').eq('aktiv', true).order('ad')),
+      S.cache.mus || (S.cache.mus = await all(() => sb.from('v_musteriler').select('id,ad,telefon,unvan,qaliq').order('id'))),
+      ayarlar(),
+      S.cache.isc0 || q(sb.from('isciler').select('id,ad,nov,cixis').order('ad')).then(r => { S.cache.isc0 = r; }),
+    ]);
+    // serverə hələ çatmamış satışlar anbardan çıxılır
+    const gz = (await novbe()).filter(x => x.magaza_id === MK && !x.sid);
+    if (gz.length) mehs.forEach(p => { if (p.anbar_izle) gz.forEach(x => x.mallar.forEach(m => { if (m.mehsul_id === p.id) p.anbar = num(p.anbar) - num(m.miqdar); })); });
+    offYaz('mh:' + MK, mehs); offYaz('mu:' + MK, mus); offYaz('is:' + MK, S.cache.isc0 || []);
+  } catch (e) {
+    if (!sebekeXeta(e)) throw e;
+    [mehs, mus] = await Promise.all([offAl('mh:' + MK), offAl('mu:' + MK), ayarlar().catch(() => { S.cache.ayar = {}; }),
+      S.cache.isc0 || offAl('is:' + MK).then(r => { S.cache.isc0 = r || []; })]);
+    if (!mehs) { $('#page').innerHTML = '<div class="card empty">İnternet bağlantısı yoxdur. Satışı internetsiz aparmaq üçün bu səhifəni bir dəfə internetlə açın.</div>'; return; }
+    mus = mus || []; S.cache.mus = mus;
+  }
+  offNisan();
   const QA = qAdlari();
   const P = posSebetler();
   if (params.get('m')) { const mm = mus.find(x => x.id === +params.get('m')); if (mm) { const b = P.arr.findIndex(x => !x.s.length); P.i = b < 0 ? P.i : b; P.arr[P.i].m = { id: mm.id, ad: mm.ad, telefon: mm.telefon }; } }
@@ -2193,7 +2325,7 @@ async function pageSat(params) {
       try { const n = await q(sb.from('musteriler').insert({ ad, telefon: $('#ntel', mm).value.trim() || null }).select().single());
         mus.push({ id: n.id, ad: n.ad, telefon: n.telefon, qaliq: 0 }); S.cache.musAll = null;
         C().m = { id: n.id, ad: n.ad, telefon: n.telefon }; posSaxla(); closeModal(); musCiz(); toast('Müştəri əlavə olundu');
-      } catch (er) { fail(er); }
+      } catch (er) { if (sebekeXeta(er)) toast('İnternet yoxdur — yeni müştəri internet olanda əlavə olunur', 4000); else fail(er); }
     };
   };
 
@@ -2306,19 +2438,28 @@ async function pageSat(params) {
 
   // --- ödəniş
   const yoxla = () => { if (!C().s.length) { toast('Səbət boşdur'); return false; } return true; };
+  // satış əvvəlcə cihazda saxlanır; internet varsa dərhal göndərilir, yoxdursa növbədə qalır
   const yaz = async (usul, ilkin, ipos) => {
-    const c = C(), y = yekun();
-    const mid = c.m ? c.m.id : await perakendeMusteri();
+    const c = C(), y = yekun(), so = $('#ssat');
     const maya = c.s.every(x => x.maya != null) ? Math.round(c.s.reduce((a, x) => a + x.miqdar * num(x.maya), 0) * 100) / 100 : null;
-    const ns = await q(sb.from('satislar').insert({ musteri_id: mid, tarix: $('#starix').value || today(), mal: c.s.map(x => x.ad + (x.miqdar > 1 ? ' ×' + x.miqdar : '')).join(', ').slice(0, 500),
-      deyer: y, maya, qeyd: c.q.trim() || null, isci_id: $('#ssat').value ? +$('#ssat').value : null, odenis_usulu: usul, ilkin, ilkin_pos: ipos }).select().single());
-    await q(sb.from('satis_mallari').insert(c.s.map(x => ({ satis_id: ns.id, mehsul_id: x.mehsul_id, ad: x.ad, miqdar: x.miqdar, qiymet: x.qiymet, maya: x.maya }))));
-    return ns;
+    const x = { id: yeniId(), magaza_id: MK, vaxt: Date.now(), sno: 'Y-' + Date.now().toString(36).slice(-5).toUpperCase(),
+      satis: { musteri_id: c.m ? c.m.id : null, tarix: $('#starix').value || today(), mal: c.s.map(z => z.ad + (z.miqdar > 1 ? ' ×' + z.miqdar : '')).join(', ').slice(0, 500),
+        deyer: y, maya, qeyd: (c.q || '').trim() || null, isci_id: so.value ? +so.value : null, odenis_usulu: usul, ilkin, ilkin_pos: ipos },
+      mallar: c.s.map(z => ({ mehsul_id: z.mehsul_id, ad: z.ad, miqdar: z.miqdar, qiymet: z.qiymet, maya: z.maya })),
+      cek: { musteri: c.m ? c.m.ad : PERAKENDE, telefon: (c.m && c.m.telefon) || '', satici: so.value && so.selectedOptions[0] ? so.selectedOptions[0].textContent : S.ad } };
+    try { await novbeYaz(x); } catch (_) {}
+    if (navigator.onLine) {
+      try { const ns = await satisGonder(x, true); x.sid = ns.id; x.bitdi = Date.now(); novbeYaz(x).catch(() => {}); return ns; }
+      catch (e) { if (!sebekeXeta(e)) { await novbeSil(x.id).catch(() => {}); throw e; } }
+    }
+    novbeFayl(); offNisan();
+    return { id: 'y' + x.id, satis_no: x.sno, odenis_usulu: usul, _yerli: true };
   };
   const bitdi = (ns, od) => {
     const y = yekun(), qay = od > y ? od - y : 0;
     P.arr[P.i] = { s: [], m: null, q: '', qn: 1, e: '', o: '' }; posSaxla(); S.cache = {};
     mehs.forEach(p => { const sat = ns._mallar && ns._mallar.find(z => z.mehsul_id === p.id); if (sat && p.anbar_izle) p.anbar = num(p.anbar) - sat.miqdar; });
+    offYaz('mh:' + MK, mehs);
     hamisi();
     const m = modal('Satış yazıldı', `<div class="pos-bitdi"><div class="muted">${esc(ns.satis_no || '')} · ${esc(ns.odenis_usulu)}</div><b>${fmt(y, 2)} ₼</b>
       ${qay > 0.001 ? `<div class="pos-qay">Qaytarılacaq: <b>${fmt(qay, 2)} ₼</b></div>` : ''}</div>`,
@@ -2332,6 +2473,7 @@ async function pageSat(params) {
     if (mesgul || !yoxla()) return;
     const y = yekun(), od = num($('#sode').value);
     if (usul === 'Borc') {
+      if (!navigator.onLine) return toast('Hissə-hissə (kredit) satış üçün internet lazımdır', 4000);
       return yeniSatis(C().m ? C().m.id : null, { setirler: C().s.map(x => ({ mehsul_id: x.mehsul_id, ad: x.ad, miqdar: x.miqdar, qiymet: x.qiymet, maya: x.maya })),
         deyer: y, qeyd: C().q, isci: $('#ssat').value, tarix: $('#starix').value, usul: 'Borc',
         onSaved: ns => { ns._mallar = C().s.map(x => ({ ...x })); bitdi(ns, 0); } });
@@ -11244,14 +11386,21 @@ async function pageCek(id) {
   shell('', 'Satış çeki', '', `<button class="btn" onclick="history.back()">← Geri</button>
     <div class="seg" id="olcu"><button data-o="80" class="${olcu === '80' ? 'on' : ''}">Kiçik çek (80 mm)</button><button data-o="a4" class="${olcu === 'a4' ? 'on' : ''}">A4</button></div>
     <button class="btn primary" onclick="window.print()">${ico('print')}Çap / PDF</button>`);
-  const [s, mallar, qr, A, sx] = await Promise.all([
+  let s, mallar, qr, A, sx, satici = S.ad;
+  if (/^y/.test(String(id))) {   // internetsiz yazılmış satış — çek cihazdakı nüsxədən
+    const x = (await novbe()).find(z => 'y' + z.id === id);
+    if (x && x.sid && navigator.onLine) { location.replace('#/cek/' + x.sid); return; }
+    if (!x) { $('#page').innerHTML = '<div class="card empty">Satış tapılmadı</div>'; return; }
+    s = { ...x.satis, satis_no: x.sno, musteri: x.cek.musteri, telefon: x.cek.telefon }; mallar = x.mallar; qr = null; A = await ayarlar().catch(() => ({})); satici = x.cek.satici || S.ad;
+  } else {
+  [s, mallar, qr, A, sx] = await Promise.all([
     q(sb.from('v_satislar').select('*').eq('id', +id).single()),
     q(sb.from('satis_mallari').select('*').eq('satis_id', +id).order('id')),
     q(sb.from('v_qrafik').select('*').eq('id', +id).maybeSingle()), ayarlar(),
     q(sb.from('satislar').select('isci_id').eq('id', +id).single()).catch(() => ({})),
   ]);
-  let satici = S.ad;
   if (sx && sx.isci_id) { try { const i = await q(sb.from('isciler').select('ad').eq('id', sx.isci_id).single()); satici = i.ad; } catch (_) {} }
+  }
   const setir = mallar.length ? mallar : [{ ad: s.mal || 'Mal', miqdar: 1, qiymet: s.deyer }];
   const cem = setir.reduce((a, x) => a + num(x.miqdar) * num(x.qiymet), 0);
   const endirim = Math.round((cem - num(s.deyer)) * 100) / 100;
@@ -12097,8 +12246,11 @@ const qrafikBadge = st => ({ odenib: '<span class="badge b-green">Ödənilib</sp
 
 async function ayarlar() {
   if (S.cache.ayar) return S.cache.ayar;
-  const r = await all(() => sb.from('ayarlar').select('*').not('acar', 'like', 'mh:%').not('acar', 'like', 'ys:%').not('acar', 'like', 'iv:%').not('acar', 'like', 'eb:%').order('acar'));
+  let r;
+  try { r = await all(() => sb.from('ayarlar').select('*').not('acar', 'like', 'mh:%').not('acar', 'like', 'ys:%').not('acar', 'like', 'iv:%').not('acar', 'like', 'eb:%').order('acar')); }
+  catch (e) { const c = S.magaza && !muhFirma() && sebekeXeta(e) ? await offAl('ay:' + S.magaza.id) : null; if (!c) throw e; S.cache.ayar = c; hpYukle(c.hp_alt); return c; }
   S.cache.ayar = Object.fromEntries(r.map(a => [a.acar, a.deyer || ''])); hpYukle(S.cache.ayar.hp_alt);
+  if (S.magaza && !muhFirma()) offYaz('ay:' + S.magaza.id, S.cache.ayar);
   if (muhFirma()) { const k0 = konsFirma(); q(sb.rpc('kons_esas')).then(e => { konsQeyd(e); if (konsFirma() !== k0 && $('.side nav')) route(); }).catch(() => {}); }
   return S.cache.ayar;
 }

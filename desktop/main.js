@@ -1,6 +1,7 @@
 /* FACTS Windows tətbiqi: canlı sayta bağlanır, yeniləmələr saytdan gəlir */
-const { app, BrowserWindow, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, shell, Menu, session, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const URL = 'https://ademahmedov.github.io/simplepos/app/';
 const HOST = 'ademahmedov.github.io';
@@ -13,7 +14,7 @@ function pencere(opts = {}) {
     width: 1360, height: 860, minWidth: 900, minHeight: 600, show: false,
     title: 'FACTS', backgroundColor: '#ffffff', autoHideMenuBar: true,
     icon: path.join(__dirname, 'build', 'icon.png'),
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: false },
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: false, preload: path.join(__dirname, 'preload.js') },
     ...opts
   });
   w.once('ready-to-show', () => w.show());
@@ -39,6 +40,24 @@ function baglantilar(w) {
     if (i.control && i.key === '0') w.webContents.setZoomLevel(0);
   });
 }
+
+/* internetsiz satışlar: göndərilməmiş satışların ehtiyat nüsxəsi Sənədlər\FACTS\satis-novbesi.json faylında saxlanır
+   (proqram məlumatları silinsə belə satışlar itməsin). Yalnız FACTS saytı oxuyub yaza bilər. */
+const NOVBE = () => path.join(app.getPath('documents'), 'FACTS', 'satis-novbesi.json');
+const bizim = e => { try { return new URL(e.senderFrame.url).host === HOST; } catch (_) { return false; } };
+let yazNovbe = Promise.resolve();
+ipcMain.handle('novbe-yaz', (e, s) => {
+  if (!bizim(e) || typeof s !== 'string' || s.length > 50e6) return false;
+  try { JSON.parse(s); } catch (_) { return false; }
+  const f = NOVBE();
+  yazNovbe = yazNovbe.catch(() => {}).then(async () => {
+    await fs.promises.mkdir(path.dirname(f), { recursive: true });
+    await fs.promises.writeFile(f + '.tmp', s, 'utf8');
+    await fs.promises.rename(f + '.tmp', f);
+  });
+  return yazNovbe.then(() => true, () => false);
+});
+ipcMain.handle('novbe-oxu', async e => { if (!bizim(e)) return ''; try { return await fs.promises.readFile(NOVBE(), 'utf8'); } catch (_) { return ''; } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

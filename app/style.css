@@ -1957,3 +1957,8 @@ body:has(.shell) .main{padding-bottom:calc(110px + env(safe-area-inset-bottom))!
 body:has(.shell .bottom-nav:not([style*="none"])) #km-nisan,body:has(.shell .bottom-nav:not([style*="none"])) #m-dok,body:has(.shell .bottom-nav:not([style*="none"])) #toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
 html:not([data-tema="klassik"]) body:has(.shell) .bottom-nav a.active{display:flex!important}
 }
+/* internetsiz satış nişanı */
+#off-nisan{position:fixed;top:14px;right:16px;z-index:58;border:0;border-radius:999px;padding:7px 14px;font:600 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:#b3261e;box-shadow:0 8px 24px rgba(17,19,42,.25);cursor:pointer;white-space:nowrap}
+#off-nisan.gozle{background:#9a6200}
+@media (max-width:760px){#off-nisan{top:calc(env(safe-area-inset-top) + 60px);right:12px;padding:6px 12px;font-size:12.5px}}
+@media print{#off-nisan{display:none}}
