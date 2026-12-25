@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.36'
+VERSIYA = '1.9.37'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1380,6 +1380,10 @@ class Facts:
         kod, hd, j = self.h.sorgu('GET', f'/rest/v1/vergi_tapsiriqlar?select=parametr&magaza_id=eq.{int(mid)}&nov=eq.mektub&status=eq.bitdi&limit=5000', basliq=self._bh())
         return {str((x.get('parametr') or {}).get('id')) for x in (j or [])} if kod < 400 and isinstance(j, list) else set()
 
+    def bitmis_yaz(self, mid, voen, nov, parametr, netice, mesaj):
+        kod, hd, j = self.h.sorgu('POST', '/rest/v1/vergi_tapsiriqlar', {'magaza_id': mid, 'voen': voen, 'nov': nov, 'status': 'bitdi', 'parametr': parametr, 'netice': netice, 'mesaj': mesaj}, {**self._bh(), 'Prefer': 'return=minimal'})
+        if kod >= 400: raise Xeta('FACTS: nəticə yazılmadı: ' + mesaj_cixar(j, f'HTTP {kod}'))
+
     def mektub_yaz(self, mid, voen, mid_, netice):
         kod, hd, j = self.h.sorgu('POST', '/rest/v1/vergi_tapsiriqlar', {'magaza_id': mid, 'voen': voen, 'nov': 'mektub', 'status': 'bitdi', 'parametr': {'id': mid_},
                                   'netice': netice, 'mesaj': f"Məktub açıldı — {len(netice.get('fayllar') or [])} qoşma"}, {**self._bh(), 'Prefer': 'return=minimal'})
@@ -1986,6 +1990,11 @@ class Icraci:
     def _edv_evez(self, t, p, v):
         a, b = p.get('a'), p.get('b')
         N = v.edv_evez(a, b, ir=lambda m: self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': m}))
+        try:   # eyni dövrün ƏDV depozit çıxarışı da (qarşı tərəfin depozitinə köçürmələr)
+            self.f.yaz(t['id'], {'status': 'isleyir', 'kod': None, 'mesaj': f'ƏDV depozit çıxarışı oxunur: {a} — {b}'})
+            L = v.depozit_cixaris(a, b, dayan=lambda: self.f.status_al(t['id']) == 'legv')
+            self.f.bitmis_yaz(t['magaza_id'], t.get('voen'), 'edv_cixaris', {'a': a, 'b': b}, {'setirler': L, 'a': a, 'b': b}, f'ƏDV depozit çıxarışı oxundu — {len(L)} əməliyyat')
+        except Xeta as e: self.log(f'Depozit çıxarışı: {e}')
         self.f.yaz(t['id'], {'status': 'bitdi', 'kod': None, 'netice': {'a': a, 'b': b, **N}, 'mesaj': f"{len(N['beyannameler'])} bəyannamə, {len(N['setirler'])} qaimə sətri"})
 
     def _mektublar(self, t, p, v):
