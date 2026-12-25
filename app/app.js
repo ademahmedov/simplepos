@@ -411,6 +411,7 @@ function loginView(msg, rejim, bilgi) {
     <div class="field"><label class="f">E-poçt</label><input class="in" type="email" name="e" autocomplete="username" required></div>
     <div class="field"><label class="f">Şifrə</label><input class="in" type="password" name="p" minlength="8" autocomplete="new-password" required></div>
     <button class="btn primary" style="width:100%;justify-content:center;padding:11px">Qeydiyyatdan keç</button>
+    <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0">Qeydiyyatdan keçməklə <a href="../tanitim/istifade-sertleri.html" target="_blank">İstifadə şərtləri</a> və <a href="../tanitim/mexfilik-siyaseti.html" target="_blank">Məxfilik siyasəti</a> ilə razılaşırsınız.</p>
     ${BREND ? '<div style="text-align:center;margin-top:12px"><a href="#" id="kodlink2" style="font-size:13px">Dəvət kodum var</a></div>' : ''}
     <p class="muted" style="font-size:12.5px;text-align:center;margin:10px 0 0" id="sinaqinfo">Yeni mağaza ${esc(sinaq)} gün pulsuz işləyir. <a href="../tanitim/qiymetler.html">Qiymətlər</a></p></div>`;
   if (true) {
@@ -612,7 +613,7 @@ function fxSehife(o) {
   <section class="fx-bolme" id="fx-ela"><div class="fx-bas"><small>Əlaqə</small><h2>Bizimlə əlaqə</h2><p>Sualınız, təklifiniz və ya təqdimat istəyiniz varsa, bizə yazın — qısa müddətdə cavab veririk.</p></div>
     ${ela ? `<div class="fx-ela">${ela}</div>` : '<p class="muted" style="text-align:center">Əlaqə məlumatları tezliklə əlavə olunacaq.</p>'}</section>
   <footer class="fx-alt"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div><p>Finance · Accounting · Commerce · Taxes · Sales</p>
-    <div>${o.KILID}<span>Təhlükəsiz bağlantı · © ${il} ${esc(BREND_AD)}. Bütün hüquqlar qorunur.</span></div></footer>
+    <div>${o.KILID}<span>Təhlükəsiz bağlantı · © ${il} ${esc(BREND_AD)}. Bütün hüquqlar qorunur.</span></div><div class="fx-hq"><a href="../tanitim/istifade-sertleri.html">İstifadə şərtləri</a><a href="../tanitim/mexfilik-siyaseti.html">Məxfilik siyasəti</a><a href="../tanitim/qiymetler.html">Qiymətlər</a></div></footer>
 </div>`;
 }
 function fxBagla() {
