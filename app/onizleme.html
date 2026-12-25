@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f2c56"><title>FACTS — önizləmə</title></head>
+<body><div id="app"><div class="loading-screen"><div class="spinner"></div></div></div><div id="modal-root"></div><div id="toast"></div>
+<script>
+/* Yalnız önizləmə üçün: baza əvəzinə nümunə məlumat. Canlı sayta çıxmır. */
+document.documentElement.dataset.tema = 'gunduz';
+var s = new URLSearchParams(location.search).get('s') || 'magaza';
+var mg = { id: 1, ad: 'Bərəkət Mebel', sahe: 'mebel', abune_bitir: '2027-03-01', dayandirilib: false, qeydiyyat: '2026-10-01', sahib_id: 'u-1', telefon: '+994 50 000 00 00', devet_kodu: 'A7K2Q9' };
+var mh = { id: 2, ad: 'Nümunə Ticarət MMC', sahe: 'muhasibat', abune_bitir: '2027-03-01', dayandirilib: false, qeydiyyat: '2026-10-01', sahib_id: 'u-1', telefon: '', devet_kodu: 'B3M8P1', voen: '1234567890' };
+var uz = function (m) { return [{ rol: 'admin', ad: 'Adəm', magaza_id: m.id, secili: true, yaradildi: '2026-10-01', admin_giris: false, icazeler: null, user_id: 'u-1', email: 'adem@example.com' }]; };
+var M = { tables: { sistem: [{ acar: 'sinaq_gun', deyer: '14' }] }, rpc: {} };
+if (s === 'admin') {
+  M.tables.adminler = [{ user_id: 'u-1' }]; M.tables.uzvler = [];
+  M.rpc.admin_magazalar = [
+    { id: 1, ad: 'Bərəkət Mebel', sahib_ad: 'Elvin Məmmədov', telefon: '+994501112233', email: 'elvin@example.com', qeydiyyat: '2026-10-01T10:00:00Z', abune_bitir: '2026-12-29', dayandirilib: false, admin_qeyd: '', aktiv: true, uzv_sayi: 3, musteri_sayi: 120, satis_sayi: 340, son_aktivlik: '2026-12-25T09:00:00Z', odenilib: 150, son_odenis: '2026-11-10', sahe: 'mebel', qaime_sayi: 0, uzvler: 'elvin@example.com (admin)' },
+    { id: 2, ad: 'Nümunə Ticarət MMC', sahib_ad: 'Aysel Quliyeva', telefon: '+994552223344', email: 'aysel@example.com', qeydiyyat: '2026-11-05T10:00:00Z', abune_bitir: '2027-01-05', dayandirilib: false, admin_qeyd: '', aktiv: true, uzv_sayi: 2, musteri_sayi: 0, satis_sayi: 0, son_aktivlik: '2026-12-24T15:00:00Z', odenilib: 99, son_odenis: '2026-12-05', sahe: 'muhasibat', qaime_sayi: 412, uzvler: 'aysel@example.com (admin)' },
+    { id: 3, ad: 'Köhnə Market', sahib_ad: 'Rəşad Əliyev', telefon: '', email: 'resad@example.com', qeydiyyat: '2026-09-01T10:00:00Z', abune_bitir: '2026-12-01', dayandirilib: true, admin_qeyd: '', aktiv: false, uzv_sayi: 1, musteri_sayi: 4, satis_sayi: 9, son_aktivlik: '2026-11-20T10:00:00Z', odenilib: 0, son_odenis: null, sahe: 'market', qaime_sayi: 0, uzvler: 'resad@example.com (admin)' },
+    { id: 4, ad: 'Yeni Texnika', sahib_ad: 'Nərmin Həsənova', telefon: '+994705556677', email: 'nermin@example.com', qeydiyyat: '2026-12-20T10:00:00Z', abune_bitir: '2027-01-03', dayandirilib: false, admin_qeyd: '', aktiv: true, uzv_sayi: 1, musteri_sayi: 6, satis_sayi: 11, son_aktivlik: '2026-12-25T08:00:00Z', odenilib: 0, son_odenis: null, sahe: 'elektronika', qaime_sayi: 0, uzvler: 'nermin@example.com (admin)' }];
+  M.rpc.admin_destek_veziyyet = [{ id: 2, destek_icaze_bitir: new Date(Date.now() + 20 * 36e5).toISOString(), silinme_tarixi: null }, { id: 3, destek_icaze_bitir: null, silinme_tarixi: '2026-12-20T10:00:00Z' }];
+  M.tables.abune_odenisleri = [{ id: 1, magaza_id: 1, tarix: '2026-11-10', mebleg: 150, aylar: 3 }, { id: 2, magaza_id: 2, tarix: '2026-12-05', mebleg: 99, aylar: 1 }];
+} else {
+  var m = s === 'muh' ? mh : mg;
+  M.tables.uzvler = uz(m); M.tables.magazalar = [m]; M.rpc.uzvluklerim = [{ id: m.id, ad: m.ad, rol: 'admin' }];
+  M.tables.profiller = [{ user_id: 'u-1', ad: 'Adəm', meqsed: 'x', nov: s === 'muh' ? 'muhasib' : '' }];
+  M.rpc.destek_melumat = { bitir: s === 'ayar2' ? new Date(Date.now() + 23 * 36e5).toISOString() : null,
+    girisler: [{ zaman: '2026-12-20T08:15:00Z', email: 'destek@facts.az' }, { zaman: '2026-12-02T12:40:00Z', email: 'destek@facts.az' }] };
+}
+window.__MOCK = M;
+(function(){
+  const M = window.__MOCK || { tables:{}, rpc:{} };
+  const uid = 'u-1';
+  const user = { id: uid, email: 'adem@example.com', last_sign_in_at: new Date().toISOString(), user_metadata: {} };
+  function qb(t){
+    let single = false, maybe = false;
+    const res = () => { let d = M.tables[t]; if (d === undefined) d = []; if (single || maybe) d = Array.isArray(d) ? (d[0] || null) : d; return { data: d, error: null, count: Array.isArray(d)?d.length:0 }; };
+    const p = new Proxy({}, { get(o,k){
+      if (k === 'then') return (a,b) => Promise.resolve(res()).then(a,b);
+      if (k === 'single') return () => { single = true; return p; };
+      if (k === 'maybeSingle') return () => { maybe = true; return p; };
+      return () => p; } });
+    return p;
+  }
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user, access_token: 'x' } } }), getUser: async () => ({ data: { user } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe(){} } } }), signOut: async () => ({}), updateUser: async () => ({ data:{user} }) },
+    from: t => qb(t),
+    rpc: (n) => { const d = M.rpc[n]; return { then: (a,b) => Promise.resolve({ data: d === undefined ? [] : d, error: null }).then(a,b), maybeSingle(){return this;}, single(){return this;} }; },
+    rest: { headers: {} },
+    channel: () => ({ on(){return this;}, subscribe(){return this;} }), removeChannel(){},
+    storage: { from: () => ({ list: async()=>({data:[]}), upload: async()=>({}), download: async()=>({data:null}) }) },
+    functions: { invoke: async () => ({ data: null }) }
+  };
+  window.supabase = { createClient: () => client };
+})();
+
+['style.css'].forEach(function (h) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h + '?t=' + Date.now(); document.head.appendChild(l); });
+['config.js', 'app.js'].forEach(function (x) { var e = document.createElement('script'); e.src = x + '?t=' + Date.now(); e.async = false; document.body.appendChild(e); });
+</script></body></html>
