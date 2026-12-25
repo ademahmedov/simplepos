@@ -12261,14 +12261,18 @@ async function adminPaneleQayit() {
 }
 const ADM_TAB = a => `<div class="seg" id="admtab">${[['', 'Şirkətlər'], ['ist', 'Hesablar']].map(([k, t]) => `<button data-t="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const admTabBagla = () => $$('#admtab button').forEach(b => b.onclick = () => { location.hash = '#/admin' + (b.dataset.t ? '?t=' + b.dataset.t : ''); });
+// sql/49 bazada işlədilibmi (dəstəyə giriş, 30 günlük bağlama); işlədilməyibsə köhnə silmə qaydası göstərilir
+const SQL49 = { v: null };
+async function sql49() { if (SQL49.v == null) SQL49.v = await q(sb.rpc('admin_destek_veziyyet')).then(() => true, () => false); return SQL49.v; }
 async function adminFirmaAc(id, ad) {
   try { await q(sb.rpc('admin_firmaya_gir', { m: id })); S.cache = {}; S.pos = null; YOL.length = 0; history.replaceState(null, '', SAYT()); await start(); toast(`${ad} açıldı`, 3000); } catch (er) { fail(er); }
 }
 async function pageAdminIst() {
   shell('admin', 'Admin panel', 'Qeydiyyatdan keçmiş istifadəçilər', `${ADM_TAB('ist')}<input class="in search" id="axtar" placeholder="Axtar: e-poçt, ad, şirkət">`);
   admTabBagla();
-  const rows = await q(sb.rpc('admin_istifadeciler'));
+  const [rows, yeni] = await Promise.all([q(sb.rpc('admin_istifadeciler')), sql49()]);
   const rolA = VEZIFE_AD, sec = new Set();
+  const fsMetn = yeni ? 'bağla' : '<b>bütün məlumatları ilə</b> sil', fsSon = yeni ? '; 30 gün ərzində bərpa etmək olar' : '', fsHal = yeni ? 'bağlandı' : 'silindi';
   const silinir = r => r.user_id !== S.user.id;
   const draw = () => {
     const t = azLow($('#axtar').value || '');
@@ -12289,14 +12293,14 @@ async function pageAdminIst() {
     $('#toplusil').onclick = () => {
       const sl = rows.filter(r => sec.has(r.user_id)), fn = new Set(sl.flatMap(r => (r.firmalar || []).map(f => f.ad)));
       const m = modal(`${sl.length} istifadəçini sil`, `<div style="max-height:180px;overflow:auto;font-size:13.5px;margin-bottom:10px">${sl.map(r => `<div>${esc(r.email)}${r.ad ? ` <span class="muted">· ${esc(r.ad)}</span>` : ''}</div>`).join('')}</div>
-        ${fn.size ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxslərin olan şirkətləri də bağla (${fn.size} şirkətə bağlıdırlar; başqa üzvü olan şirkətlərə toxunulmur; 30 gün ərzində bərpa etmək olar)</span></label>` : ''}
+        ${fn.size ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxslərin olan şirkətləri də ${fsMetn} (${fn.size} şirkətə bağlıdırlar; başqa üzvü olan şirkətlərə toxunulmur${fsSon})</span></label>` : ''}
         <div class="banner b-red-bg" style="margin-top:12px;font-size:13px">Hesabın silinməsi geri qaytarılmır.</div>`,
         `<button class="btn" data-close>Ləğv et</button><button class="btn danger" id="silok">Hamısını sil</button>`);
       $('#silok', m).onclick = async () => { const fs = $('#fsil', m) && $('#fsil', m).checked;
-        if (!await tesdiq(`${sl.length} hesab həmişəlik silinsin${fs ? ', onların şirkətləri bağlansın' : ''}?`)) return;
+        if (!await tesdiq(`${sl.length} hesab həmişəlik silinsin${fs ? `, onların şirkətləri ${yeni ? 'bağlansın' : 'silinsin'}` : ''}?`)) return;
         $('#silok', m).disabled = true; let ok = 0, fc = 0; const xeta = [];
         for (const r of sl) { try { fc += await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })) || 0; ok++; } catch (er) { xeta.push(`${r.email}: ${(er && er.message) || er}`); } }
-        closeModal(); toast(`${ok} hesab silindi${fc ? ` · ${fc} şirkət bağlandı` : ''}`, 5000);
+        closeModal(); toast(`${ok} hesab silindi${fc ? ` · ${fc} şirkət ${fsHal}` : ''}`, 5000);
         if (xeta.length) await sorus('Silinmədi:\n' + xeta.join('\n'), { ok: 'Bağla', legv: 'Bağla', danger: false });
         pageAdminIst(); };
     };
@@ -12304,13 +12308,13 @@ async function pageAdminIst() {
       const r = rows.find(x => x.user_id === b.dataset.isil), fl = r.firmalar || [];
       const m = modal('İstifadəçini sil', `<p style="margin-top:0">Hesab silinəcək: <b>${esc(r.email)}</b>${r.ad ? ` (${esc(r.ad)})` : ''}. Bu şəxs bir daha bu e-poçt və şifrə ilə daxil ola bilməyəcək — eyni e-poçtla yenidən qeydiyyatdan keçə bilər.</p>
         ${fl.length ? `<div style="font-size:13.5px;margin-bottom:8px">Bağlı olduğu şirkətlər: ${fl.map(f => `<b>${esc(f.ad)}</b> (${rolA[f.rol] || f.rol})`).join(', ')}</div>
-          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxsin olan şirkətləri də bağla (başqa üzvü olan şirkətlərə toxunulmur; 30 gün ərzində bərpa etmək olar)</span></label>` : ''}
+          <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="fsil"> <span>Yalnız bu şəxsin olan şirkətləri də ${fsMetn} (başqa üzvü olan şirkətlərə toxunulmur${fsSon})</span></label>` : ''}
         <div class="banner b-red-bg" style="margin-top:12px;font-size:13px">Hesabın silinməsi geri qaytarılmır.</div>`,
         `<button class="btn" data-close>Ləğv et</button><button class="btn danger" id="silok">Hesabı sil</button>`);
       $('#silok', m).onclick = async () => { const fs = $('#fsil', m) && $('#fsil', m).checked;
-        if (!await tesdiq(`${r.email} həmişəlik silinsin${fs ? ', onun şirkətləri bağlansın' : ''}?`)) return;
+        if (!await tesdiq(`${r.email} həmişəlik silinsin${fs ? `, onun şirkətləri ${yeni ? 'bağlansın' : 'silinsin'}` : ''}?`)) return;
         $('#silok', m).disabled = true;
-        try { const n = await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })); closeModal(); toast(`${r.email} silindi${n ? ` · ${n} şirkət bağlandı` : ''}`); pageAdminIst(); }
+        try { const n = await q(sb.rpc('admin_istifadeci_sil', { u: r.user_id, firmalar_da: !!fs })); closeModal(); toast(`${r.email} silindi${n ? ` · ${n} şirkət ${fsHal}` : ''}`); pageAdminIst(); }
         catch (er) { $('#silok', m).disabled = false; await sorus(`Silinmədi: ${r.email}\n${(er && er.message) || er}`, { ok: 'Bağla', legv: 'Bağla', danger: false }); } };
     });
   };
@@ -12323,7 +12327,7 @@ async function pageAdmin(params) {
     <div class="seg" id="fil">${[['hamisi', 'Hamısı'], ['aktiv', 'Aktiv'], ['bitir', 'Bitir (7 gün)'], ['bitib', 'Bitib']].map(([k, t], i) => `<button data-f="${k}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>`);
   admTabBagla();
   const [rows, sis, ode, dv] = await Promise.all([q(sb.rpc('admin_magazalar')), sistemOxu(), q(sb.from('abune_odenisleri').select('*').order('tarix', { ascending: false })),
-    q(sb.rpc('admin_destek_veziyyet')).catch(() => [])]);
+    q(sb.rpc('admin_destek_veziyyet')).then(x => { SQL49.v = true; return x; }, () => { SQL49.v = false; return []; })]);
   const dvM = new Map((dv || []).map(x => [x.id, x]));
   rows.forEach(r => { const x = dvM.get(r.id) || {}; r.icaze = !!(x.destek_icaze_bitir && new Date(x.destek_icaze_bitir) > new Date()); r.silinme = x.silinme_tarixi || null; });
   const silinmeGun = r => fd(new Date(new Date(r.silinme).getTime() + 30 * 864e5).toISOString().slice(0, 10));
@@ -12402,12 +12406,12 @@ async function pageAdmin(params) {
         <div class="field"><label class="f">Qeyd (yalnız siz görürsünüz)</label><input class="in" name="q" value="${esc(r.admin_qeyd || '')}" placeholder="məs. 3 ay ödəyib, kartla"></div></form>
         <h4 style="margin:12px 0 6px">Ödənişlər</h4>${ro.length ? `<table class="t"><tbody>${ro.map(o => `<tr><td>${fd(o.tarix)}</td><td class="n">${fmt(o.mebleg)} ₼</td><td>${o.aylar} ay</td><td class="muted">${esc(o.qeyd || '')}</td><td class="n"><button class="btn sm danger" data-os="${o.id}">Sil</button></td></tr>`).join('')}</tbody></table>` : '<div class="muted">Hələ ödəniş yoxdur</div>'}
         ${num(r.satis_sayi) === 0 ? `<div class="banner b-amber-bg" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px">Bu mağaza boşdur — tanıtım üçün nümunə məlumatla doldurmaq olar.<button class="btn sm" id="demo">Demo məlumatla doldur</button></div>` : ''}`,
-        `${r.silinme ? `<button class="btn" id="fberpa" style="margin-right:auto">Bərpa et</button>${new Date(r.silinme).getTime() + 30 * 864e5 <= Date.now() ? '<button class="btn danger" id="fsilbtn">Birdəfəlik sil</button>' : ''}`
+        `${!SQL49.v ? '<button class="btn danger" id="fsilbtn" style="margin-right:auto">Şirkəti sil</button>' : r.silinme ? `<button class="btn" id="fberpa" style="margin-right:auto">Bərpa et</button>${new Date(r.silinme).getTime() + 30 * 864e5 <= Date.now() ? '<button class="btn danger" id="fsilbtn">Birdəfəlik sil</button>' : ''}`
           : '<button class="btn danger" id="fsilbtn" style="margin-right:auto">Şirkəti bağla</button>'}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`, true);
       if ($('#fberpa', md)) $('#fberpa', md).onclick = async () => {
         try { await q(sb.rpc('admin_firma_berpa', { m: r.id })); closeModal(); toast(`${r.ad} bərpa edildi`); pageAdmin(new URLSearchParams()); } catch (er) { fail(er); } };
       if ($('#fsilbtn', md)) $('#fsilbtn', md).onclick = async () => {
-        if (!r.silinme) {
+        if (SQL49.v && !r.silinme) {
           if (!await tesdiq(`"${r.ad}" şirkəti bağlanacaq və 30 gündən sonra birdəfəlik silinə biləcək. Bu müddətdə bərpa etmək olar.`)) return;
           try { await q(sb.rpc('admin_firma_sil', { m: r.id })); closeModal(); toast(`${r.ad} bağlandı`); pageAdmin(new URLSearchParams()); } catch (er) { fail(er); }
           return;
