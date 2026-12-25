@@ -13,7 +13,7 @@ Yalnız Python standart kitabxanası istifadə olunur.
 import json, os, base64, io, zipfile, html, html.parser, time, re, datetime, urllib.request, urllib.error, urllib.parse, http.cookiejar
 KONF_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'FACTS-Vergi')
 
-VERSIYA = '1.9.38'
+VERSIYA = '1.9.39'
 VERGI = 'https://new.e-taxes.gov.az'
 UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 FACTS-Vergi/' + VERSIYA
 
@@ -1858,6 +1858,7 @@ class Icraci:
         if p.get('davam'):
             try: ck = (self.f.netice_al(p['davam']) or {}).get('yarimciq') or {}
             except Exception: ck = {}
+        QS = ck.get('QS') or []; setirli = bool(p.get('setirler'))   # mal hərəkəti üçün: hər qaimənin mal sətirləri ayrıca
         M = ck.get('M') or {}; oxunan = set(ck.get('oxunan') or []); numune = ck.get('numune'); sehv = ck.get('sehv') or 0
         Q = [tuple(x) for x in ck['Q']] if ck.get('Q') else None
         if Q is None:
@@ -1868,11 +1869,15 @@ class Icraci:
                 except Xeta as e:
                     if ist == 'gonderilen' and len(p.get('istiqamet') or ['', '']) > 1: self.log(f'Göndərilən qaimələr oxunmadı: {e}'); continue
                     raise
-                Q += [(ist, x['id'], x.get('createdAt') or x.get('creationDate') or '', (x.get('sender') or {}).get('name') if ist == 'gelen' else None, x.get('sourceSystem') or 'avis')
+                def _qt(x, ist=ist):
+                    t_ = (x.get('sender') or {}) if ist == 'gelen' else (x.get('receiver') or x.get('buyer') or {'tin': x.get('receiverTin'), 'name': x.get('receiverName')})
+                    return t_.get('tin') or '', (t_.get('name') or '').strip()
+                Q += [(ist, x['id'], x.get('createdAt') or x.get('creationDate') or '', (x.get('sender') or {}).get('name') if ist == 'gelen' else None, x.get('sourceSystem') or 'avis',
+                       str(x.get('serialNumber') or ''), *_qt(x), str(x.get('type') or ''))
                       for x in L if str(x.get('status') or '').lower() not in ('canceled', 'cancelled', 'deleted')]
         elif oxunan: self.log(f'Davam: {len(oxunan)}/{len(Q)} qaimə əvvəl oxunub')
         def saxla(msj):
-            yaz_({'status': 'isleyir', 'mesaj': msj, 'netice': {'yarimciq': {'Q': Q, 'M': M, 'oxunan': sorted(oxunan), 'numune': numune, 'sehv': sehv}, 'gedis': [len(oxunan), len(Q)]}})
+            yaz_({'status': 'isleyir', 'mesaj': msj, 'netice': {'yarimciq': {'Q': Q, 'M': M, 'QS': QS, 'oxunan': sorted(oxunan), 'numune': numune, 'sehv': sehv}, 'gedis': [len(oxunan), len(Q)]}})
         saxla(f'Qaimələrin malları oxunur… {len(oxunan)}/{len(Q)}')
         for i, (ist, eid, tarix, satici, *mn) in enumerate(Q, 1):
             if eid in oxunan: continue
@@ -1889,6 +1894,10 @@ class Icraci:
                 saxla(f'İnternet uzun müddət yoxdur ({len(oxunan)}/{len(Q)} oxunub)')
                 raise Xeta('İnternet uzun müddət olmadı — iş dayandı. "Davam et" ilə qaldığı yerdən davam edin')
             if S and numune is None: numune = _sade(xam)
+            if setirli and S:
+                sn, tin, tad, tip = (list(mn[1:5]) + ['', '', '', ''])[:4]
+                QS.append({'e': eid, 'i': ist, 't': str(tarix)[:10], 'sn': sn, 'v': tin, 'k': tad or satici or '', 'tip': tip,
+                           's': [{'ad': m['ad'], 'kod': m.get('kod') or '', 'olcu': m.get('olcu') or '', 'm': m.get('miqdar') or 0, 'q': m.get('qiymet') or 0} for m in S]})
             for m in S or []:
                 k = m['ad'].lower().strip(); o = M.get(k)
                 if not o or tarix >= o['_t']: M[k] = {**m, '_t': tarix, 'say': (o['say'] if o else 0) + 1, 'ist': ist, 'satici': satici}
@@ -1897,7 +1906,7 @@ class Icraci:
             if len(oxunan) % 10 == 0: saxla(f'Qaimələrin malları oxunur… {len(oxunan)}/{len(Q)}')
             time.sleep(0.25)
         mallar = sorted(({k: v_ for k, v_ in m.items() if k != '_t'} for m in M.values()), key=lambda m: m['ad'].lower())
-        self.f.yaz(t['id'], {'status': 'bitdi' if mallar or not Q else 'xeta', 'kod': None, 'netice': {'mallar': mallar, 'qaime_say': len(Q), 'sehv': sehv, 'numune': numune},
+        self.f.yaz(t['id'], {'status': 'bitdi' if mallar or not Q else 'xeta', 'kod': None, 'netice': {'mallar': mallar, 'qaime_say': len(Q), 'sehv': sehv, 'numune': numune, **({'qaimeler': QS} if setirli else {})},
                              'mesaj': f'{len(Q)} qaimədən {len(mallar)} müxtəlif mal tapıldı' + (f' · {sehv} qaimə oxunmadı' if sehv else '') if mallar or not Q else 'Qaimələrin içindən mal tanınmadı — nəticəni proqramçıya göndərin'})
         self.log(f"Tapşırıq #{t['id']}: {len(mallar)} mal")
 

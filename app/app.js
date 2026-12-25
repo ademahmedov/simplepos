@@ -4967,8 +4967,14 @@ async function mzMelumat(il) {
     evvel = varMi ? K.son : 0; evvelMenbe = varMi ? `${sir(il - 1)} ilin son qalığı` : '';
   }
   evvel = num(evvel);
-  const MQ = malHesab(setir, evvel, A['mal_qaliq_son_' + il]), pay = 1 - MQ.r / 100;
-  setir.forEach(x => { x.maya = r2(x.satis * pay); x.menfeet = r2(x.gelir - x.maya - x.xid - x.tey - x.emek - x.gomr - x.bank); });
+  let MQ = malHesab(setir, evvel, A['mal_qaliq_son_' + il]); const pay = 1 - MQ.r / 100;
+  setir.forEach(x => { x.maya = r2(x.satis * pay); });
+  // mallar üzrə üsul (FIFO / orta çəkili): maya dəyəri mal hərəkəti sənədlərindən, ilin əvvəlinə qalıq da oradan
+  const mh = ['fifo', 'orta'].includes(A.maya_usul) ? await mhIl(il, A.maya_usul).catch(() => null) : null;
+  if (mh) { evvel = mh.evvel; evvelMenbe = 'mal hərəkəti sənədləri'; setir.forEach(x => { x.maya = r2(mh.ay.get(x.f.slice(0, 7)) || 0); });
+    const alis = r2(setir.reduce((t, x) => t + x.mal, 0)), satis = r2(setir.reduce((t, x) => t + x.satis, 0)), maya = r2(setir.reduce((t, x) => t + x.maya, 0));
+    MQ = { alis, satis, maya, son: r2(evvel + alis - maya), r: satis ? r2((satis - maya) / satis * 100) : 0, faktiki: false, mh }; }
+  setir.forEach(x => { x.menfeet = r2(x.gelir - x.maya - x.xid - x.tey - x.emek - x.gomr - x.bank); });
   return { A, setir, MQ, evvel, evvelMenbe, rent };
 }
 
@@ -5014,11 +5020,11 @@ async function pageMZ(params) {
     ${T.tey > 0.005 ? `<div class="banner b-amber-bg" style="margin-top:16px">${man(T.tey)} məbləğində gələn qaimənin növü (mal / xidmət) təyin olunmayıb — <a href="#/kontragent?t=nov">Kontragentlər → Mal / Xidmət</a> bölməsində seçin.</div>` : ''}
     <div class="card" style="margin-top:16px;padding:16px 18px"><h3 style="margin:0 0 10px">Mal qalığı · ${il}</h3>
       <table class="t" data-flt="0" style="max-width:680px"><tbody>
-        <tr><td>Keçən ildən qalıq (01.01.${il})</td><td class="n">${w ? inp('mqev', A['mal_qaliq_' + il], fmt(evvel, 2)) : fmt(evvel, 2)}${evvelMenbe ? `<div class="cell-sub">${evvelMenbe}</div>` : ''}</td></tr>
+        <tr><td>Keçən ildən qalıq (01.01.${il})</td><td class="n">${w && !MQ.mh ? inp('mqev', A['mal_qaliq_' + il], fmt(evvel, 2)) : fmt(evvel, 2)}${evvelMenbe ? `<div class="cell-sub">${evvelMenbe}</div>` : ''}</td></tr>
         <tr><td>+ Mal alışı</td><td class="n">${fmt(MQ.alis, 2)}</td></tr>
         <tr><td>Satış</td><td class="n">${fmt(MQ.satis, 2)}</td></tr>
         <tr><td>− Satılmış malın maya dəyəri</td><td class="n">${fmt(MQ.maya, 2)}</td></tr>
-        <tr><td><b>Növbəti ilə mal qalığı (31.12.${il})</b>${MQ.faktiki ? ' <span class="badge b-blue">faktiki</span>' : ''}</td><td class="n">${w ? inp('mqson', A['mal_qaliq_son_' + il], fmt(MQ.son, 2)) : `<b>${fmt(MQ.son, 2)}</b>`}</td></tr>
+        <tr><td><b>Növbəti ilə mal qalığı (31.12.${il})</b>${MQ.faktiki ? ' <span class="badge b-blue">faktiki</span>' : ''}</td><td class="n">${w && !MQ.mh ? inp('mqson', A['mal_qaliq_son_' + il], fmt(MQ.son, 2)) : `<b>${fmt(MQ.son, 2)}</b>`}</td></tr>
         <tr><td>Rentabellik</td><td class="n"><b>${fmt(MQ.r, 2)}%</b></td></tr></tbody></table>
       ${MQ.son < 0 ? '<div class="neg" style="font-size:13px;margin-top:6px"><b>Mal qalığı mənfidir</b></div>' : ''}</div>
     <div class="tbl-wrap" style="margin-top:16px"><table class="t"><thead><tr><th>Ay</th>${sut.map(([, t]) => `<th class="n">${t}</th>`).join('')}<th class="n">Mal alışı</th><th class="n">Mənfəət / Zərər</th></tr></thead>
@@ -7822,7 +7828,7 @@ async function kmNisan() {
       await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: t.voen, nov: t.nov, parametr: p }));
       await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', +b.dataset.kmy)); toast(p.davam ? 'Qaldığı yerdən davam edir' : 'Yenidən başladıldı'); kmNisan(); } catch (er) { b.disabled = false; fail(er); } });
   $$('[data-kmh]', el).forEach(b => b.onclick = async () => { const t = hazir.find(x => x.id === +b.dataset.kmh); el.remove();
-    if (t.nov === 'qaime_mallari') return vergidenMallar(null, t.id);
+    if (t.nov === 'qaime_mallari') return (t.netice || {}).qaimeler ? mhVergiIdxal(t) : vergidenMallar(null, t.id);
     if (t.nov === 'gomruk_gb') return gomrukIdxal(t.id);
     if (t.nov === 'qaime_paket') { await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {}); return kmNisan(); }
     b.disabled = true; try { const r = await qaimeYaz(vkIst(t.netice), vkSetirler(t.netice), undefined, t.netice); await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)); S.cache = {}; toast(r, 7000); refresh(); } catch (er) { fail(er); } });
@@ -8759,18 +8765,183 @@ function esasvForm(v) {
    Alış — gələn mal qaimələri (ƏDV-siz); satılmış malın maya dəyəri — Mənfəət/Zərər bölməsindəki qayda ilə
    (ilin sonuna faktiki qalıq yazılıbsa ona görə, yazılmayıbsa rentabelliyə görə). */
 async function pageAnbarM(params) {
-  params = params || new URLSearchParams(); const il = +(params.get('il') || today().slice(0, 4));
-  shell('anbarm', 'Mal ehtiyatları', 'Malların aylar üzrə hərəkəti: əvvələ qalıq, alış, satılmış malın maya dəyəri, sona qalıq',
-    `<select class="in" id="amil" style="width:auto">${[0, 1, 2, 3].map(k => +today().slice(0, 4) - k).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select><a class="btn" href="#/mz?il=${il}">Qalığı və rentabelliyi dəyiş</a>`);
-  $('#amil').onchange = e => { location.hash = '#/anbarm?il=' + e.target.value; };
+  params = params || new URLSearchParams(); const il = +(params.get('il') || today().slice(0, 4)), A = await ayarlar(), tab = params.get('t') || '';
+  if (tab === 'mal') return pageMalHereket(params, A, il);
+  if (tab === 'sened') return pageMalSened(params, A, il);
+  const usul = A.maya_usul || '';
+  shell('anbarm', 'Mal ehtiyatları', String(il),
+    `<select class="in" id="amil" style="width:auto">${[0, 1, 2, 3].map(k => +today().slice(0, 4) - k).map(y => `<option ${y === il ? 'selected' : ''}>${y}</option>`).join('')}</select><select class="in" id="mhusul" style="width:auto" ${canWrite() ? '' : 'disabled'}>${MAYA_USUL.map(([k, t]) => `<option value="${k}" ${k === usul ? 'selected' : ''}>${t}</option>`).join('')}</select>${usul ? '' : `<a class="btn" href="#/mz?il=${il}">Qalığı və rentabelliyi dəyiş</a>`}`);
+  $('#amil').onchange = e => { location.hash = '#/anbarm?il=' + e.target.value; }; mhUsulSec(A, $('#mhusul'));
   const { setir, MQ, evvel, evvelMenbe } = await mzMelumat(il);
   let q0 = num(evvel); const R = setir.map(x => { const r = { ay: x.f, evvel: r2(q0), alis: r2(x.mal), satis: r2(x.satis), maya: r2(x.maya) }; r.son = r2(r.evvel + r.alis - r.maya); q0 = r.son; return r; });
   const T = k => r2(R.reduce((t, x) => t + x[k], 0));
-  $('#page').innerHTML = `<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Əvvələ qalıq</th><th class="n">Alış (mal qaimələri)</th><th class="n">Satış (ƏDV-siz)</th><th class="n">Satılmış malın maya dəyəri</th><th class="n">Sona qalıq</th></tr></thead>
+  $('#page').innerHTML = `${mhTab('', il)}<div class="tbl-wrap"><table class="t" data-flt="0"><thead><tr><th>Ay</th><th class="n">Əvvələ qalıq</th><th class="n">Alış (mal qaimələri)</th><th class="n">Satış (ƏDV-siz)</th><th class="n">Satılmış malın maya dəyəri</th><th class="n">Sona qalıq</th></tr></thead>
     <tbody>${R.map(r => `<tr><td class="nw">${ayAdi(r.ay)}</td><td class="n">${fmt(r.evvel, 2)}</td><td class="n">${fmt(r.alis, 2)}</td><td class="n">${fmt(r.satis, 2)}</td><td class="n">${fmt(r.maya, 2)}</td><td class="n"><b class="${r.son < -0.005 ? 'neg' : ''}">${fmt(r.son, 2)}</b></td></tr>`).join('')}</tbody>
     <tfoot><tr><td>${il}</td><td class="n">${fmt(num(evvel), 2)}</td><td class="n">${fmt(T('alis'), 2)}</td><td class="n">${fmt(T('satis'), 2)}</td><td class="n">${fmt(T('maya'), 2)}</td><td class="n">${fmt(R.length ? R[R.length - 1].son : 0, 2)}</td></tr></tfoot></table></div>
-    ${R.some(r => r.son < -0.005) ? '<div class="banner b-red-bg" style="margin-top:12px">Bəzi aylarda qalıq mənfidir — satılmış malın maya dəyəri alışdan çoxdur. İlin əvvəlinə qalığı və ya rentabelliyi yoxlayın.</div>' : ''}
+    ${R.some(r => r.son < -0.005) ? `<div class="banner b-red-bg" style="margin-top:12px">Bəzi aylarda qalıq mənfidir — satılmış malın maya dəyəri alışdan çoxdur. ${usul ? 'Mal hərəkəti sənədlərini yoxlayın.' : 'İlin əvvəlinə qalığı və ya rentabelliyi yoxlayın.'}</div>` : ''}
+    ${MQ.mh && Math.abs(MQ.mh.alis - T('alis')) > 0.5 ? `<div class="banner b-amber-bg" style="margin-top:12px">Mal hərəkəti sənədlərində mədaxil ${fmt(MQ.mh.alis, 2)} ₼, mal qaimələrində isə ${fmt(T('alis'), 2)} ₼-dir. Fərq ${fmt(Math.abs(MQ.mh.alis - T('alis')), 2)} ₼ — qaimələrin malları tam gətirilməyib.</div>` : ''}
+    ${MQ.mh && MQ.mh.az ? `<div class="banner b-amber-bg" style="margin-top:12px">${MQ.mh.az} mal üzrə məxaric qalıqdan çoxdur — həmin hissə son alış qiyməti ilə hesablanıb (Mallar üzrə bölməsində "çatışmır" işarəsi).</div>` : ''}
     `;
+  mhTabBagla(il);
+}
+/* ---------- Mal hərəkəti: mallar üzrə maya dəyəri (FIFO / orta çəkili) ----------
+   Sənədlər ayarlarda saxlanır (mh:<id>): { t, nov: 'qaliq' | 'giris' | 'cixis', sened, voen, kontragent, menbe, s: [{ ad, kod, olcu, m (miqdar), d (dəyər, ƏDV-siz) }] }.
+   Üsul Ayarlarda: maya_usul = '' (rentabellik / il sonu qalığı) | 'fifo' | 'orta'. Üsul seçiləndə satılmış malın maya dəyəri (Dt 701 — Kt 205) mallar üzrə hesablanır. */
+const MHDB = {
+  hamisi: async () => (await all(() => sb.from('ayarlar').select('acar,deyer').like('acar', 'mh:%').order('acar'))).map(x => { try { return { ...JSON.parse(x.deyer), id: x.acar.slice(3) }; } catch (_) { return null; } }).filter(Boolean),
+  yaz: async (id, row) => { const v = { ...row }; delete v.id; const k = 'mh:' + id, d = JSON.stringify(v); const u = await q(sb.from('ayarlar').update({ deyer: d }).eq('acar', k).select('acar')); if (!u.length) await q(sb.from('ayarlar').insert({ acar: k, deyer: d })); S.cache.ayar = null; },
+  sil: async ids => { for (const h of hisse(ids.map(i => 'mh:' + i), 200)) await q(sb.from('ayarlar').delete().in('acar', h)); S.cache.ayar = null; } };
+const MAYA_USUL = [['', 'Rentabellik və il sonu qalığı'], ['fifo', 'FIFO'], ['orta', 'Orta çəkili']];
+const MH_NOV = { qaliq: 'İlkin qalıq', giris: 'Mədaxil', cixis: 'Məxaric' };
+const malAcar = ad => azLow(String(ad || '')).replace(/["'«»“”]/g, '').replace(/\s+/g, ' ').trim();
+// bütün hərəkətlər tarix sırası ilə (eyni gündə əvvəl qalıq və mədaxil); hər mal üçün hərəkət tarixçəsi və hər çıxışın maya dəyəri
+function mhHesab(D, usul) {
+  const E = [], NS = { qaliq: 0, giris: 1, cixis: 2 };
+  D.forEach(d => (d.s || []).forEach(s => { const m = num(s.m), k = malAcar(s.ad); if (!(m > 0) || !k) return; E.push({ t: d.t, n: d.nov, k, ad: s.ad, o: s.olcu || '', m, d: num(s.d), sid: d.id }); }));
+  E.sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : NS[a.n] - NS[b.n]);
+  const M = new Map();
+  E.forEach(e => { let x = M.get(e.k); if (!x) M.set(e.k, x = { k: e.k, ad: e.ad, o: e.o, lay: [], q: 0, v: 0, son: 0, h: [] });
+    if (!x.o && e.o) x.o = e.o;
+    if (e.n !== 'cixis') { x.q += e.m; x.v = r2(x.v + e.d); if (e.m) x.son = e.d / e.m; if (usul === 'fifo') x.lay.push([e.m, e.m ? e.d / e.m : 0]); x.h.push({ t: e.t, n: e.n, m: e.m, d: r2(e.d) }); return; }
+    let c = 0, qal = e.m;
+    if (usul === 'fifo') { while (qal > 1e-9 && x.lay.length) { const L = x.lay[0], a = Math.min(L[0], qal); c += a * L[1]; L[0] -= a; qal -= a; if (L[0] <= 1e-9) x.lay.shift(); } }
+    else if (x.q > 1e-9) { const a = Math.min(qal, x.q); c = a * x.v / x.q; qal -= a; }
+    const az = qal > 1e-9 ? qal : 0; if (az) c += az * x.son;   // qalıq çatmır: çatmayan hissə son alış qiyməti ilə
+    c = r2(c); x.q -= e.m; x.v = usul === 'fifo' ? r2(x.lay.reduce((t, L) => t + L[0] * L[1], 0) - (x.q < -1e-9 ? -x.q * x.son : 0)) : r2(x.v - c);
+    if (Math.abs(x.q) < 1e-9) { x.q = 0; if (usul !== 'fifo') x.v = 0; }
+    x.h.push({ t: e.t, n: 'cixis', m: e.m, d: c, az }); });
+  return M;
+}
+// dövr üzrə mallar: əvvələ qalıq, mədaxil, məxaric (maya dəyəri), sona qalıq
+function mhDovr(M, a, b) {
+  return [...M.values()].map(x => { const o = { k: x.k, ad: x.ad, o: x.o, q0: 0, v0: 0, qg: 0, vg: 0, qc: 0, vc: 0, az: 0 };
+    x.h.forEach(h => { if (h.t > b) return; const ev = h.t < a || (h.n === 'qaliq' && h.t <= a), s = h.n === 'cixis' ? -1 : 1;
+      if (ev) { o.q0 += s * h.m; o.v0 += s * h.d; } else if (h.n === 'cixis') { o.qc += h.m; o.vc += h.d; o.az += h.az || 0; } else { o.qg += h.m; o.vg += h.d; } });
+    ['v0', 'vg', 'vc'].forEach(k => { o[k] = r2(o[k]); }); o.q1 = o.q0 + o.qg - o.qc; o.v1 = r2(o.v0 + o.vg - o.vc); return o; })
+    .filter(o => Math.abs(o.q0) > 1e-9 || o.qg || o.qc || Math.abs(o.v0) > 0.004).sort((p, q_) => p.ad.localeCompare(q_.ad, 'az'));
+}
+// il üzrə: hər ayın satılmış malın maya dəyəri, ilin əvvəlinə və sonuna qalıq (mühasibat yazılışları və Mal ehtiyatları üçün)
+async function mhIl(il, usul) {
+  const C = mhIl.C || (mhIl.C = {}), dv = await dvAl(), ck = `${dv}|${usul}`;
+  if (C.k !== ck) { C.k = ck; C.p = MHDB.hamisi().then(D => ({ D, M: mhHesab(D, usul) })); }
+  const { D, M } = await C.p; if (!D.length) return null;
+  const a = `${il}-01-01`, b = `${il}-12-31`, ay = new Map(), R = mhDovr(M, a, b);
+  M.forEach(x => x.h.forEach(h => { if (h.n === 'cixis' && h.t >= a && h.t <= b) { const k = h.t.slice(0, 7); ay.set(k, r2((ay.get(k) || 0) + h.d)); } }));
+  const T = k => r2(R.reduce((t, o) => t + o[k], 0));
+  return { ay, evvel: T('v0'), alis: T('vg'), maya: T('vc'), son: T('v1'), az: R.filter(o => o.az > 1e-9).length };
+}
+const mhMiq = v => fmt(v, Math.abs(v - Math.round(v)) > 1e-9 ? 3 : 0);
+function mhTab(a, il) { return `<div class="seg no-print" style="display:inline-flex;margin:0 0 14px">${[['', 'Aylar üzrə'], ['mal', 'Mallar üzrə'], ['sened', 'Hərəkət sənədləri']].map(([k, t]) => `<button data-mht="${k}" class="${k === a ? 'on' : ''}">${t}</button>`).join('')}</div>`; }
+function mhTabBagla(il) { $$('[data-mht]').forEach(b => b.onclick = () => { location.hash = `#/anbarm?il=${il}${b.dataset.mht ? '&t=' + b.dataset.mht : ''}`; }); }
+async function mhUsulSec(A, sel) {
+  sel.onchange = async () => { const v = sel.value;
+    if (v && !(await MHDB.hamisi()).length && !await tesdiq('Mal hərəkəti sənədləri hələ yoxdur. Sənədlər daxil edilənə qədər satılmış malın maya dəyəri əvvəlki qaydada hesablanacaq. Davam edilsin?')) { sel.value = A.maya_usul || ''; return; }
+    try { await ayarYaz(A, 'maya_usul', v); S.cache = {}; toast('Maya dəyəri üsulu dəyişdi'); route(); } catch (er) { fail(er); } };
+}
+async function pageMalHereket(params, A, il) {
+  const w = canWrite(), usul = A.maya_usul || '', u2 = usul || 'orta';
+  const a = /^\d{4}-\d{2}-\d{2}$/.test(params.get('a') || '') ? params.get('a') : `${il}-01-01`, b = /^\d{4}-\d{2}-\d{2}$/.test(params.get('b') || '') ? params.get('b') : `${il}-12-31`;
+  shell('anbarm', 'Mal ehtiyatları', `${fd(a)} – ${fd(b)}`, `${dovrHtml(a, b)}<select class="in" id="mhusul" style="width:auto" ${w ? '' : 'disabled'}>${MAYA_USUL.map(([k, t]) => `<option value="${k}" ${k === usul ? 'selected' : ''}>${t}</option>`).join('')}</select>`);
+  dovrBagla($('.topbar'), (x, y) => { location.hash = `#/anbarm?il=${il}&t=mal&a=${x}&b=${y}`; }); mhUsulSec(A, $('#mhusul'));
+  const R = mhDovr(mhHesab(await MHDB.hamisi(), u2), a, b), T = k => R.reduce((t, o) => t + o[k], 0);
+  const n2 = v => fmt(v, 2);
+  $('#page').innerHTML = `${mhTab('mal', il)}${R.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>Mal</th><th>Ölçü</th><th class="n">Əvvələ qalıq</th><th class="n">Məbləğ</th><th class="n">Mədaxil</th><th class="n">Məbləğ</th><th class="n">Məxaric</th><th class="n">Maya dəyəri</th><th class="n">Sona qalıq</th><th class="n">Məbləğ</th></tr></thead>
+    <tbody>${R.map(o => `<tr><td>${esc(o.ad)}${o.az > 1e-9 ? ` <span class="badge b-red" title="Məxaric qalıqdan çoxdur: ${mhMiq(o.az)}">çatışmır</span>` : ''}</td><td>${esc(o.o)}</td><td class="n">${mhMiq(o.q0)}</td><td class="n">${n2(o.v0)}</td><td class="n">${mhMiq(o.qg)}</td><td class="n">${n2(o.vg)}</td><td class="n">${mhMiq(o.qc)}</td><td class="n">${n2(o.vc)}</td><td class="n"><b class="${o.q1 < -1e-9 ? 'neg' : ''}">${mhMiq(o.q1)}</b></td><td class="n">${n2(o.v1)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="3">${R.length} mal</td><td class="n">${n2(T('v0'))}</td><td></td><td class="n">${n2(T('vg'))}</td><td></td><td class="n">${n2(T('vc'))}</td><td></td><td class="n">${n2(T('v1'))}</td></tr></tfoot></table></div>`
+    : `<div class="card empty">Bu dövrdə mal hərəkəti yoxdur</div>`}`;
+  mhTabBagla(il);
+}
+async function pageMalSened(params, A, il) {
+  const w = canWrite(), a = /^\d{4}-\d{2}-\d{2}$/.test(params.get('a') || '') ? params.get('a') : `${il}-01-01`, b = /^\d{4}-\d{2}-\d{2}$/.test(params.get('b') || '') ? params.get('b') : `${il}-12-31`;
+  shell('anbarm', 'Mal ehtiyatları', `${fd(a)} – ${fd(b)}`, `${dovrHtml(a, b)}${w ? `<button class="btn" id="mhvg">${ico('down')}Vergidən gətir</button><button class="btn" id="mhimp">Import</button><button class="btn primary" id="mhyeni">${ico('plus')}Yeni sənəd</button>` : ''}`);
+  dovrBagla($('.topbar'), (x, y) => { location.hash = `#/anbarm?il=${il}&t=sened&a=${x}&b=${y}`; });
+  const L = (await MHDB.hamisi()).filter(d => d.t >= a && d.t <= b).sort((p, q_) => p.t < q_.t ? 1 : p.t > q_.t ? -1 : 0);
+  const cem = d => r2((d.s || []).reduce((t, s) => t + num(s.d), 0));
+  $('#page').innerHTML = `${mhTab('sened', il)}${L.length ? `<div class="tbl-wrap"><table class="t" id="mhst"><thead><tr><th>Tarix</th><th>Növ</th><th>Sənəd</th><th>Kontragent</th><th class="n">Mal sayı</th><th class="n">Məbləğ</th></tr></thead>
+    <tbody>${L.map(d => `<tr data-mh="${esc(d.id)}" style="cursor:pointer"><td class="nw">${fd(d.t)}</td><td>${MH_NOV[d.nov] || d.nov}</td><td>${esc(d.sened || '')}</td><td>${esc(qisaAd(d.kontragent || ''))}</td><td class="n">${(d.s || []).length}</td><td class="n">${d.nov === 'cixis' ? '' : fmt(cem(d), 2)}</td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="card empty">Bu dövrdə sənəd yoxdur</div>`}`;
+  mhTabBagla(il);
+  $$('#mhst tbody tr').forEach(tr => tr.onclick = () => mhForm(L.find(d => d.id === tr.dataset.mh)));
+  if (w && L.length) topluSec($('#mhst'), 'mh', ids => MHDB.sil(ids), 'sənəd');
+  if (!w) return;
+  $('#mhyeni').onclick = () => mhForm(null);
+  $('#mhimp').onclick = () => mhImport();
+  $('#mhvg').onclick = () => mhVergiden();
+}
+// sənəd forması: növ, tarix, sənəd, mallar (ad, ölçü, miqdar, məbləğ)
+function mhForm(x) {
+  const w = canWrite(), S_ = x ? (x.s || []).map(s => ({ ...s })) : [{ ad: '', olcu: 'ədəd', m: '', d: '' }];
+  const m = modal(x ? `${MH_NOV[x.nov] || ''} · ${fd(x.t)}` : 'Yeni mal hərəkəti sənədi', `<form id="mhf"><div class="row3"><div class="field"><label class="f">Növ</label><select class="in" name="nov">${Object.entries(MH_NOV).map(([k, t]) => `<option value="${k}" ${x && x.nov === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${x ? x.t : today()}" required></div><div class="field"><label class="f">Sənəd</label><input class="in" name="sened" value="${esc(x ? x.sened || '' : '')}"></div></div>
+    <div class="field"><label class="f">Kontragent</label><input class="in" name="kontragent" value="${esc(x ? x.kontragent || '' : '')}"></div>
+    <div class="tbl-wrap" style="max-height:360px"><table class="t" data-flt="0"><thead><tr><th>Mal</th><th>Ölçü</th><th class="n">Miqdar</th><th class="n" id="mhdb">Məbləğ</th><th></th></tr></thead><tbody id="mhsb"></tbody></table></div>
+    ${w ? '<button type="button" class="btn sm" id="mhys" style="margin-top:8px">+ Sətir</button>' : ''}</form>`,
+    `${x && w ? '<button class="btn danger" id="mhsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="mhok">Yadda saxla</button>' : ''}`, true);
+  const f = $('#mhf', m), tb = $('#mhsb', m);
+  const ciz = () => { const cx = f.nov.value === 'cixis'; $('#mhdb', m).style.visibility = cx ? 'hidden' : '';
+    tb.innerHTML = S_.map((s, i) => `<tr data-i="${i}"><td><input class="in sm" data-k="ad" value="${esc(s.ad || '')}" style="min-width:220px"></td><td><input class="in sm" data-k="olcu" value="${esc(s.olcu || '')}" style="width:70px"></td>
+      <td class="n"><input class="in sm n" data-k="m" value="${s.m === '' ? '' : esc(String(s.m))}" style="width:90px" inputmode="decimal"></td><td class="n"><input class="in sm n" data-k="d" value="${s.d === '' || cx ? '' : esc(String(s.d))}" style="width:110px;${cx ? 'visibility:hidden' : ''}" inputmode="decimal"></td>
+      <td>${w ? `<button type="button" class="btn sm" data-x="${i}">×</button>` : ''}</td></tr>`).join('');
+    $$('input', tb).forEach(inp => { inp.disabled = !w; inp.oninput = () => { S_[+inp.closest('tr').dataset.i][inp.dataset.k] = inp.value; }; });
+    $$('[data-x]', tb).forEach(bt => bt.onclick = () => { S_.splice(+bt.dataset.x, 1); if (!S_.length) S_.push({ ad: '', olcu: 'ədəd', m: '', d: '' }); ciz(); }); };
+  ciz(); f.nov.onchange = ciz; if (!w) $$('input,select', f).forEach(e => e.disabled = true);
+  if (!w) return;
+  $('#mhys', m).onclick = () => { S_.push({ ad: '', olcu: 'ədəd', m: '', d: '' }); ciz(); };
+  if ($('#mhsil', m)) $('#mhsil', m).onclick = async () => { if (!await tesdiq('Sənəd silinsin?')) return; try { await MHDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
+  $('#mhok', m).onclick = async () => { if (!f.reportValidity()) return; const cx = f.nov.value === 'cixis';
+    const s = S_.filter(z => String(z.ad || '').trim()).map(z => ({ ad: String(z.ad).trim(), olcu: String(z.olcu || '').trim(), m: num(String(z.m).replace(',', '.')), ...(cx ? {} : { d: r2(num(String(z.d).replace(',', '.'))) }) }));
+    if (!s.length) return toast('Mal yazın'); const p = s.findIndex(z => !(z.m > 0)); if (p >= 0) return toast(`${sir(p + 1)} sətirdə miqdar düzgün deyil`);
+    try { await MHDB.yaz(x ? x.id : 'm' + Date.now().toString(36), { t: f.t.value, nov: f.nov.value, sened: f.sened.value.trim(), kontragent: f.kontragent.value.trim(), menbe: x ? x.menbe || 'el' : 'el', voen: x ? x.voen || '' : '', s });
+      closeModal(); toast('Yadda saxlanıldı'); refresh(); } catch (er) { fail(er); } };
+}
+// Excel: mal, ölçü, miqdar, qiymət / məbləğ (qaimə Excel-i və ya sadə cədvəl) — bir sənəd kimi
+async function mhImport() {
+  const fl = await excelSec('.xls,.xlsx,.csv'); if (!fl) return;
+  let L; try { L = (excelSetirleri(await excelOxu(fl)) || {}).setirler || []; } catch (er) { return fail(er); }
+  L = L.filter(s => String(s.ad || '').trim() && num(String(s.miqdar).replace(',', '.')) > 0); if (!L.length) return toast('Faylda mal sətri tapılmadı', 5000);
+  const s = L.map(z => { const mq = num(String(z.miqdar).replace(',', '.')); return { ad: String(z.ad).trim(), olcu: z.olcu || '', m: mq, d: r2(mq * num(String(z.qiymet || 0).replace(',', '.'))) }; });
+  const m = modal('Import: mal hərəkəti', `<form id="mhif"><div class="row3"><div class="field"><label class="f">Növ</label><select class="in" name="nov">${Object.entries(MH_NOV).map(([k, t]) => `<option value="${k}" ${k === 'giris' ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${today()}" required></div><div class="field"><label class="f">Sənəd</label><input class="in" name="sened" value="${esc(fl.name.replace(/\.[^.]+$/, ''))}"></div></div>
+    <div class="muted">${s.length} mal · ${fmt(s.reduce((t, z) => t + z.d, 0), 2)} ₼</div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="mhiok">Yadda saxla</button>`);
+  const f = $('#mhif', m);
+  $('#mhiok', m).onclick = async () => { if (!f.reportValidity()) return; const cx = f.nov.value === 'cixis';
+    try { await MHDB.yaz('i' + Date.now().toString(36), { t: f.t.value, nov: f.nov.value, sened: f.sened.value.trim(), menbe: 'import', s: cx ? s.map(({ d, ...z }) => (void d, z)) : s }); closeModal(); toast(`${s.length} mal yazıldı`); refresh(); } catch (er) { fail(er); } };
+}
+// e-taxes: dövrdəki gələn və göndərilən qaimələrin mal sətirləri (FACTS Köməkçi) — hər qaimə bir sənəd (mh:e<id>), təkrar gətiriləndə yenilənir
+async function mhVergiden() {
+  const A = await ayarlar(), voen = String(A.firma_voen || '').replace(/\D/g, ''), asanlar = await vkAsanlar();
+  if (!voen) return toast('Ayarlarda şirkətin VÖEN-i yazılmayıb', 5000);
+  const il = today().slice(0, 4);
+  const m = modal('Mal hərəkəti: vergidəki qaimələrdən', `<form id="mvf"><div class="row2"><div class="field"><label class="f">Başlanğıc</label><input class="in" type="date" name="a" value="${il}-01-01" required></div>
+      <div class="field"><label class="f">Son</label><input class="in" type="date" name="b" value="${today()}" required></div></div>
+    <div class="field"><label class="f">Asan İmza</label><select class="in" name="asan">${asanlar.map(x => `<option value="${esc(x.id)}">${esc(x.ad || 'Asan İmza')} · nömrə ••• ${esc(String(x.tel).replace(/\D/g, '').slice(-4))}</option>`).join('')}<option value="">— köməkçidə açıq sessiya ilə —</option></select></div>
+    <div id="mvh"></div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="mvok">Gətir</button>`);
+  const f = $('#mvf', m), h = $('#mvh', m); let tid = null;
+  const izle = async () => { if (!document.body.contains(m) || !tid) return;
+    const t = await q(sb.from('vergi_tapsiriqlar').select('id,status,mesaj,kod,netice').eq('id', tid).maybeSingle()).catch(() => null); if (!t) return setTimeout(izle, 3000);
+    if (t.status === 'bitdi') { closeModal(); return mhVergiIdxal(t); }
+    const [sa, sk] = VK_STATUS[t.status] || [t.status, 'b-gray'];
+    h.innerHTML = `<div class="banner" style="display:block"><span class="badge ${sk}">${sa}</span> ${esc(t.mesaj || (t.status === 'gozleyir' ? 'Köməkçi gözlənilir…' : ''))}${t.status === 'asan' && t.kod ? `<div class="vk-kod">Telefondakı kod: <b>${esc(t.kod)}</b></div>` : ''}</div>`;
+    if (['xeta', 'legv'].includes(t.status)) { tid = null; $('#mvok', m).disabled = false; return; } setTimeout(izle, 2500); };
+  $('#mvok', m).onclick = async () => { if (tid || !f.reportValidity()) return; if (f.a.value > f.b.value) return toast('Tarix aralığı düzgün deyil');
+    const x = asanlar.find(z => z.id === f.asan.value); $('#mvok', m).disabled = true;
+    try { const r = await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen, nov: 'qaime_mallari', parametr: { a: f.a.value, b: f.b.value, istiqamet: ['gelen', 'gonderilen'], setirler: true, ...(x ? { tel: x.tel, uid: x.uid } : {}) } }).select('id').single());
+      tid = r.id; izle(); } catch (er) { $('#mvok', m).disabled = false; fail(er); } };
+}
+async function mhVergiIdxal(t) {
+  const QS = (t.netice || {}).qaimeler; if (!QS) return toast('Bu nəticədə qaimə sətirləri yoxdur — FACTS Köməkçini yeniləyin', 6000);
+  const qm = await all(() => sb.from('qaimeler').select('seriya,nomre,qaytarma,status').order('id')).catch(() => []);
+  const QY = new Map(qm.map(x => [`${x.seriya || ''}${x.nomre || ''}`, x]));
+  let l = 0; const Y = [];
+  for (const z of QS) { const x = QY.get(z.sn), legv = (x && LEGV_RE.test(x.status || '')) || /CANCEL/i.test(z.tip || ''); if (legv) { l++; continue; }
+    const qay = (x && x.qaytarma) || /RETURN|QAYTAR/i.test(z.tip || ''), gir = z.i === 'gelen' ? !qay : qay;
+    const s = (z.s || []).filter(s_ => num(s_.m) > 0 && !xidSetirMi(s_.ad)).map(s_ => ({ ad: String(s_.ad).trim(), kod: s_.kod || '', olcu: s_.olcu || '', m: num(s_.m), ...(gir ? { d: r2(num(s_.m) * num(s_.q)) } : {}) }));
+    if (!s.length) continue;
+    Y.push({ acar: 'mh:e' + z.e, deyer: JSON.stringify({ t: z.t, nov: gir ? 'giris' : 'cixis', sened: z.sn || '', voen: z.v || '', kontragent: z.k || '', menbe: 'vergi', s }) }); }
+  try { for (const h of hisse(Y, 200)) { await q(sb.from('ayarlar').delete().in('acar', h.map(y => y.acar))); await q(sb.from('ayarlar').insert(h)); } } catch (er) { return fail(er); }
+  S.cache.ayar = null; const n = Y.length;
+  await q(sb.from('vergi_tapsiriqlar').update({ idxal: true }).eq('id', t.id)).catch(() => {});
+  toast(`${n} qaimənin malları mal hərəkətinə yazıldı${l ? `, ${l} ləğv edilmiş qaimə buraxıldı` : ''}`, 6000); refresh();
 }
 /* ---------- Mühasibat uçotu: hesablar planı, avtomatik müxabirləşmələr, dövriyyə-saldo, balans, mənfəət və zərər ----------
    Yazılışlar ayrıca saxlanmır — proqramdakı sənədlərdən (qaimələr, ödənişlər, bank, əmək haqqı, gömrük, aylıq satış,
