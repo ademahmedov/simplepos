@@ -9091,10 +9091,18 @@ async function koCap(x) {
   w.document.close();
 }
 // nağd hesablaşma limiti ("Nağdsız hesablaşmalar haqqında" Qanun): təqvim ayı ərzində ƏDV ödəyicisi üçün 30 000 ₼, digərləri üçün 15 000 ₼-dən artıq hesablaşmalar nağdsız aparılmalıdır
-const nagdLimit = A => A.edv_payer === 'Bəli' || (!A.edv_payer && !sadeMi(A) && /ƏDV/.test(A.vergi_rejimi || '')) ? 30000 : 15000;
-async function nagdAylar(L, A) { const lim = nagdLimit(A), M = new Map();
+// "Nağdsız hesablaşmalar haqqında" Qanun, 3.3 (01.01.2025-dən): ƏDV ödəyicisi üçün təqvim ayı ərzində hesablaşmaların həddi əvvəlki ayın dövriyyəsinin (ƏDV daxil) 2%-i,
+// lakin 30 000 ₼-dan az və 50 000 ₼-dan çox olmamaqla; digər vergi ödəyiciləri üçün 15 000 ₼
+const nagdEdvMi = A => A.edv_payer === 'Bəli' || (!A.edv_payer && !sadeMi(A) && /ƏDV/.test(A.vergi_rejimi || ''));
+async function nagdAylar(L, A) { const M = new Map();
   L.filter(x => x.nov === 'mexaric' && koKont(x.hesab) && x.voen).forEach(x => { const k = String(x.t).slice(0, 7); M.set(k, r2((M.get(k) || 0) + num(x.m))); });
-  return [...M.entries()].filter(([, v]) => v > lim).map(([k, v]) => ({ ay: k, m: v, lim })); }
+  if (!M.size) return [];
+  const edv = nagdEdvMi(A), D = new Map();
+  if (edv) { const ayl = [...M.keys()].map(k => ayArt(k, -1)), a = ayl.reduce((p_, q_) => p_ < q_ ? p_ : q_) + '-01', b = ayinSonu(ayl.reduce((p_, q_) => p_ > q_ ? p_ : q_) + '-01');
+    const qm = await all(() => sb.from('qaimeler').select('tarix,esas,edv,edvsiz,qaytarma,status').eq('istiqamet', 'geden').eq('ilkin', false).gte('tarix', a).lte('tarix', b).order('id')).catch(() => []);
+    qm.filter(x => !LEGV_RE.test(x.status || '')).forEach(x => { const k = String(x.tarix).slice(0, 7); D.set(k, r2((D.get(k) || 0) + (x.qaytarma ? -1 : 1) * (num(x.esas) + num(x.edv) + num(x.edvsiz)))); }); }
+  const lim = k => { if (!edv) return 15000; const p_ = ayArt(k, -1), d = r2((D.get(p_) || 0) + num(A['mdss_gelir_' + p_]) + num(A['satis_azad_' + p_])); return Math.min(50000, Math.max(30000, r2(d * 0.02))); };
+  return [...M.entries()].map(([k, v]) => ({ ay: k, m: v, lim: lim(k) })).filter(z => z.m > z.lim); }
 async function nagdLimitYoxla(v) {
   const A = await ayarlar(), L = await KODB.hamisi(), X = (await nagdAylar(L, A)).find(z => z.ay === String(v.t).slice(0, 7));
   if (X) toast(`${ayAdi(X.ay + '-01')} ayında vergi ödəyicilərinə nağd ödənişlər ${fmt(X.m, 2)} ₼ oldu — aylıq ${fmt(X.lim, 0)} ₼ həddini keçir`, 8000);
@@ -9102,7 +9110,10 @@ async function nagdLimitYoxla(v) {
 /* ---------- Əmək haqqı: əlavə ödənişlər (məzuniyyət, xəstəlik vərəqəsi, işdən çıxma kompensasiyası) ----------
    Ayarlarda (eo:<id>): { emekdas_id, nov, a, b (dövr), gun, faiz, ay (hesablama ayı YYYY-MM), m }.
    Orta əmək haqqı (ƏM 177): son 12 ayın hesablanmış əmək haqqı / 12 / 30,4 — bir təqvim günü üçün.
-   Məzuniyyət və xəstəlik günləri ayın iş günlərindən çıxılır; xəstəlik müavinəti gəlir vergisi və sosial sığortaya cəlb edilmir. */
+   Məzuniyyət və xəstəlik günləri ayın iş günlərindən çıxılır.
+   Xəstəlik müavinəti gəlir vergisinə cəlb olunur (VM 102.1-dəki azadolmaya daxil deyil), sosial sığorta haqqı hesablanmır ("Sosial sığorta haqqında" Qanun, 15).
+   İstifadə olunmamış məzuniyyətə görə kompensasiya vergiyə və sosial sığortaya ayrıca, ayın əmək haqqına əlavə edilmədən cəlb olunur.
+   İşdən azad olunma müavinəti: ləğv və ya ştat ixtisarı ilə əlaqədar olduqda vergidən və sosial sığortadan azaddır, digər hallarda əmək haqqı kimi. */
 const EO_NOV = { mezuniyyet: 'Məzuniyyət', xestelik: 'Xəstəlik vərəqəsi', kompensasiya: 'İstifadə olunmamış məzuniyyətə görə kompensasiya', azad: 'İşdən azad olunma müavinəti' };
 const EODB = jDB('eo');
 function eoHamisi() { const A = S.cache.ayar || {}; if (eoHamisi.A === A) return eoHamisi.L; eoHamisi.A = A;
@@ -9111,12 +9122,14 @@ function eoXaric(id, a, b) {
   return eoHamisi().filter(x => x.emekdas_id === id && ['mezuniyyet', 'xestelik'].includes(x.nov) && x.a && x.b && x.a <= b && x.b >= a)
     .reduce((t, x) => t + isGunleri(x.a > a ? x.a : a, x.b < b ? x.b : b), 0);
 }
-function eoAy(id, ay) { const k = String(ay).slice(0, 7), R = { v: 0, z: 0 };
-  eoHamisi().filter(x => x.emekdas_id === id && x.ay === k).forEach(x => { if (x.nov === 'xestelik') R.z = r2(R.z + num(x.m)); else R.v = r2(R.v + num(x.m)); });
+// v — əmək haqqına əlavə (məzuniyyət, işdən azad olunma müavinəti), z — xəstəlik (yalnız gəlir vergisi), k — kompensasiya (ayrıca), s — vergisiz
+function eoAy(id, ay) { const k = String(ay).slice(0, 7), R = { v: 0, z: 0, k: 0, s: 0 };
+  eoHamisi().filter(x => x.emekdas_id === id && x.ay === k).forEach(x => { const m = num(x.m), f = x.nov === 'xestelik' ? 'z' : x.nov === 'kompensasiya' ? 'k' : x.nov === 'azad' && x.lx ? 's' : 'v'; R[f] = r2(R[f] + m); });
   return R; }
 function emekSetir(x, ay, sT, bT, il) {
-  const G = emekGun(x, ay, sT, bT), E = eoAy(x.id, ay), R = emekHesabla(r2(G.maas + E.v), il, x.esas_is);
-  return { emekdas_id: x.id, ay, hesablanan: r2(G.maas + E.v + E.z), gelir_vergisi: R.gv, dsmf_isci: R.dsmf_i, issizlik_isci: R.iss_i, tibbi_isci: R.tib_i, dsmf_isveren: R.dsmf_v, issizlik_isveren: R.iss_v, tibbi_isveren: R.tib_v };
+  const G = emekGun(x, ay, sT, bT), E = eoAy(x.id, ay), b0 = r2(G.maas + E.v), R = emekHesabla(b0, il, x.esas_is), gv = E.z ? emekHesabla(r2(b0 + E.z), il, x.esas_is).gv : R.gv;
+  const K = E.k ? emekHesabla(E.k, il, x.esas_is) : null, ks = f => r2(R[f] + (K ? K[f] : 0));
+  return { emekdas_id: x.id, ay, hesablanan: r2(b0 + E.z + E.k + E.s), gelir_vergisi: r2(gv + (K ? K.gv : 0)), dsmf_isci: ks('dsmf_i'), issizlik_isci: ks('iss_i'), tibbi_isci: ks('tib_i'), dsmf_isveren: ks('dsmf_v'), issizlik_isveren: ks('iss_v'), tibbi_isveren: ks('tib_v') };
 }
 async function eoOrta(x, bas) {
   const L = [], f0 = ayBasi(bas);
@@ -9145,6 +9158,7 @@ function eoForm(x, isci) {
     <div class="row3"><div class="field"><label class="f" id="eogl">Gün</label><input class="in" name="gun" value="${x ? esc(String(x.gun || '')) : ''}" inputmode="decimal"></div>
       <div class="field" id="eofz"><label class="f">Faiz</label><input class="in" name="faiz" value="${x ? esc(String(x.faiz || 100)) : '100'}" inputmode="decimal"></div>
       <div class="field"><label class="f">Hesablama ayı</label><input class="in" type="month" name="ay" value="${x ? x.ay : today().slice(0, 7)}" required></div></div>
+    <label id="eolxl" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" name="lx" ${x && x.lx ? 'checked' : ''}> Müəssisənin ləğvi və ya ştat ixtisarı ilə əlaqədar</label>
     <div class="row2"><div class="field"><label class="f">Orta gündəlik əmək haqqı</label><input class="in" name="orta" value="${x ? esc(String(x.orta || '')) : ''}" inputmode="decimal"></div>
       <div class="field"><label class="f">Məbləğ, ₼</label><input class="in" name="m" value="${x ? esc(String(x.m)) : ''}" required inputmode="decimal"></div></div></form>`,
     `${x && w ? '<button class="btn danger" id="eosil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="eook">Yadda saxla</button>' : ''}`);
@@ -9152,7 +9166,7 @@ function eoForm(x, isci) {
   const hesabla = () => { const nv = f.nov.value, o = n_(f.orta.value), g = n_(f.gun.value), fz = n_(f.faiz.value) || 100;
     if (o > 0 && g > 0) f.m.value = String(r2(nv === 'azad' ? o * 30.4 * g : o * g * (nv === 'xestelik' ? fz / 100 : 1))); };
   const gor = () => { const nv = f.nov.value, dv = ['mezuniyyet', 'xestelik'].includes(nv);
-    $('#eodv', m).style.display = dv ? '' : 'none'; $('#eofz', m).style.display = nv === 'xestelik' ? '' : 'none'; $('#eogl', m).textContent = nv === 'azad' ? 'Ay sayı' : dv ? 'Təqvim günü' : 'Gün'; };
+    $('#eodv', m).style.display = dv ? '' : 'none'; $('#eofz', m).style.display = nv === 'xestelik' ? '' : 'none'; $('#eolxl', m).style.display = nv === 'azad' ? 'flex' : 'none'; $('#eogl', m).textContent = nv === 'azad' ? 'Ay sayı' : dv ? 'Təqvim günü' : 'Gün'; };
   const orta = async () => { const z = isci.find(e => e.id === +f.e.value); if (!z) return; f.orta.value = String(await eoOrta(z, f.a.value || (f.ay.value ? f.ay.value + '-01' : today()))); hesabla(); };
   const gunH = () => { if (f.a.value && f.b.value && f.b.value >= f.a.value) { f.gun.value = String(Math.round((new Date(f.b.value) - new Date(f.a.value)) / 864e5) + 1); if (!x) f.ay.value = f.a.value.slice(0, 7); } hesabla(); };
   gor(); if (!x) orta();
@@ -9162,7 +9176,7 @@ function eoForm(x, isci) {
   if ($('#eosil', m)) $('#eosil', m).onclick = async () => { if (await bagliDovr(x.ay + '-01') || !await tesdiq('Əlavə ödəniş silinsin?')) return; try { await EODB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
   $('#eook', m).onclick = async () => { if (!f.reportValidity()) return; const nv = f.nov.value, dv = ['mezuniyyet', 'xestelik'].includes(nv), mb = r2(n_(f.m.value));
     if (dv && (!f.a.value || !f.b.value || f.b.value < f.a.value)) return toast('Dövrü yazın'); if (!(mb > 0)) return toast('Məbləği yazın'); if (await bagliDovr(f.ay.value + '-01', x && x.ay + '-01')) return;
-    const v = { emekdas_id: +f.e.value, nov: nv, ...(dv ? { a: f.a.value, b: f.b.value } : {}), gun: n_(f.gun.value) || '', ...(nv === 'xestelik' ? { faiz: n_(f.faiz.value) || 100 } : {}), ay: f.ay.value, orta: r2(n_(f.orta.value)), m: mb };
+    const v = { emekdas_id: +f.e.value, nov: nv, ...(dv ? { a: f.a.value, b: f.b.value } : {}), gun: n_(f.gun.value) || '', ...(nv === 'xestelik' ? { faiz: n_(f.faiz.value) || 100 } : {}), ...(nv === 'azad' && f.lx.checked ? { lx: 1 } : {}), ay: f.ay.value, orta: r2(n_(f.orta.value)), m: mb };
     try { await EODB.yaz(x ? x.id : 'o' + Date.now().toString(36), v); closeModal();
       const var_ = await q(sb.from('emek_haqqi').select('id').eq('ay', v.ay + '-01').limit(1)).catch(() => []);
       toast(var_.length ? `Yadda saxlanıldı. ${ayAdi(v.ay + '-01')} ayının əmək haqqını yenidən hesablayın` : 'Yadda saxlanıldı', 6000); refresh(); } catch (er) { fail(er); } };
