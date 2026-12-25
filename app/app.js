@@ -563,7 +563,7 @@ const FX_ART = `<svg class="fx-art" viewBox="0 0 560 420" fill="none" aria-hidde
     <rect x="38" y="62" width="40" height="34" rx="6" fill="#eaf5ff"/><path d="M45 62 V52 a13 13 0 0 1 26 0 V62" stroke="#eaf5ff" stroke-width="6" fill="none"/><circle cx="58" cy="77" r="5" fill="#2a76e6"/><rect x="56" y="78" width="4" height="10" rx="2" fill="#2a76e6"/></g>
 </svg>`;
 function fxIkon(k) {
-  const P = { qalxan: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>', bina: '<rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h5v12h-5M8 7h3M8 11h3M8 15h3"/>',
+  const P = { telefon: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', monitor: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>', qalxan: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>', bina: '<rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h5v12h-5M8 7h3M8 11h3M8 15h3"/>',
     cihaz: '<rect x="2" y="4" width="15" height="11" rx="1.5"/><path d="M6 19h7M9.5 15v4"/><rect x="17" y="9" width="5" height="11" rx="1"/>', qaime: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
     vergi: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3"/>', bank: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/>',
     maas: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 7h5M18.5 4.5v5"/>', satis: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/>',
@@ -573,6 +573,7 @@ function fxIkon(k) {
     saat: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', jurnal: '<path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>', istifadeci: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M17 11l1.5 1.5L21 10"/>' }[k] || '';
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P}</svg>`;
 }
+const APP_ENDIR = 'https://github.com/ademahmedov/simplepos/releases/download/android/';
 function fxSehife(o) {
   const sis = S.sistem || {}, gun = sis.sinaq_gun || 14, il = new Date().getFullYear();
   const tel = sis.elaqe_telefon, wa = (sis.elaqe_whatsapp || '').replace(/\D/g, ''), em = sis.elaqe_email;
@@ -601,7 +602,7 @@ function fxSehife(o) {
     em && `<a class="fx-ela-i" href="mailto:${esc(em)}">${fxIkon('poct')}<div><small>E-poçt</small><b>${esc(em)}</b></div></a>`].filter(Boolean).join('');
   return `<div class="fx">
   <header class="fx-nav"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div>
-    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}<a class="fx-nav-gir" href="../tanitim/qiymetler.html" style="text-decoration:none;color:#c5d6f0">Qiymətlər</a></nav>
+    <nav>${[['fx-ad', 'Platforma'], ['fx-imk', 'İmkanlar'], ['fx-kim', 'Kimlər üçün'], ['fx-teh', 'Təhlükəsizlik'], ['fx-yuk', 'Yüklə'], ['fx-ela', 'Əlaqə']].map(([k, t]) => `<button type="button" data-fxk="${k}">${t}</button>`).join('')}<a class="fx-nav-gir" href="../tanitim/qiymetler.html" style="text-decoration:none;color:#c5d6f0">Qiymətlər</a></nav>
     <div class="fx-nav-d"><button type="button" class="fx-nav-gir" data-fxk="lf">Daxil ol</button><button type="button" class="btn primary sm" data-rj="qeyd">Qeydiyyat</button></div></header>
   <section class="fx-hero">${FX_ART}
     <div class="fx-sol"><h1>Bütün biznesiniz,<br><span>bir platformada</span></h1>
@@ -621,6 +622,8 @@ function fxSehife(o) {
     <div class="fx-cta"><div><b>Sınaq müddəti ${esc(String(gun))} gün pulsuzdur</b><span><a href="../tanitim/qiymetler.html" style="color:inherit">Paketlər və qiymətlər</a></span></div><button type="button" class="btn primary" data-rj="qeyd">Pulsuz başlayın</button></div></section>
   <section class="fx-bolme fx-acr" id="fx-teh"><div class="fx-bas"><small>Təhlükəsizlik</small><h2>Məlumatlarınız etibarlı qorunur</h2><p>Maliyyə məlumatları həssasdır — sistem bunu nəzərə alınaraq qurulub.</p></div>
     <div class="fx-imk-g fx-teh-g">${TEH.map(([i, b, t]) => `<div class="fx-imk-k"><span class="fx-ik">${fxIkon(i)}</span><b>${b}</b><p>${t}</p></div>`).join('')}</div></section>
+  ${quraşdırılıb() ? '' : `<section class="fx-bolme fx-acr" id="fx-yuk"><div class="fx-bas"><small>Yüklə</small><h2>Proqramı yükləyin</h2></div>
+    <div class="fx-ela"><a class="fx-ela-i" href="${APP_ENDIR}FACTS.apk">${fxIkon('telefon')}<div><small>Yüklə</small><b>Android</b></div></a><span class="fx-ela-i">${fxIkon('telefon')}<div><small>Yüklə</small><b>iPhone</b></div></span><a class="fx-ela-i" href="${APP_ENDIR}FACTS-Setup.exe">${fxIkon('monitor')}<div><small>Yüklə</small><b>Windows</b></div></a></div></section>`}
   <section class="fx-bolme" id="fx-ela"><div class="fx-bas"><small>Əlaqə</small><h2>Bizimlə əlaqə</h2><p>Sualınız, təklifiniz və ya təqdimat istəyiniz varsa, bizə yazın — qısa müddətdə cavab veririk.</p></div>
     ${ela ? `<div class="fx-ela">${ela}</div>` : '<p class="muted" style="text-align:center">Əlaqə məlumatları tezliklə əlavə olunacaq.</p>'}</section>
   <footer class="fx-alt"><div class="fx-brend">${LOGO}<span>${esc(BREND_AD)}</span></div><p>Finance · Accounting · Commerce · Taxes · Sales</p>
@@ -6684,8 +6687,8 @@ async function proqramQur() {
   if (window.QURASDIR) { const e = window.QURASDIR; window.QURASDIR = null; e.prompt(); const r = await e.userChoice.catch(() => ({})); if (r.outcome === 'accepted') toast(ad + ' quraşdırıldı — ikonu iş masasında / ekranda tapın', 5000); return; }
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
   const addim = ios ? `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Safari</b>-də açın (Chrome-da yox).</li><li>Aşağıdakı <b>Paylaş</b> düyməsinə basın (kvadrat və yuxarı ox ⬆️).</li><li>Siyahıdan <b>“Ana ekrana əlavə et”</b> (Add to Home Screen) seçin.</li><li><b>Əlavə et</b>ə basın — ekranda ${ad} ikonu çıxacaq.</li></ol>`
-    : android ? `<p><a class="btn primary" href="https://github.com/ademahmedov/simplepos/releases/download/android/FACTS.apk">${ico('down')}Android tətbiqini endir (APK)</a></p><p class="muted" style="margin:0">Faylı açın, telefon soruşsa bu mənbədən quraşdırmaya icazə verin. Və ya:</p><ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Chrome</b>-da açın.</li><li>Yuxarı sağdakı <b>⋮</b> menyusuna basın.</li><li><b>“Proqramı quraşdır”</b> və ya <b>“Ana ekrana əlavə et”</b> seçin.</li></ol>`
-    : `<ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Google Chrome</b> və ya <b>Microsoft Edge</b>-də açın.</li><li>Ünvan sətrinin sağındakı <b>quraşdırma ikonuna</b> (⊕ və ya monitor) basın — yoxdursa, <b>⋮ → Yayımla, saxla və paylaş → Səhifəni proqram kimi quraşdır</b>.</li><li>${ad} ayrıca pəncərədə açılacaq, iş masasında və Başlat menyusunda ikonu olacaq.</li></ol>`;
+    : android ? `<p><a class="btn primary" href="${APP_ENDIR}FACTS.apk">${ico('down')}Android tətbiqini endir (APK)</a></p><p class="muted" style="margin:0">Faylı açın, telefon soruşsa bu mənbədən quraşdırmaya icazə verin. Və ya:</p><ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Chrome</b>-da açın.</li><li>Yuxarı sağdakı <b>⋮</b> menyusuna basın.</li><li><b>“Proqramı quraşdır”</b> və ya <b>“Ana ekrana əlavə et”</b> seçin.</li></ol>`
+    : `<p><a class="btn primary" href="${APP_ENDIR}FACTS-Setup.exe">${ico('down')}Windows tətbiqini endir</a></p><p class="muted" style="margin:0">Və ya:</p><ol style="padding-left:20px;line-height:1.8"><li>Saytı <b>Google Chrome</b> və ya <b>Microsoft Edge</b>-də açın.</li><li>Ünvan sətrinin sağındakı <b>quraşdırma ikonuna</b> (⊕ və ya monitor) basın — yoxdursa, <b>⋮ → Yayımla, saxla və paylaş → Səhifəni proqram kimi quraşdır</b>.</li><li>${ad} ayrıca pəncərədə açılacaq, iş masasında və Başlat menyusunda ikonu olacaq.</li></ol>`;
   modal(`${ad} — proqram kimi quraşdırın`, `<p style="margin-top:0">Quraşdırandan sonra ${ad} ayrıca ikonla, öz pəncərəsində açılır. Yeniləmələr özü gəlir — yenidən yükləmək lazım deyil.</p>${addim}`, '<button class="btn primary" data-close>Aydındır</button>');
 }
 /* ---------- Kontragentlər ---------- */

@@ -1,0 +1,29 @@
+{
+  "name": "facts-desktop",
+  "productName": "FACTS",
+  "version": "1.0.0",
+  "description": "FACTS — maliyyə, uçot, vergi və satış platforması",
+  "author": "FACTS",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "dist": "electron-builder --win nsis --publish never" },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "az.facts.desktop",
+    "productName": "FACTS",
+    "files": ["main.js", "package.json"],
+    "directories": { "buildResources": "build", "output": "dist" },
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FACTS",
+      "artifactName": "FACTS-Setup.exe"
+    }
+  }
+}
