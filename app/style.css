@@ -2018,3 +2018,5 @@ html[data-tema] body:has(.shell) .topbar .tools .seg{min-width:0;flex-shrink:1}
 .lg-user b,.lg-user small{white-space:nowrap}
 @media screen and (max-width:1180px){.lg-user>div{display:none}}
 .pos-inp{min-width:0}
+/* internetsiz nişanı kompüterdə yuxarı ortada: istifadəçi menyusunun üstünə düşmür */
+@media screen and (min-width:761px){#off-nisan{right:auto!important;left:50%;transform:translateX(-50%)}}

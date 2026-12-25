@@ -4098,7 +4098,7 @@ async function baglaForm(x) {
   const m = modal(`Bağla — ${fmt(x.qal, 2)} ₼ · ${fd(x.tarix)}`, `<div class="muted" style="margin-bottom:8px">${esc(x.kontragent || '')} ${esc(x.voen || '')} · ${esc(x.teyinat || '')}</div>
     ${C.length ? `<div class="tbl-wrap" style="max-height:55vh;overflow:auto"><table class="t"><thead><tr><th></th><th>Qaimə</th><th>Tarix</th><th>Kontragent</th><th>VÖEN</th><th class="n">Qalıq</th><th class="n">Bağlanacaq</th></tr></thead><tbody>
     ${C.map(z => `<tr><td><input type="checkbox" data-q="${z.id}"></td><td>${esc((z.seriya || '') + (z.nomre || ''))}</td><td>${fd(z.tarix)}</td><td>${esc(qisaAd(z.kontragent || ''))}</td><td>${esc(z.voen || '')}</td><td class="n">${fmt(num(z.qaliq), 2)}</td><td class="n"><span data-m="${z.id}"></span></td></tr>`).join('')}</tbody></table></div>` : '<div class="empty muted">Uyğun qaimə tapılmadı</div>'}`,
-    `<button class="btn" data-close>Bağla</button><button class="btn primary" id="bgok">Yadda saxla</button>`, true);
+    `<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="bgok">Yadda saxla</button>`, true);
   const pay = () => { let r = x.qal; const P = []; $$('[data-q]', m).forEach(c => { const z = C.find(t => t.id === +c.dataset.q), sp = $(`[data-m="${z.id}"]`, m); if (c.checked && r > 0.004) { const v = r2(Math.min(r, num(z.qaliq))); r = r2(r - v); P.push({ z, v }); sp.textContent = fmt(v, 2); } else sp.textContent = ''; }); return P; };
   $$('[data-q]', m).forEach(c => c.onchange = pay);
   $('#bgok', m).onclick = async () => { const P = pay(); if (!P.length) return toast('Qaimə seçin');
@@ -7246,7 +7246,7 @@ function kontragentForm(x, e, sonra) {
     <div class="kk-bas">Digər</div>
     <div class="row2">${fl('Müqavilə (nömrə, tarix)', inp('mq', e.muqavile))}${fl('Ödəniş müddəti, gün', inp('og', e.odenis_gun, 'type="number" min="0" step="1"'))}</div>
     ${fl('Qeyd', inp('q', x && x.qeyd))}</form>`,
-    `${x && w ? '<button class="btn danger" id="sil">Sil</button>' : ''}${x ? `<button class="btn" id="kkrk" style="margin-right:auto">Rekvizitləri kopyala</button>` : '<span style="margin-right:auto"></span>'}${x ? `<button class="btn" id="kkuz">${ico('doc')}Üzləşmə aktı</button>` : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="ok">Yadda saxla</button>' : ''}`, true);
+    `${x && w ? '<button class="btn danger" id="sil">Sil</button>' : ''}${x ? `<button class="btn" id="kkrk" style="margin-right:auto">Rekvizitləri kopyala</button>` : '<span style="margin-right:auto"></span>'}${x ? `<button class="btn" id="kkuz">${ico('doc')}Üzləşmə aktı</button>` : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="ok">Yadda saxla</button>' : ''}`, true);
   const f = $('#kf', m);
   if (w) bankBagla(f, { iban: '[name=h]', ad: '[name=b]', kod: '[name=bk]', voen: '[name=bv]', swift: '[name=sw]', mh: '[name=mh]' });
   const ext = () => { const o = { ...e, tip: f.tip ? f.tip.value : e.tip, direktor: f.dir.value.trim(), elaqe: f.es.value.trim(), huquqi_unvan: f.hu.value.trim(), email: f.em.value.trim(), valyuta: f.val.value, bank_kod: f.bk.value.trim(), bank: f.b.value.trim(), bank_voen: f.bv.value.trim(),
@@ -8965,7 +8965,7 @@ async function vtProfilModal(sonra) {
     
     <label style="display:flex;gap:8px;align-items:center;margin:12px 0 6px"><input type="checkbox" id="vtem" ${A.vt_emlak === '1' ? 'checked' : ''}> Əmlak vergisi ödəyicisidir</label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="vtto" ${A.vt_torpaq === '1' ? 'checked' : ''}> Torpaq vergisi ödəyicisidir</label>`,
-    '<a class="btn" href="#/ayarlar" style="margin-right:auto">Ayarlar</a><button class="btn" data-close>Bağla</button><button class="btn primary" id="vtpok">Yadda saxla</button>');
+    '<a class="btn" href="#/ayarlar" style="margin-right:auto">Ayarlar</a><button class="btn" data-close>Ləğv et</button><button class="btn primary" id="vtpok">Yadda saxla</button>');
   $('#vtpok', m).onclick = async () => { try { await ayarYaz(A, 'vt_emlak', $('#vtem', m).checked ? '1' : ''); await ayarYaz(A, 'vt_torpaq', $('#vtto', m).checked ? '1' : ''); S.cache.ayar = null; closeModal(); toast('Yadda saxlanıldı'); sonra && sonra(); } catch (e) { fail(e); } };
 }
 /* ---------- Əsas vəsaitlər və qeyri-maddi aktivlər (vergi uçotu, VM 114) ----------
@@ -9037,7 +9037,7 @@ function esasvForm(v) {
     <div class="row3"><div class="field"><label class="f">Çıxma tarixi (satış, silinmə)</label><input class="in" type="date" name="cixis" value="${esc(x.cixis || '')}"></div>
       <div class="field"><label class="f">Satış məbləği (ƏDV-siz), ₼</label><input class="in" type="number" step="0.01" min="0" name="satis" value="${esc(x.satis || '')}"></div>
       <div class="field"><label class="f">Qeyd</label><input class="in" name="qeyd" value="${esc(x.qeyd || '')}"></div></div></form>`,
-    `${v && w ? '<button class="btn danger" id="evsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="evok">Yadda saxla</button>' : ''}`);
+    `${v && w ? '<button class="btn danger" id="evsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="evok">Yadda saxla</button>' : ''}`);
   const f = $('#evf', m), qmam = () => { const k = f.qrup.value === 'qmam'; f.norma.style.display = k ? 'none' : ''; f.muddet.style.display = k ? '' : 'none'; $('#evnl', m).textContent = k ? 'İstifadə müddəti, il' : 'Norma, % (boş — maksimal)'; };
   f.qrup.onchange = qmam; qmam();
   if ($('#evok', m)) $('#evok', m).onclick = async () => { if (!f.reportValidity()) return;
@@ -9163,7 +9163,7 @@ function mhForm(x) {
     <div class="field"><label class="f">Kontragent</label><input class="in" name="kontragent" value="${esc(x ? x.kontragent || '' : '')}"></div>
     <div class="tbl-wrap" style="max-height:360px"><table class="t" data-flt="0"><thead><tr><th>Mal</th><th>Ölçü</th><th class="n">Miqdar</th><th class="n" id="mhdb">Məbləğ</th><th></th></tr></thead><tbody id="mhsb"></tbody></table></div>
     ${w ? '<button type="button" class="btn sm" id="mhys" style="margin-top:8px">+ Sətir</button>' : ''}</form>`,
-    `${x && w ? '<button class="btn danger" id="mhsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="mhok">Yadda saxla</button>' : ''}`, true);
+    `${x && w ? '<button class="btn danger" id="mhsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="mhok">Yadda saxla</button>' : ''}`, true);
   const f = $('#mhf', m), tb = $('#mhsb', m);
   const ciz = () => { const cx = f.nov.value === 'cixis'; $('#mhdb', m).style.visibility = cx ? 'hidden' : '';
     tb.innerHTML = S_.map((s, i) => `<tr data-i="${i}"><td><input class="in sm" data-k="ad" value="${esc(s.ad || '')}" style="min-width:220px"></td><td><input class="in sm" data-k="olcu" value="${esc(s.olcu || '')}" style="width:70px"></td>
@@ -9190,7 +9190,7 @@ async function mhImport() {
   const s = L.map(z => { const mq = num(String(z.miqdar).replace(',', '.')); return { ad: String(z.ad).trim(), olcu: z.olcu || '', m: mq, d: r2(mq * num(String(z.qiymet || 0).replace(',', '.'))) }; });
   const m = modal('Import: mal hərəkəti', `<form id="mhif"><div class="row3"><div class="field"><label class="f">Növ</label><select class="in" name="nov">${Object.entries(MH_NOV).map(([k, t]) => `<option value="${k}" ${k === 'giris' ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${today()}" required></div><div class="field"><label class="f">Sənəd</label><input class="in" name="sened" value="${esc(fl.name.replace(/\.[^.]+$/, ''))}"></div></div>
-    <div class="muted">${s.length} mal · ${fmt(s.reduce((t, z) => t + z.d, 0), 2)} ₼</div></form>`, `<button class="btn" data-close>Bağla</button><button class="btn primary" id="mhiok">Yadda saxla</button>`);
+    <div class="muted">${s.length} mal · ${fmt(s.reduce((t, z) => t + z.d, 0), 2)} ₼</div></form>`, `<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="mhiok">Yadda saxla</button>`);
   const f = $('#mhif', m);
   $('#mhiok', m).onclick = async () => { if (!f.reportValidity() || await bagliDovr(f.t.value)) return; const cx = f.nov.value === 'cixis';
     try { await MHDB.yaz('i' + Date.now().toString(36), { t: f.t.value, nov: f.nov.value, sened: f.sened.value.trim(), menbe: 'import', s: cx ? s.map(({ d, ...z }) => (void d, z)) : s }); closeModal(); toast(`${s.length} mal yazıldı`); refresh(); } catch (er) { fail(er); } };
@@ -9291,7 +9291,7 @@ async function koForm(x, nov) {
     <div class="field"><label class="f">${nov === 'medaxil' ? 'Kimdən qəbul edilib' : 'Kimə verilib'}</label><input class="in" name="sexs" value="${esc(x ? x.sexs || '' : '')}" list="kokl" required><datalist id="kokl">${KN.map(k => `<option value="${esc(k.ad)}">`).join('')}</datalist></div>
     <div class="field" id="kovf"><label class="f">VÖEN</label><input class="in" name="voen" value="${esc(x ? x.voen || '' : '')}" maxlength="10" inputmode="numeric"></div>
     <div class="field"><label class="f">Əsas</label><input class="in" name="esas" value="${esc(x ? x.esas || '' : '')}"></div></form>`,
-    `${x && w ? '<button class="btn danger" id="kosil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="kook">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="kosil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="kook">Yadda saxla</button>' : ''}`);
   if (x) senedElave(m, 'ko:' + x.id);
   const f = $('#kof', m), vf = () => { $('#kovf', m).style.display = koKont(f.hesab.value) ? '' : 'none'; }; vf(); f.hesab.onchange = vf;
   f.sexs.onchange = () => { const k = KN.find(z => z.ad === f.sexs.value); if (k && !f.voen.value) f.voen.value = k.voen || ''; };
@@ -9390,7 +9390,7 @@ function eoForm(x, isci) {
     <label id="eolxl" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" name="lx" ${x && x.lx ? 'checked' : ''}> Müəssisənin ləğvi və ya ştat ixtisarı ilə əlaqədar</label>
     <div class="row2"><div class="field"><label class="f">Orta gündəlik əmək haqqı</label><input class="in" name="orta" value="${x ? esc(String(x.orta || '')) : ''}" inputmode="decimal"></div>
       <div class="field"><label class="f">Məbləğ, ₼</label><input class="in" name="m" value="${x ? esc(String(x.m)) : ''}" required inputmode="decimal"></div></div></form>`,
-    `${x && w ? '<button class="btn danger" id="eosil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="eook">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="eosil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="eook">Yadda saxla</button>' : ''}`);
   const f = $('#eof', m), n_ = v => num(String(v).replace(/\s/g, '').replace(',', '.'));
   const hesabla = () => { const nv = f.nov.value, o = n_(f.orta.value), g = n_(f.gun.value), fz = n_(f.faiz.value) || 100;
     if (o > 0 && g > 0) f.m.value = String(r2(nv === 'azad' ? o * 30.4 * g : o * g * (nv === 'xestelik' ? fz / 100 : 1))); };
@@ -9457,7 +9457,7 @@ async function ahForm(x) {
     <div id="ahez"></div>
     <div class="tbl-wrap" style="max-height:340px"><table class="t" data-flt="0"><thead><tr><th>Tarix</th><th>Sənəd</th><th>Məzmun</th><th>Hesab</th><th class="n">Məbləğ</th><th class="n">O cümlədən ƏDV</th><th></th></tr></thead><tbody id="ahsb"></tbody></table></div>
     ${w ? '<button type="button" class="btn sm" id="ahys" style="margin-top:8px">+ Sənəd</button>' : ''}</form>`,
-    `${x && w ? '<button class="btn danger" id="ahsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="ahok">Yadda saxla</button>' : ''}`, true);
+    `${x && w ? '<button class="btn danger" id="ahsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="ahok">Yadda saxla</button>' : ''}`, true);
   if (x) senedElave(m, 'ah:' + x.id);
   const f = $('#ahf', m), tb = $('#ahsb', m), n_ = v => num(String(v).replace(/\s/g, '').replace(',', '.'));
   const ezG = () => { const g = n_(f.egun.value), no = n_(f.enorma.value), fa = n_(f.efakt.value), art = r2(g * (fa - no));
@@ -9527,7 +9527,7 @@ function gxForm(x) {
       <div class="field"><label class="f">Məbləğ (ƏDV-siz), ₼</label><input class="in" name="m" value="${x ? esc(String(x.m)) : ''}" required inputmode="decimal"></div></div>
     <div class="row3"><div class="field"><label class="f">İlk ay</label><input class="in" type="month" name="a" value="${x ? x.a : today().slice(0, 7)}" required></div><div class="field"><label class="f">Ay sayı</label><input class="in" name="n" value="${x ? x.n : '12'}" required inputmode="numeric"></div>
       <div class="field"><label class="f">Xərc hesabı</label><select class="in" name="hesab">${GX_HESAB.map(([k, t]) => `<option value="${k}" ${x && x.hesab === k ? 'selected' : ''}>${k} — ${t}</option>`).join('')}</select></div></div></form>`,
-    `${x && w ? '<button class="btn danger" id="gxsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="gxok">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="gxsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="gxok">Yadda saxla</button>' : ''}`);
   if (x) senedElave(m, 'gx:' + x.id);
   const f = $('#gxf', m); if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
   if ($('#gxsil', m)) $('#gxsil', m).onclick = async () => { if (await bagliDovr(x.t, x.a + '-01') || !await tesdiq('Silinsin?')) return; try { await GXDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
@@ -9567,7 +9567,7 @@ function sbForm(x, o) {
   const m = modal(x ? SB_NOV[x.nov] : `Şübhəli borc: ${esc(qisaAd(o.ad))}`, `<form id="sbf"><div class="row2"><div class="field"><label class="f">Əməliyyat</label><select class="in" name="nov">${Object.entries(SB_NOV).map(([k, t]) => `<option value="${k}" ${nov0 === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${x ? x.t : today()}" required></div></div>
     <div class="field"><label class="f">Məbləğ, ₼</label><input class="in" name="m" value="${x ? esc(String(x.m)) : String(Math.max(0, r2(def.ehtiyat || 0)))}" required inputmode="decimal"></div></form>`,
-    `${x && w ? '<button class="btn danger" id="sbsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="sbok">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="sbsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="sbok">Yadda saxla</button>' : ''}`);
   const f = $('#sbf', m); if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
   if (!x) f.nov.onchange = () => { f.m.value = String(Math.max(0, r2(def[f.nov.value] || 0))); };
   if ($('#sbsil', m)) $('#sbsil', m).onclick = async () => { if (await bagliDovr(x.t) || !await tesdiq('Silinsin?')) return; try { await SBDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
@@ -9638,7 +9638,7 @@ function tpForm(x) {
     <div id="tpq"><div class="row2"><div class="field"><label class="f">Yer</label><select class="in" name="yer">${TP_YER.map(([k, t]) => `<option value="${k}" ${o.yer === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label class="f">Sahə, m²</label><input class="in" name="sahe" value="${esc(String(o.sahe || ''))}" inputmode="decimal"></div></div></div>
     <div id="tpk" class="row2"><div class="field"><label class="f">Sahə, hektar</label><input class="in" name="ha" value="${esc(String(o.ha || ''))}" inputmode="decimal"></div><div class="field"><label class="f">Şərti bal</label><input class="in" name="bal" value="${esc(String(o.bal || ''))}" inputmode="decimal"></div></div>
     <div class="row2"><div class="field"><label class="f">Mülkiyyətə keçib</label><input class="in" type="date" name="a" value="${esc(o.a || '')}"></div><div class="field"><label class="f">Mülkiyyətdən çıxıb</label><input class="in" type="date" name="b" value="${esc(o.b || '')}"></div></div></form>`,
-    `${x && w ? '<button class="btn danger" id="tpsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="tpok">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="tpsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="tpok">Yadda saxla</button>' : ''}`);
   const f = $('#tpf', m), gor = () => { const kt = f.tey.value === 'kt'; $('#tpq', m).style.display = kt ? 'none' : ''; $('#tpk', m).style.display = kt ? '' : 'none'; }; gor(); f.tey.onchange = gor;
   if (!w) { $$('input,select', f).forEach(e => e.disabled = true); return; }
   if ($('#tpsil', m)) $('#tpsil', m).onclick = async () => { if (!await tesdiq('Torpaq sahəsi silinsin? Satılıbsa, "Mülkiyyətdən çıxıb" tarixini yazın.')) return; try { await TPDB.sil([x.id]); closeModal(); toast('Silindi'); refresh(); } catch (er) { fail(er); } };
@@ -9957,7 +9957,7 @@ async function ivForm(x, nov, L) {
     : `<div class="tbl-wrap" style="max-height:46vh;box-shadow:none"><table class="t"><thead><tr><th>Əsas vəsait</th><th class="n">Qalıq dəyəri</th><th>Faktiki var</th></tr></thead><tbody>${EV.map((e, i) => `<tr><td>${esc(e.ad)}</td><td class="n">${fmt(num(e.qd), 2)}</td><td><input type="checkbox" data-ev="${i}" ${e.var ? 'checked' : ''} ${ro ? 'disabled' : ''}></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Əsas vəsait yoxdur</td></tr>'}</tbody></table></div>`;
   const m = modal(x ? `İnventarizasiya aktı № ${esc(x.no)} · ${fd(x.t)}` : `İnventarizasiya aktı — ${IV_NOV[nov]}`, `<form id="ivf"><div class="row3"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${t0}" ${x ? 'disabled' : 'required'}></div>
     <div class="field"><label class="f">Əmr / sənəd</label><input class="in" name="sened" value="${esc(x ? x.sened || '' : '')}" ${ro ? 'disabled' : ''}></div><div class="field"><label class="f">Maddi məsul şəxs</label><input class="in" name="cavabdeh" value="${esc(x ? x.cavabdeh || '' : '')}" ${ro ? 'disabled' : ''}></div></div>${cedvel}</form>`,
-    `${x && w ? '<button class="btn danger" id="ivsil" style="margin-right:auto">Sil</button>' : ''}${x ? '<button class="btn" id="ivcap">' + ico('print') + 'Çap</button>' : ''}<button class="btn" data-close>Bağla</button>${!ro ? '<button class="btn primary" id="ivok">Yadda saxla</button>' : ''}`, nov !== 'kassa');
+    `${x && w ? '<button class="btn danger" id="ivsil" style="margin-right:auto">Sil</button>' : ''}${x ? '<button class="btn" id="ivcap">' + ico('print') + 'Çap</button>' : ''}<button class="btn" data-close>Ləğv et</button>${!ro ? '<button class="btn primary" id="ivok">Yadda saxla</button>' : ''}`, nov !== 'kassa');
   if (x) senedElave(m, 'iv:' + x.id);
   const f = $('#ivf', m);
   if (nov === 'mal') $$('[data-fq]', m).forEach(i => i.oninput = () => { const s = S_[+i.dataset.fq]; s.fq = num(i.value.replace(',', '.')); $(`[data-fr="${i.dataset.fq}"]`, m).textContent = fmt(r2((num(s.fq) - num(s.uq)) * num(s.vm)), 2); });
@@ -10031,7 +10031,7 @@ function krForm(x) {
     <div class="field"><label class="f">Son tarix</label><input class="in" type="date" name="son" value="${x ? x.son || '' : ''}" style="width:auto"></div>
     <div style="display:flex;align-items:center;gap:8px;margin:6px 0"><b style="flex:1">Ödəniş qrafiki</b>${w ? '<button type="button" class="btn sm" id="krimp">Import</button>' : ''}</div>
     <textarea class="in" id="krtx" rows="4" style="display:none;width:100%;font-family:monospace" placeholder="Tarix	Əsas borc	Faiz"></textarea><div id="krq" class="tbl-wrap" style="max-height:30vh;box-shadow:none">${qHtml()}</div></form>`,
-    `${x && w ? '<button class="btn danger" id="krsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="krok">Yadda saxla</button>' : ''}`, true);
+    `${x && w ? '<button class="btn danger" id="krsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="krok">Yadda saxla</button>' : ''}`, true);
   if (x) senedElave(m, 'kr:' + x.id);
   const f = $('#krf', m); if (!w) { $$('input,select,textarea', f).forEach(e => e.disabled = true); return; }
   // qrafik bankın cədvəlindən köçürülür: hər sətir — tarix, əsas borc, faiz (Excel-dən yapışdırmaq olar)
@@ -10066,7 +10066,7 @@ async function pageMezenne() {
     <tbody>${R.map(x => `<tr data-mk="${x.id}" style="cursor:pointer"><td class="nw">${fd(x.id)}</td>${V.map(v => `<td class="n">${num(x[v]) ? fmt(num(x[v]), 4) : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="card empty">Məzənnə daxil edilməyib</div>';
   const form = x => { const m = modal(x ? fd(x.id) : 'Məzənnə', `<form id="mkf"><div class="field"><label class="f">Tarix</label><input class="in" type="date" name="t" value="${x ? x.id : ayinSonu(today().slice(0, 8) + '01')}" ${x ? 'disabled' : 'required'} style="width:auto"></div>
       <div class="row3">${V.map(v => `<div class="field"><label class="f">1 ${v}, ₼</label><input class="in" name="${v}" value="${x && x[v] ? esc(String(x[v])) : ''}" inputmode="decimal" ${w ? '' : 'disabled'}></div>`).join('')}</div></form>`,
-    `${x && w ? '<button class="btn danger" id="mksil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="mkok">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="mksil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="mkok">Yadda saxla</button>' : ''}`);
     if (!w) return; const f = $('#mkf', m);
     if ($('#mksil', m)) $('#mksil', m).onclick = async () => { if (await bagliDovr(x.id) || !await tesdiq('Silinsin?')) return; try { await MKDB.sil([x.id]); closeModal(); refresh(); } catch (er) { fail(er); } };
     $('#mkok', m).onclick = async () => { if (!f.reportValidity()) return; const t = x ? x.id : f.t.value; if (await bagliDovr(t)) return; const o = {};
@@ -10701,7 +10701,7 @@ async function pageMuhuc(params) {
     const altForm = (ana, kod) => { const yeni = !kod; if (yeni) { let n = 1; while (hpVar(`${ana}.${n}`)) n++; kod = `${ana}.${n}`; }
       const m = modal(yeni ? 'Yeni yarımhesab' : 'Yarımhesab', `<form id="haf"><div class="field"><label class="f">Ana hesab</label><input class="in" value="${esc(ana + ' — ' + HP[ana])}" disabled></div>
         <div class="row2"><div class="field"><label class="f">Kod</label><input class="in" name="k" value="${esc(kod)}" ${yeni ? '' : 'disabled'} required></div><div class="field"><label class="f">Adı</label><input class="in" name="a" value="${esc(HP_IST[kod] || '')}" required placeholder="məs. Kapital Bank — AZN hesabı"></div></div></form>`,
-        `${!yeni ? '<button class="btn danger" id="hasil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button><button class="btn primary" id="haok">Yadda saxla</button>`);
+        `${!yeni ? '<button class="btn danger" id="hasil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="haok">Yadda saxla</button>`);
       const f = $('#haf', m), yaz = async J => { await ayarYaz(A, 'hp_alt', JSON.stringify(J)); hpYukle(A.hp_alt); S.cache.ayar = null; closeModal(); route(); };
       $('#haok', m).onclick = async () => { if (!f.reportValidity()) return; const k = f.k.value.trim();
         if (yeni && (!new RegExp('^' + ana + '\\.\\d{1,3}$').test(k))) return toast(`Kod ${ana}.1, ${ana}.2 … şəklində olmalıdır`);
@@ -10752,7 +10752,7 @@ function mxForm(x, ilk) {
     <div class="field"><label class="f">Kontragent</label><input class="in" name="kv" list="mxkdl" autocomplete="off" value="${esc(o.v ? (o.vad ? o.vad + ' · ' : '') + o.v : '')}" placeholder="VÖEN və ya ad (211, 531, 538 hesabları üçün)"><datalist id="mxkdl"></datalist></div>
     <div class="field"><label class="f">Məzmun</label><input class="in" name="mz" value="${esc(o.mz || '')}" placeholder="məs. Nizamnamə kapitalı formalaşdırılıb"></div></form>
     ${hpDlHtml()}<p class="muted" style="font-size:12.5px">Hesabı kodu və ya adı ilə axtarın. Nümunələr: nizamnamə kapitalı — Dt 223 Kt 301; mənfəət vergisi — Dt 901 Kt 521; proqramdan əvvəlki bank krediti — Dt 343 Kt 501.</p>`,
-    `${x && w ? '<button class="btn danger" id="mxsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button>${w ? '<button class="btn primary" id="mxok">Yadda saxla</button>' : ''}`);
+    `${x && w ? '<button class="btn danger" id="mxsil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button>${w ? '<button class="btn primary" id="mxok">Yadda saxla</button>' : ''}`);
   if (x && x.id != null) senedElave(m, 'mx:' + x.id);
   const f = $('#mxf', m), KL = new Map();
   Promise.all([all(() => sb.from('kontragentler').select('voen,ad').order('id')).catch(() => []), all(() => sb.from('qaimeler').select('voen,kontragent').order('id')).catch(() => [])]).then(([k_, q__]) => {
@@ -11958,7 +11958,7 @@ function sifarisForm(r) {
     <div class="field"><label class="f">Sifariş edilən mal</label><input class="in" name="mal" value="${esc(r ? r.mal || '' : '')}" required></div>
     <div class="field"><label class="f">Açıqlama</label><input class="in" name="a" value="${esc(r ? r.aciqlama || '' : '')}" placeholder="ölçü, rəng, təhvil tarixi…"></div>
     <div class="field"><label class="f">Vəziyyət</label><select class="in" name="s">${SIF_STATUS.map(s => `<option ${(r ? r.status : 'Gözləyir') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></form>`,
-    `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}${r && r.status !== 'Təhvil verildi' ? '<button class="btn green" id="sat">Satışa çevir</button>' : ''}<button class="btn" data-close>Bağla</button><button class="btn primary" id="ok">Yadda saxla</button>`);
+    `${r ? '<button class="btn danger" id="sil" style="margin-right:auto">Sil</button>' : ''}${r && r.status !== 'Təhvil verildi' ? '<button class="btn green" id="sat">Satışa çevir</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="ok">Yadda saxla</button>`);
   const f = $('#pf2', m);
   const row = () => ({ musteri: f.ad.value.trim(), unvan: f.un.value.trim() || null, telefon: f.tel.value.trim() || null, tarix: f.t.value,
     qiymet: f.q.value === '' ? null : num(f.q.value), mal: f.mal.value.trim(), aciqlama: f.a.value.trim() || null, status: f.s.value });
@@ -12476,7 +12476,7 @@ async function asanSehife(box) {
         <div class="row3"><div class="field"><label class="f">PIN1</label><input class="in" name="pin1" value="${esc(x.k.pin1 || '')}" inputmode="numeric" autocomplete="off"></div><div class="field"><label class="f">PIN2</label><input class="in" name="pin2" value="${esc(x.k.pin2 || '')}" inputmode="numeric" autocomplete="off"></div><div class="field"><label class="f">PUK</label><input class="in" name="puk" value="${esc(x.k.puk || '')}" inputmode="numeric" autocomplete="off"></div></div>
         <div class="field"><label class="f">Qeyd</label><input class="in" name="qeyd" value="${esc(x.qeyd || '')}" placeholder="məs. sertifikatın bitmə tarixi"></div>
         <p class="muted" style="font-size:12px">PIN1, PIN2 və PUK seyf şifrəsi ilə şifrələnib saxlanılır.</p></form>`,
-        `${x.id ? '<button class="btn danger" id="assil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Bağla</button><button class="btn primary" id="asok">Yadda saxla</button>`);
+        `${x.id ? '<button class="btn danger" id="assil" style="margin-right:auto">Sil</button>' : ''}<button class="btn" data-close>Ləğv et</button><button class="btn primary" id="asok">Yadda saxla</button>`);
       const f = $('#asfm', m);
       $('#asok', m).onclick = async () => { if (!f.reportValidity()) return; if (!asanAcikdir()) { closeModal(); toast('Seyf bağlanıb — yenidən açın'); return ciz(); }
         try { const enc = await asanSifrele({ pin1: f.pin1.value.trim(), pin2: f.pin2.value.trim(), puk: f.puk.value.trim() });
