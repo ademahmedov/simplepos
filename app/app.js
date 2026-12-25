@@ -3328,7 +3328,7 @@ async function pageBank(params) {
   // bank kateqoriyalarını uçot qaydalarına uyğunlaşdır (bir dəfə; import və dəyişiklikdən sonra yenidən)
   if (canWrite() && !S.cache.bkY) { S.cache.bkY = 1; bankKatYenile().then(n => { if (n && location.hash.startsWith('#/' + (dep ? 'depozit' : 'bank'))) route(); }).catch(() => {}); }
   // kassa: nağd pulun bütün hərəkəti uçotdan (221) — aylıq satış, banka mədaxil, POS, nağd ödənişlər
-  const tekKassa = bh.filter(h => /^Kassa/.test(h.bank || '')).length === 1, YK = tekKassa && !dep ? await defterQur(today()).catch(() => null) : null;
+  const tekKassa = bh.filter(h => /^Kassa/.test(h.bank || '')).length === 1, YK = tekKassa && !dep ? await defterQur(ayinSonu(ayBasi(today()))).catch(() => null) : null;
   const hereket = h => {
     if (YK && /^Kassa/.test(h.bank || '')) { let s = 0; const l = YK.filter(e => (e.dt === '221') !== (e.kt === '221')).map(e => ({ t: e.t, nov: e.dt === '221' ? 'Mədaxil' : 'Məxaric', m: e.m, kat: e.mn, kontr: '', tey: e.mz }));
       l.forEach(x => { s = r2(s + (x.nov === 'Mədaxil' ? x.m : -x.m)); x.q = s; }); return { l, qaliq: s, ilkinYox: true }; }
@@ -3753,10 +3753,11 @@ async function bankCixarisForm(bh, sec) {
 }
 // FACTS-dakı qalıq (Bank və kassa səhifəsindəki kimi): ilkin qalıq + bank əməliyyatları + hesabı göstərilmiş qaimə ödənişləri
 async function hesabQaligi(id) {
-  // tək kassa hesabı: Bank və kassa səhifəsi kimi — nağd pulun bütün hərəkəti uçotdan (221)
+  // tək kassa hesabı: Bank və kassa səhifəsi kimi — nağd pulun bütün hərəkəti uçotdan (221);
+  // aylıq satış kassaya ayın son günü yazılır, ona görə qalıq cari ayın sonuna götürülür (yoxsa ay ərzində banka verilən nağd satışdan əvvəl düşür və qalıq mənfi çıxır)
   const bh = await bankHesablari().catch(() => []), kh = bh.find(z => z.id === id);
   if (kh && /^Kassa/.test(kh.bank || '') && bh.filter(z => /^Kassa/.test(z.bank || '')).length === 1) {
-    const Y = await defterQur(today()); return r2(Y.reduce((t, e) => (e.dt === '221') === (e.kt === '221') ? t : t + (e.dt === '221' ? e.m : -e.m), 0)); }
+    const Y = await defterQur(ayinSonu(ayBasi(today()))); return r2(Y.reduce((t, e) => (e.dt === '221') === (e.kt === '221') ? t : t + (e.dt === '221' ? e.m : -e.m), 0)); }
   const [bq, qo, h] = await Promise.all([all(() => sb.from('bank_emeliyyatlari').select('nov,mebleg').eq('hesab_id', id).order('id')), all(() => sb.from('v_qaime_odenisleri').select('istiqamet,mebleg').eq('hesab_id', id).order('id')).catch(() => []),
     q(sb.from('bank_hesablari').select('ilkin_qaliq').eq('id', id).maybeSingle()).catch(() => null)]);
   return r2(num((h || {}).ilkin_qaliq) + bq.reduce((t, z) => t + (z.nov === 'Mədaxil' ? 1 : -1) * num(z.mebleg), 0) + qo.reduce((t, z) => t + (z.istiqamet === 'geden' ? 1 : -1) * num(z.mebleg), 0));
