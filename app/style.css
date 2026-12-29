@@ -2020,3 +2020,14 @@ html[data-tema] body:has(.shell) .topbar .tools .seg{min-width:0;flex-shrink:1}
 .pos-inp{min-width:0}
 /* internetsiz nişanı kompüterdə yuxarı ortada: istifadəçi menyusunun üstünə düşmür */
 @media screen and (min-width:761px){#off-nisan{right:auto!important;left:50%;transform:translateX(-50%)}}
+/* Yığcam cədvəllər və kartlar — bir ekrana daha çox sətir sığsın (bütün temalarda) */
+html body:has(.shell) table.t td{padding:5px 9px!important;line-height:1.3}
+html body:has(.shell) table.t thead th{padding:7px 9px!important}
+html body:has(.shell) table.t td .cell-sub,html body:has(.shell) table.t td .cell-main{line-height:1.25}
+html body:has(.shell) table.t td .cell-sub{font-size:11.5px;margin-top:1px}
+html body:has(.shell) table.t td .btn.sm{padding:3px 8px}
+html body:has(.shell) table.t tfoot td{padding-top:7px!important;padding-bottom:7px!important}
+html body:has(.shell) .card.kpi{padding:9px 12px!important}
+html body:has(.shell) .card.kpi .val{font-size:19px!important;margin-top:2px!important}
+html body:has(.shell) .card.kpi .cmp{margin-top:2px!important;font-size:11.5px!important}
+html body:has(.shell) .grid.kpis{gap:10px!important;margin-bottom:10px!important}
