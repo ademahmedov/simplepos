@@ -3901,7 +3901,7 @@ async function vkTapsiriq(nov, parametr, basliq) {   // Asan İmza seçib kömə
   let secA = ''; try { secA = localStorage.getItem('vimza_asan') || ''; } catch (_) {}
   const x_ = AS.find(z => z.id === secA) || AS[0], A = await ayarlar();
   await q(sb.from('vergi_tapsiriqlar').insert({ magaza_id: S.magaza.id, voen: String(A.firma_voen || '').replace(/\D/g, ''), nov, parametr: { ...parametr, tel: x_.tel, uid: x_.uid } }));
-  toast(basliq || 'Tapşırıq köməkçiyə göndərildi — lazım olsa telefonda Asan İmza ilə təsdiqləyin', 6000); return true;
+  toast(basliq || 'Tapşırıq köməkçiyə göndərildi — telefonda Asan İmza ilə təsdiqləyin', 6000); return true;
 }
 async function pageMektub(params) {
   const w = canWrite(), a = params.get('a') || '', b = params.get('b') || '';
